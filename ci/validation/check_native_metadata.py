@@ -240,26 +240,26 @@ def run():
         # the second parcel (an older client, or a replay before the migration ran), so the views read both.
         sql(b"""
         INSERT INTO g2p_register_farmers SELECT (jsonb_populate_record(NULL::g2p_register_farmers, to_jsonb(f) ||
-          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000010','functional_record_id','FIX-0010'))).*
+          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000010','functional_record_id','FIX-0010','search_text','FIX-0010'))).*
           FROM g2p_register_farmers f WHERE internal_record_id='00000000-0000-4000-8000-000000000001';
         INSERT INTO g2p_register_livestocks SELECT (jsonb_populate_record(NULL::g2p_register_livestocks, to_jsonb(c) ||
-          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000011','functional_record_id','FIX-0011',
+          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000011','functional_record_id','FIX-0011','search_text','FIX-0011',
             'link_internal_record_id','00000000-0000-4000-8000-000000000010','head_count',4))).*
           FROM g2p_register_livestocks c WHERE internal_record_id='00000000-0000-4000-8000-000000000006';
         INSERT INTO g2p_register_farm_inputs SELECT (jsonb_populate_record(NULL::g2p_register_farm_inputs, to_jsonb(c) ||
-          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000012','functional_record_id','FIX-0012',
+          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000012','functional_record_id','FIX-0012','search_text','FIX-0012',
             'link_internal_record_id','00000000-0000-4000-8000-000000000010','fertilizer_use',true))).*
           FROM g2p_register_farm_inputs c LIMIT 1;
         INSERT INTO g2p_register_crops SELECT (jsonb_populate_record(NULL::g2p_register_crops, to_jsonb(c) ||
-          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000013','functional_record_id','FIX-0013',
+          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000013','functional_record_id','FIX-0013','search_text','FIX-0013',
             'link_internal_record_id','00000000-0000-4000-8000-000000000004','commodity','CROP_MILLET'))).*
           FROM g2p_register_crops c LIMIT 1;
         INSERT INTO g2p_register_livestocks SELECT (jsonb_populate_record(NULL::g2p_register_livestocks, to_jsonb(c) ||
-          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000014','functional_record_id','FIX-0014',
+          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000014','functional_record_id','FIX-0014','search_text','FIX-0014',
             'link_internal_record_id','00000000-0000-4000-8000-000000000004','head_count',5))).*
           FROM g2p_register_livestocks c WHERE internal_record_id='00000000-0000-4000-8000-000000000006';
         INSERT INTO g2p_register_farm_inputs SELECT (jsonb_populate_record(NULL::g2p_register_farm_inputs, to_jsonb(c) ||
-          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000015','functional_record_id','FIX-0015',
+          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000015','functional_record_id','FIX-0015','search_text','FIX-0015',
             'link_internal_record_id','00000000-0000-4000-8000-000000000004','improved_seed_use',true))).*
           FROM g2p_register_farm_inputs c LIMIT 1;""")
         # farmer 1: two parcels (3.5 ha), crops from direct, migrated and legacy rows with maize counted once (4),
