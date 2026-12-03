@@ -1,5 +1,5 @@
 """Tests for the Master Data values refused on the server (coded_values.py):
-gender, language and marital status against their lists, the location id, and
+every register's coded fields against their lists, the location id, and
 "Has national ID" answered Yes with no Fayda ID. The module has no framework
 imports at load time, so these run without the registry installed:
 
@@ -224,3 +224,49 @@ def test_a_location_counts_as_unchecked_when_the_geography_cannot_be_read(monkey
     monkeypatch.setattr(coded_values, "known_location_ids", locations)
     assert asyncio.run(coded_values.master_data_unchecked([{"geo_lowest_level_value_id": "ET01"}])) is True
     assert asyncio.run(coded_values.master_data_unchecked([{}])) is False
+
+
+# --- the other registers' coded fields --------------------------------------------
+
+LAND = {"LAND_SIZE_UNIT": {"HECTARE": "Hectare", "ACRE": "Acre"},
+        "FARMING_TYPE": {"crop_farming": "Crop farming", "mixed_farming": "Mixed farming"}}
+
+
+def test_a_register_s_fields_are_checked_against_their_own_lists(monkeypatch):
+    rows = [{"attribute_id": a, "value_code": c, "value_display": t} for a, d in LAND.items() for c, t in d.items()]
+    client = _Client(rows=rows)
+    monkeypatch.setattr(coded_values, "_client", lambda: client)
+    record = {"unit": "FURLONG", "farming_type": "crop_farming"}
+    assert asyncio.run(coded_values.coded_value_problems([record], SAY, "Land")) == [
+        "Unit: choose one of Hectare, Acre."]
+    assert asyncio.run(coded_values.coded_value_problems([{"unit": "HECTARE"}], SAY, "Land")) == []
+
+
+def test_a_code_master_data_adds_is_accepted_without_a_code_change(monkeypatch):
+    rows = [{"attribute_id": "EDUCATION_LEVEL", "value_code": c, "value_display": c} for c in ("basic", "phd")]
+    monkeypatch.setattr(coded_values, "_client", lambda: _Client(rows=rows))
+    assert asyncio.run(coded_values.coded_value_problems([{"education_level": "phd"}], SAY)) == []
+
+
+def test_only_the_farmer_is_asked_for_a_location_and_a_fayda_id(monkeypatch):
+    client = _Client(geo={"ET01": {}})
+    monkeypatch.setattr(coded_values, "_client", lambda: client)
+    record = {"geo_lowest_level_value_id": "ET99", "has_national_id": True, "foundational_id": ""}
+    assert asyncio.run(coded_values.coded_value_problems([record], SAY, "Land")) == []
+    assert len(asyncio.run(coded_values.coded_value_problems([record], SAY, "Farmer"))) == 2
+
+
+def test_a_register_with_no_coded_fields_is_not_judged(monkeypatch):
+    monkeypatch.setattr(coded_values, "_client", lambda: _Client(fail=True))
+    assert asyncio.run(coded_values.coded_value_problems([{"unit": "??"}], SAY, "FarmInputs")) == []
+    assert asyncio.run(coded_values.master_data_unchecked([{"unit": "??"}], "FarmInputs")) is False
+
+
+def test_a_member_s_relationship_counts_as_unchecked_when_its_list_cannot_be_read(monkeypatch):
+    async def lists(attributes):
+        return {}
+
+    monkeypatch.setattr(coded_values, "master_data_lists", lists)
+    record = {"relationship_to_the_head": "Son"}
+    assert asyncio.run(coded_values.master_data_unchecked([record], "HouseholdMember")) is True
+    assert asyncio.run(coded_values.master_data_unchecked([record], "Farmer")) is False
