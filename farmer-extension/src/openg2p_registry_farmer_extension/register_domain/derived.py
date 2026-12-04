@@ -61,9 +61,10 @@ def land_rollup(lands: Iterable[tuple[str | None, float | None]]) -> dict:
     """A farmer's land totals from (ownership type, hectares) per active parcel.
 
     total_plots counts the parcels, with or without a size.
-    Owned is OWNER, rented is TENANT, and crop sharing is every other parcel.
-    The farmer's land ownership is OWNER or TENANT when every typed parcel is
-    that, HYBRID when they differ, and empty when no parcel has a type.
+    Owned is owner, rented is tenant, and crop sharing is every other parcel
+    (Master Data LAND_OWNERSHIP_TYPE codes). The farmer's land ownership is
+    owner or tenant when every typed parcel is that, hybrid when they differ,
+    and empty when no parcel has a type.
     """
     owned = rented = shared = total = 0.0
     plots = 0
@@ -72,9 +73,9 @@ def land_rollup(lands: Iterable[tuple[str | None, float | None]]) -> dict:
         plots += 1
         area = area or 0.0
         total += area
-        if kind == "OWNER":
+        if kind == "owner":
             owned += area
-        elif kind == "TENANT":
+        elif kind == "tenant":
             rented += area
         else:
             shared += area
@@ -82,10 +83,10 @@ def land_rollup(lands: Iterable[tuple[str | None, float | None]]) -> dict:
             kinds.add(kind)
     if not kinds:
         ownership = None
-    elif len(kinds) == 1 and next(iter(kinds)) in ("OWNER", "TENANT"):
+    elif len(kinds) == 1 and next(iter(kinds)) in ("owner", "tenant"):
         ownership = next(iter(kinds))
     else:
-        ownership = "HYBRID"
+        ownership = "hybrid"
     return {
         "total_plots": plots,
         "total_land_area": round(total, 2),
@@ -161,7 +162,7 @@ def normalize_phone(number, country_code=None) -> tuple[str | None, str | None]:
 # Languages written in Ethiopic (Ge'ez) script: the farmer's name in such a
 # language must be in it. Names in other languages are kept as typed, as
 # OpenG2P advises for names.
-ETHIOPIC_SCRIPT_LANGUAGES = {"AMHARIC": "Amharic", "TIGRINYA": "Tigrinya"}
+ETHIOPIC_SCRIPT_LANGUAGES = {"Amharic": "Amharic", "Tigrinya": "Tigrinya"}  # Master Data LANGUAGE codes
 _ETHIOPIC_NAME = re.compile(r"^[ሀ-፿ⶀ-⷟꬀-꬯ ]+$")
 LOCAL_NAME_LABELS = {
     "first_name_local": "First name",

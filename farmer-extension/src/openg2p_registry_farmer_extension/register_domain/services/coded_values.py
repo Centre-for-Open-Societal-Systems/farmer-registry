@@ -1,12 +1,14 @@
-"""Values the form offers from Master Data, refused when they are not on the list.
+"""Coded values checked against their Master Data lists, refused when they are not on the list.
 
-The form offers gender, the farmer's language and marital status from Master
-Data lists (GENDER, LANGUAGE, MARITAL_STATUS), and the location from the Master
-Data geography. Core checks coded values only when its own switch is on, so a
-request that carried another code, or a location id Master Data does not know,
-was saved and later showed as a raw code. These checks run for every channel
-from the Farmer's `validate_domain_attributes` (web save, change request,
-validate, submit), and say which field, what is wrong and what to do.
+Every coded field the form offers from a Master Data list (education level,
+source of income, land ownership, relationship to the head, ...) and the
+location from the Master Data geography are checked here, against Master Data
+itself: the registry keeps no copy of the lists, so a code Master Data adds or
+renames needs no code change here. Core checks coded values only when its own
+switch is on, so without this a request that carried another code was saved
+and later showed as a raw code. These checks run for every channel from each
+register's `validate_domain_attributes` (web save, change request, validate,
+submit), and say which field, what is wrong and what to do.
 
 Master Data is read through core's own client. When it cannot be read the
 check is skipped with a warning, so an outage never blocks a save; Submit
@@ -22,12 +24,39 @@ import time
 
 _logger = logging.getLogger("oan-coded-values")
 
-# field -> (Master Data list, label key, English label when the key has no text)
-CHOICES = {
-    "gender": ("GENDER", "gender", "Gender"),
-    "language_spoken": ("LANGUAGE", "farmers_language", "Farmer's language"),
-    "marital_status": ("MARITAL_STATUS", "marital_status", "Marital status"),
+# register -> field -> (Master Data list, label key, English label when the key has no text).
+# The list is the one the field's form widget offers (its widget-data-source
+# attribute_id); tests/test_codelist_codes.py keeps the two in step.
+CHOICES_BY_REGISTER = {
+    "Farmer": {
+        "gender": ("GENDER", "gender", "Gender"),
+        "language_spoken": ("LANGUAGE", "farmers_language", "Farmer's language"),
+        "marital_status": ("MARITAL_STATUS", "marital_status", "Marital status"),
+        "education_level": ("EDUCATION_LEVEL", "education_level", "Education level"),
+        "source_of_income": ("SOURCE_OF_INCOME", "source_of_income", "Source of income"),
+        "disability_type": ("DISABILITY_DOMAIN", "disability_type", "Disability type"),
+        "disability_severity": ("DISABILITY_SEVERITY", "disability_severity", "Disability severity"),
+    },
+    "HouseholdMember": {
+        "relationship_to_the_head": ("RELATIONSHIP_TO_HEAD", "relationship_to_the_head", "Relationship to the head"),
+    },
+    "Land": {
+        "land_ownership_type": ("LAND_OWNERSHIP_TYPE", "land_ownership_type", "Land ownership type"),
+        "unit": ("LAND_SIZE_UNIT", "unit", "Unit"),
+        "current_land_use": ("CURRENT_LAND_USE", "current_land_use", "Current land use"),
+        "farming_type": ("FARMING_TYPE", "farming_type", "Farming type"),
+    },
+    "Crop": {
+        "end_use": ("CROP_END_USE", "end_use", "End use"),
+    },
+    "Livestock": {
+        "livestock_system": ("LIVESTOCK_SYSTEM", "livestock_system", "Livestock system"),
+    },
+    "MembershipDetails": {
+        "farmer_cluster_role": ("FARMER_CLUSTER_ROLE", "farmer_cluster_role", "Farmer cluster role"),
+    },
 }
+CHOICES = CHOICES_BY_REGISTER["Farmer"]
 
 _TTL_SECONDS = 300
 MAX_LISTED = 10
@@ -38,14 +67,15 @@ def _blank(value) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
-def choice_problems(record: dict, say, lists: dict[str, dict[str, str]]) -> list[str]:
+def choice_problems(record: dict, say, lists: dict[str, dict[str, str]], choices: dict | None = None) -> list[str]:
     """One sentence per coded field of the record whose value is not on its list.
 
     `lists` maps a Master Data list to {code: text shown}; a list that is
-    missing or empty cannot say what is wrong and is not judged.
+    missing or empty cannot say what is wrong and is not judged. `choices` is
+    the register's entry of CHOICES_BY_REGISTER (the Farmer's by default).
     """
     problems = []
-    for field, (attribute, label_key, label) in CHOICES.items():
+    for field, (attribute, label_key, label) in (CHOICES if choices is None else choices).items():
         value = record.get(field)
         choices = lists.get(attribute)
         if _blank(value) or not choices or not isinstance(value, str):
@@ -151,28 +181,36 @@ async def known_location_ids() -> set[str] | None:
         return None
 
 
-async def coded_value_problems(records: list[dict], say) -> list[str]:
-    """The problems of the Farmer records' Master Data values and Fayda answer."""
+def _wanted(records: list[dict], choices: dict) -> set[str]:
+    return {choices[field][0] for record in records for field in choices if not _blank(record.get(field))}
+
+
+async def coded_value_problems(records: list[dict], say, register: str = "Farmer") -> list[str]:
+    """The problems of a register's records' Master Data values; for the Farmer
+    also the location and the Fayda answer."""
+    choices = CHOICES_BY_REGISTER.get(register, {})
+    farmer = register == "Farmer"
     problems = []
-    wanted = {CHOICES[field][0] for record in records for field in CHOICES if not _blank(record.get(field))}
+    wanted = _wanted(records, choices)
     lists = await master_data_lists(sorted(wanted)) if wanted else {}
-    locate = any(not _blank(record.get("geo_lowest_level_value_id")) for record in records)
+    locate = farmer and any(not _blank(record.get("geo_lowest_level_value_id")) for record in records)
     known = await known_location_ids() if locate else None
     for record in records:
-        problems += choice_problems(record, say, lists)
-        for problem in (fayda_problem(record, say), location_problem(record, say, known)):
-            if problem:
-                problems.append(problem)
+        problems += choice_problems(record, say, lists, choices)
+        if farmer:
+            for problem in (fayda_problem(record, say), location_problem(record, say, known)):
+                if problem:
+                    problems.append(problem)
     return problems
 
 
-async def master_data_unchecked(records: list[dict]) -> bool:
+async def master_data_unchecked(records: list[dict], register: str = "Farmer") -> bool:
     """Whether a Master Data value of these records could not be checked
-    because Master Data could not be read (a list or the geography)."""
-    wanted = {CHOICES[field][0] for record in records for field in CHOICES if not _blank(record.get(field))}
+    because Master Data could not be read (a list or, for the Farmer, the geography)."""
+    wanted = _wanted(records, CHOICES_BY_REGISTER.get(register, {}))
     if wanted:
         lists = await master_data_lists(sorted(wanted))
         if any(name not in lists for name in wanted):
             return True
-    located = any(not _blank(record.get("geo_lowest_level_value_id")) for record in records)
+    located = register == "Farmer" and any(not _blank(record.get("geo_lowest_level_value_id")) for record in records)
     return located and not await known_location_ids()

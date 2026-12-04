@@ -562,7 +562,7 @@ def test_submit_waits_when_master_data_cannot_check_the_farmer_s_codes(monkeypat
     async def unique(*args, **kwargs):
         return None
 
-    async def down(records):
+    async def down(records, register="Farmer"):
         return True
 
     import sys
