@@ -57,12 +57,17 @@ def hectares(size, unit) -> float | None:
     return round(size * UNIT_TO_HECTARES.get(str(unit or "HECTARE"), 1.0), 6)
 
 
+# LAND_OWNERSHIP_TYPE has both: the Gen1 crop_share ("Crop Sharing") and the Gen2 CROP_SHARE ("Sharecropper").
+CROP_SHARE = ("crop_share", "CROP_SHARE")
+
+
 def land_rollup(lands: Iterable[tuple[str | None, float | None]]) -> dict:
     """A farmer's land totals from (ownership type, hectares) per active parcel.
 
     total_plots counts the parcels, with or without a size.
-    Owned is owner, rented is tenant, and crop sharing is every other parcel
-    (Master Data LAND_OWNERSHIP_TYPE codes). The farmer's land ownership is
+    Owned is owner, rented is tenant and crop sharing is crop_share or CROP_SHARE
+    (Master Data LAND_OWNERSHIP_TYPE codes); any other parcel (family_gift, hybrid,
+    no type) counts in the total only. The farmer's land ownership is
     owner or tenant when every typed parcel is that, hybrid when they differ,
     and empty when no parcel has a type.
     """
@@ -77,7 +82,7 @@ def land_rollup(lands: Iterable[tuple[str | None, float | None]]) -> dict:
             owned += area
         elif kind == "tenant":
             rented += area
-        else:
+        elif kind in CROP_SHARE:
             shared += area
         if kind:
             kinds.add(kind)

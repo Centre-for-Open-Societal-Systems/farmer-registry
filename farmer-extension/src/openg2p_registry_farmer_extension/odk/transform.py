@@ -93,8 +93,9 @@ def mds(list_id, extra=None):
     return table
 
 
+# Gen1 has Malt Barley twice (malt_barley and the primary commodity malt); the pack has one value, malt_barley.
 CROPS = mds("CROP_COMMODITY", {"BREAD_WHEAT": "CROP_BREAD_WHEAT", "FALSE_BANANA": "enset",
-    "UNKNOWN": "CROP_OTHER"})
+    "UNKNOWN": "CROP_OTHER", "MALT": "malt_barley"})
 LANGUAGES = mds("LANGUAGE")
 WATER = mds("WATER_SOURCE")
 MACHINERY = mds("FARM_MACHINERY", {"COMBINE": "combine_harvester", "THRESHER": "multi_crop_trasher",

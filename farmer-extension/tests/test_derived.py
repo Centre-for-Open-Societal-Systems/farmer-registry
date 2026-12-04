@@ -49,6 +49,11 @@ def test_land_rollup():
                       "total_land_crop_sharing_area": 1.0, "land_ownership": "hybrid"}
     assert derived.land_rollup([("owner", 1), ("owner", 2)])["land_ownership"] == "owner"
     assert derived.land_rollup([("CROP_SHARE", 1)])["land_ownership"] == "hybrid"
+    # Only crop-share parcels are crop sharing; a family gift counts in the total only.
+    rollup = derived.land_rollup([("crop_share", 1.0), ("CROP_SHARE", 0.5), ("family_gift", 2.0), (None, 4.0)])
+    assert rollup["total_land_crop_sharing_area"] == 1.5
+    assert rollup["total_land_area"] == 7.5
+    assert rollup["total_land_owned_area"] == rollup["total_land_rent_area"] == 0
     assert derived.land_rollup([])["land_ownership"] is None
     assert derived.land_rollup([])["total_land_area"] == 0
     assert derived.land_rollup([])["total_plots"] == 0

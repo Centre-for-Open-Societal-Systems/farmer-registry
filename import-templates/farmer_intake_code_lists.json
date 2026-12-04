@@ -1,5 +1,5 @@
 {
- "openg2p_data_ref": "40c0911280a4f3aceab2b9fe04b451197f98978f",
+ "openg2p_data_ref": "2805bfdc00b5851055eced59db8f748a7c5f1e28",
  "lists": {
   "CROP_COMMODITY": [
    [
@@ -31,8 +31,12 @@
     "Buckwheat"
    ],
    [
+    "CROP_BARLEY",
+    "Barley"
+   ],
+   [
     "malt_barley",
-    "Malt Barley"
+    "Malt barley"
    ],
    [
     "sorghum",
@@ -40,7 +44,7 @@
    ],
    [
     "finger_millet",
-    "Finger Millet"
+    "Finger millet"
    ],
    [
     "CROP_PEARL_MILLET",
@@ -52,7 +56,7 @@
    ],
    [
     "maize",
-    "Maize (Corn)"
+    "Maize"
    ],
    [
     "rice",
@@ -60,7 +64,7 @@
    ],
    [
     "faba_bean",
-    "Faba Bean"
+    "Faba bean"
    ],
    [
     "chickpea",
@@ -72,7 +76,7 @@
    ],
    [
     "field_pea",
-    "Field Pea"
+    "Field pea"
    ],
    [
     "CROP_DEKOKO",
@@ -84,7 +88,7 @@
    ],
    [
     "haricot_bean",
-    "Haricot Bean"
+    "Haricot bean"
    ],
    [
     "CROP_GRASS_PEA",
@@ -101,6 +105,14 @@
    [
     "CROP_LIMA_BEAN",
     "Lima bean"
+   ],
+   [
+    "CROP_COMMON_BEAN",
+    "Common bean"
+   ],
+   [
+    "CROP_NOUG",
+    "Noug"
    ],
    [
     "CROP_LINSEED",
@@ -139,6 +151,10 @@
     "Wine grape"
    ],
    [
+    "CROP_PEACH",
+    "Peach"
+   ],
+   [
     "banana",
     "Banana"
    ],
@@ -153,6 +169,14 @@
    [
     "avocado",
     "Avocado"
+   ],
+   [
+    "CROP_ZIZIPHUS",
+    "Ziziphus"
+   ],
+   [
+    "CROP_FIG",
+    "Fig"
    ],
    [
     "papaya",
@@ -177,6 +201,10 @@
    [
     "CROP_LETTUCE",
     "Lettuce"
+   ],
+   [
+    "CROP_SNAP_BEAN",
+    "Snap bean"
    ],
    [
     "CROP_CAULIFLOWER",
@@ -211,6 +239,14 @@
     "Muskmelon"
    ],
    [
+    "CROP_GREEN_COURGETTE",
+    "Green courgette"
+   ],
+   [
+    "CROP_YELLOW_COURGETTE",
+    "Yellow courgette"
+   ],
+   [
     "CROP_BROCCOLI",
     "Broccoli"
    ],
@@ -223,12 +259,32 @@
     "Sweet corn"
    ],
    [
+    "CROP_FINE_BUSH_BEAN",
+    "Fine bush bean"
+   ],
+   [
     "CROP_OKRA",
     "Okra"
    ],
    [
     "CROP_ANCHOTE",
     "Anchote"
+   ],
+   [
+    "CROP_AMARANTH",
+    "Amaranth"
+   ],
+   [
+    "CROP_PAK_CHOI",
+    "Pak choi"
+   ],
+   [
+    "CROP_EGGPLANT",
+    "Eggplant"
+   ],
+   [
+    "CROP_CUCUMBER",
+    "Cucumber"
    ],
    [
     "CROP_SUMMER_SQUASH",
@@ -240,7 +296,11 @@
    ],
    [
     "sweet_potato",
-    "Sweet Potato"
+    "Sweet potato"
+   ],
+   [
+    "CROP_RED_BEET",
+    "Red beet"
    ],
    [
     "taro",
@@ -327,8 +387,16 @@
     "Lemongrass"
    ],
    [
+    "CROP_PEPPERMINT",
+    "Peppermint"
+   ],
+   [
     "CROP_SPEARMINT",
     "Spearmint"
+   ],
+   [
+    "CROP_JAPANESE_MINT",
+    "Japanese mint"
    ],
    [
     "CROP_SPANISH_MINT",
@@ -355,8 +423,20 @@
     "Sage"
    ],
    [
+    "CROP_ROSEMARY",
+    "Rosemary"
+   ],
+   [
+    "CROP_LEMON_SCENTED_EUCALYPTUS",
+    "Lemon-scented eucalyptus"
+   ],
+   [
+    "CROP_PALMAROSA",
+    "Palmarosa"
+   ],
+   [
     "black_pepper",
-    "Black Pepper"
+    "Black pepper"
    ],
    [
     "ginger",
@@ -379,6 +459,14 @@
     "Coriander"
    ],
    [
+    "CROP_BLACK_CUMIN",
+    "Black cumin"
+   ],
+   [
+    "CROP_WHITE_CUMIN",
+    "White cumin"
+   ],
+   [
     "fenugreek",
     "Fenugreek"
    ],
@@ -387,12 +475,12 @@
     "Basil"
    ],
    [
-    "korerima",
-    "Korerima"
-   ],
-   [
     "CROP_ROSE",
     "Rose"
+   ],
+   [
+    "CROP_OTHER",
+    "Other"
    ],
    [
     "CROP_OAT",
@@ -415,24 +503,12 @@
     "Wheat"
    ],
    [
-    "food_barley",
-    "Food Barley"
-   ],
-   [
-    "nug",
-    "Nug"
-   ],
-   [
     "tea",
     "Tea"
    ],
    [
     "cumin",
     "Cumin"
-   ],
-   [
-    "malt",
-    "Malt Barley (primary commodity)"
    ],
    [
     "CROP_MILLET",
@@ -533,6 +609,18 @@
    [
     "CROP_FORAGE_SOYABEAN",
     "Forage Soyabean"
+   ],
+   [
+    "food_barley",
+    "Food Barley"
+   ],
+   [
+    "korerima",
+    "Korerima"
+   ],
+   [
+    "nug",
+    "Nug"
    ]
   ],
   "DISABILITY_DOMAIN": [
@@ -586,7 +674,7 @@
    ],
    [
     "read_write",
-    "Can Read and Write"
+    "Can read and write"
    ],
    [
     "NON_FORMAL",
@@ -597,16 +685,8 @@
     "Never attended"
    ],
    [
-    "basic",
-    "Basic(1-8)"
-   ],
-   [
     "PRIMARY",
     "Primary"
-   ],
-   [
-    "intermediary",
-    "Intermediary(9-12)"
    ],
    [
     "SECONDARY",
@@ -617,8 +697,16 @@
     "Tertiary"
    ],
    [
+    "basic",
+    "Basic(1-8)"
+   ],
+   [
     "higher_education",
     "Higher Education(University and College)"
+   ],
+   [
+    "intermediary",
+    "Intermediary(9-12)"
    ]
   ],
   "FARMER_CLUSTER_ROLE": [
@@ -645,6 +733,14 @@
   ],
   "FARMING_TYPE": [
    [
+    "AQUACULTURE",
+    "Aquaculture"
+   ],
+   [
+    "AGROFORESTRY",
+    "Agroforestry"
+   ],
+   [
     "crop_farming",
     "Crop Farming"
    ],
@@ -655,14 +751,6 @@
    [
     "mixed_farming",
     "Mixed Farming"
-   ],
-   [
-    "AQUACULTURE",
-    "Aquaculture"
-   ],
-   [
-    "AGROFORESTRY",
-    "Agroforestry"
    ]
   ],
   "GENDER": [
@@ -723,6 +811,14 @@
     "Sharecropper"
    ],
    [
+    "family_gift",
+    "Family gift"
+   ],
+   [
+    "crop_share",
+    "Crop Sharing"
+   ],
+   [
     "hybrid",
     "Hybrid"
    ]
@@ -767,10 +863,6 @@
     "Tigrinya"
    ],
    [
-    "Sidamo",
-    "Sidamo"
-   ],
-   [
     "Afar",
     "Afar"
    ],
@@ -779,16 +871,8 @@
     "Somali"
    ],
    [
-    "Gurage",
-    "Gurage"
-   ],
-   [
     "Wolaytta",
     "Wolaytta"
-   ],
-   [
-    "Hadiyya",
-    "Hadiyya"
    ],
    [
     "Gedeo",
@@ -803,12 +887,24 @@
     "Silte"
    ],
    [
+    "Gurage",
+    "Gurage"
+   ],
+   [
+    "Hadiyya",
+    "Hadiyya"
+   ],
+   [
     "Kafa",
     "Kafa"
    ],
    [
     "Other",
     "Other Languages"
+   ],
+   [
+    "Sidamo",
+    "Sidamo"
    ]
   ],
   "MARITAL_STATUS": [
@@ -840,11 +936,15 @@
   "SOURCE_OF_INCOME": [
    [
     "crop",
-    "Crop Production"
+    "Crop production"
    ],
    [
     "livestock",
-    "Livestock Production"
+    "Livestock production"
+   ],
+   [
+    "shop",
+    "own small shop"
    ],
    [
     "gov_ngo",
@@ -853,10 +953,6 @@
    [
     "other",
     "Others"
-   ],
-   [
-    "shop",
-    "own small shop"
    ]
   ]
  }

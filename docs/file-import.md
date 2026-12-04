@@ -202,23 +202,23 @@ Data on save.
 
 The codes each coded column accepts, from openg2p-data at the commit `docker/db-seed/Dockerfile` pins
 (`OPENG2P_DATA_REF`). The workbook's **Code lists** sheet has the same codes with their labels. A code is matched whatever its case or spacing (`read write` is
-`read_write`) and stored as written here; `M` and `F` are read as `Male` and `Female`.
+`read_write`) and stored as written here; a value that is exactly a code is that code (`crop_share` and `CROP_SHARE` are two codes); `M` and `F` are read as `Male` and `Female`.
 
 | Master Data list | Columns | Codes |
 |---|---|---|
-| `CROP_COMMODITY` | `primary_commodity` | 133 crop codes: the ETH-OAN pack's (`teff`, `maize`, ...), with some still starting `CROP_` (see the Code lists sheet) |
+| `CROP_COMMODITY` | `primary_commodity` | 155 crop codes: the ETH-OAN pack's (`teff`, `maize`, ...), with some still starting `CROP_` (see the Code lists sheet) |
 | `DISABILITY_DOMAIN` | `disability_type` | `VISION`, `HEARING`, `MOBILITY`, `COGNITION`, `SELF_CARE`, `COMMUNICATION` |
 | `DISABILITY_SEVERITY` | `disability_severity` | `NO_DIFFICULTY`, `SOME_DIFFICULTY`, `A_LOT_OF_DIFFICULTY`, `CANNOT_DO_AT_ALL` |
-| `EDUCATION_LEVEL` | `education_level` | `illiterate`, `read_write`, `NON_FORMAL`, `NEVER_ATTEND`, `basic`, `PRIMARY`, `intermediary`, `SECONDARY`, `TERTIARY`, `higher_education` |
+| `EDUCATION_LEVEL` | `education_level` | `illiterate`, `read_write`, `NON_FORMAL`, `NEVER_ATTEND`, `PRIMARY`, `SECONDARY`, `TERTIARY`, `basic`, `higher_education`, `intermediary` |
 | `FARMER_CLUSTER_ROLE` | `farmer_cluster_role` | `lead`, `deputy`, `secretary`, `accountant`, `member` |
-| `FARMING_TYPE` | `farming_type` | `crop_farming`, `livestock_farming`, `mixed_farming`, `AQUACULTURE`, `AGROFORESTRY` |
+| `FARMING_TYPE` | `farming_type` | `AQUACULTURE`, `AGROFORESTRY`, `crop_farming`, `livestock_farming`, `mixed_farming` |
 | `GENDER` | `gender` | `Female`, `Male`, `OTHER`, `UNKNOWN` |
 | `IDENTITY_DOCUMENT_TYPE` | `identity_document_type` | `FAYDA`, `KEBELE_WOREDA_ID`, `PASSPORT`, `DRIVING_LICENCE`, `KEBELE_CONFIRMATION_LETTER`, `OTHER_GOVERNMENT_ID` |
-| `LAND_OWNERSHIP_TYPE` | `land_ownership_type` | `owner`, `tenant`, `CROP_SHARE`, `hybrid` |
+| `LAND_OWNERSHIP_TYPE` | `land_ownership_type` | `owner`, `tenant`, `CROP_SHARE`, `family_gift`, `crop_share`, `hybrid` |
 | `LAND_SIZE_UNIT` | `land_unit` | `HECTARE`, `ACRE`, `SQUARE_METER`, `SQUARE_KM`, `SQUARE_FOOT`, `SQUARE_YARD` |
-| `LANGUAGE` | `language_spoken`, `local_language` | `Amharic`, `Afaan Oromoo`, `Tigrinya`, `Sidamo`, `Afar`, `Somali`, `Gurage`, `Wolaytta`, `Hadiyya`, `Gedeo`, `Gamo`, `Silte`, `Kafa`, `Other` |
+| `LANGUAGE` | `language_spoken`, `local_language` | `Amharic`, `Afaan Oromoo`, `Tigrinya`, `Afar`, `Somali`, `Wolaytta`, `Gedeo`, `Gamo`, `Silte`, `Gurage`, `Hadiyya`, `Kafa`, `Other`, `Sidamo` |
 | `MARITAL_STATUS` | `marital_status` | `single`, `married`, `widowed`, `divorced`, `SEPARATED`, `UNKNOWN` |
-| `SOURCE_OF_INCOME` | `source_of_income` | `crop`, `livestock`, `gov_ngo`, `other`, `shop` |
+| `SOURCE_OF_INCOME` | `source_of_income` | `crop`, `livestock`, `shop`, `gov_ngo`, `other` |
 
 Geography columns (`region` to `kebele`) take Master Data geo unit ids. There are too many to list here; they are the
 P-codes the staff portal's location picker stores.

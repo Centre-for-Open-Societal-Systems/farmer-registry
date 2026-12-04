@@ -238,6 +238,15 @@ def test_the_code_lists_in_the_documentation_are_the_snapshot():
             assert re.findall(r'`([^`]+)`', rows[attribute]) == [code for code, _ in values], attribute
 
 
+def test_a_code_is_the_new_code_the_registry_stores_and_an_exact_code_wins():
+    # The pack keeps old codes next to their new ones (BASIC and basic); the import writes the new one.
+    result = render({**BASE, 'education_level': 'BASIC', 'land_ownership_type': 'crop_share', 'land_id': 'PLOT-1'})
+    assert result['farmer_socio_economic_health'][0]['education_level'] == 'basic'
+    # crop_share and CROP_SHARE are two Master Data values: the exact one is kept.
+    assert result['farmer_lands'][0]['land_ownership_type'] == 'crop_share'
+    assert render({**BASE, 'land_ownership_type': 'CROP_SHARE', 'land_id': 'PLOT-1'})['farmer_lands'][0]['land_ownership_type'] == 'CROP_SHARE'
+
+
 def test_a_minimal_row_sends_one_record_in_every_single_record_section():
     # The platform refuses an intake whose subject section holds no record ("Subject register section
     # 'farmer_documents' must contain exactly one record"), so these sections always carry one, as the

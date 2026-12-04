@@ -171,7 +171,7 @@ RENAMED: dict[str, dict[str, str]] = {
 
 # Codes the pack added to these lists, with no code before them.
 ADDED: dict[str, tuple[str, ...]] = {
-    "CROP_COMMODITY": ("wheat", "food_barley", "nug", "tea", "cumin", "malt",),
+    "CROP_COMMODITY": ("wheat", "food_barley", "nug", "tea", "cumin",),
     "FARM_MACHINERY": ("other", "harvester", "combiner", "maize_sheller", "rice_polisher",),
     "LAND_OWNERSHIP_TYPE": ("hybrid",),
     "LIVESTOCK_DISEASE": ("bovine_pasteurellosis", "heart_water", "orf", "ovine_pasteurellosis", "fasciolosis", "camel_mange", "strangles", "epizootic_lymphangitis", "colic", "glanders",),
