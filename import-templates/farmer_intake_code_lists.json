@@ -1,5 +1,5 @@
 {
- "openg2p_data_ref": "f04ff4bb0f7299235c14d0f6bcd74a3fd2dfa5c1",
+ "openg2p_data_ref": "8b0421948144ee9a0c8855d881215ca8debda004",
  "lists": {
   "CROP_COMMODITY": [
    [
@@ -799,16 +799,12 @@
     "Tenant"
    ],
    [
-    "CROP_SHARE",
-    "Sharecropper"
+    "crop_share",
+    "Crop Sharing"
    ],
    [
     "family_gift",
-    "Family gift"
-   ],
-   [
-    "crop_share",
-    "Crop Sharing"
+    "Family Gift"
    ],
    [
     "hybrid",
@@ -855,6 +851,10 @@
     "Tigrinya"
    ],
    [
+    "Sidamo",
+    "Sidamo"
+   ],
+   [
     "Afar",
     "Afar"
    ],
@@ -863,8 +863,16 @@
     "Somali"
    ],
    [
+    "Gurage",
+    "Gurage"
+   ],
+   [
     "Wolaytta",
     "Wolaytta"
+   ],
+   [
+    "Hadiyya",
+    "Hadiyya"
    ],
    [
     "Gedeo",
@@ -879,24 +887,12 @@
     "Silte"
    ],
    [
-    "Gurage",
-    "Gurage"
-   ],
-   [
-    "Hadiyya",
-    "Hadiyya"
-   ],
-   [
     "Kafa",
     "Kafa"
    ],
    [
     "Other",
     "Other Languages"
-   ],
-   [
-    "Sidamo",
-    "Sidamo"
    ]
   ],
   "MARITAL_STATUS": [
@@ -928,15 +924,11 @@
   "SOURCE_OF_INCOME": [
    [
     "crop",
-    "Crop production"
+    "Crop Production"
    ],
    [
     "livestock",
-    "Livestock production"
-   ],
-   [
-    "shop",
-    "own small shop"
+    "Livestock Production"
    ],
    [
     "gov_ngo",
@@ -945,6 +937,10 @@
    [
     "other",
     "Others"
+   ],
+   [
+    "shop",
+    "own small shop"
    ]
   ]
  }

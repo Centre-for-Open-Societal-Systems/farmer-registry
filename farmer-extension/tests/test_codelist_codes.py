@@ -50,6 +50,19 @@ def test_the_migration_moves_the_columns_codelists_names():
     assert _values("codelist_stored") == expected
 
 
+def test_the_migration_moves_spouse_and_child_by_gender_as_codelists_names():
+    expected = [(list_id, old, gender, new) for list_id, olds in codelists.BY_GENDER.items()
+                for old, genders in olds.items() for gender, new in genders.items()]
+    assert _values("codelist_by_gender") == expected
+
+
+def test_spouse_and_child_read_as_the_code_for_the_gender():
+    assert codelists.current("RELATIONSHIP_TO_HEAD", "SPOUSE", "FEMALE") == "Wife - Head"
+    assert codelists.current("RELATIONSHIP_TO_HEAD", "CHILD", "m") == "Son"
+    assert codelists.current("RELATIONSHIP_TO_HEAD", "CHILD", None) == "CHILD"
+    assert codelists.current("RELATIONSHIP_TO_HEAD", "OTHER_RELATIVE") == "Other"
+
+
 def test_the_migration_gives_every_new_code_the_text_of_its_old_code():
     expected = sorted({(old, new) for renamed in codelists.RENAMED.values() for old, new in renamed.items()})
     assert _values("codelist_labels") == expected

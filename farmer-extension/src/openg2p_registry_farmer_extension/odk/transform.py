@@ -8,7 +8,7 @@ import json
 import logging
 
 # Absolute: tests load this file by path, with no parent package.
-from openg2p_registry_farmer_extension.register_domain.codelists import ADDED, RENAMED
+from openg2p_registry_farmer_extension.register_domain.codelists import ADDED, RENAMED, current
 from openg2p_registry_farmer_extension.register_domain.derived import ingested_email
 from openg2p_registry_farmer_extension.register_domain.name_rules import name_problems
 
@@ -289,7 +289,10 @@ def intake_sections(d):
                 "gender":code(member.get("member_gender") or mp.get("hh_member_gender"), GENDER),
                 "birth_date":day(member.get("member_dob") or mp.get("hh_member_date_of_birth")),
                 "is_head":boolean(member.get("is_head")) or False,
-                "relationship_to_the_head":code(member.get("household_relationship") or mp.get("hh_member_relationship"),RELATIONSHIP),
+                # The v4 form's Spouse and Child are recorded by gender (Wife - Head, Son, ...).
+                "relationship_to_the_head":current("RELATIONSHIP_TO_HEAD",
+                    code(member.get("household_relationship") or mp.get("hh_member_relationship"),RELATIONSHIP),
+                    code(member.get("member_gender") or mp.get("hh_member_gender"), GENDER)),
                 "odk_member_id":member.get("member_reference_id") or (member.get("hh_member_reference_id_section") or {}).get("hh_memeber_farmer_reference_id"),
                 "certificate_storage_id":member.get("hh_member_land_certificate") or next((land.get("hh_member_land_certificate") for land in rows((member.get("hh_member_land_info") or {}).get("hh_member_land_info_repeat")) if land.get("hh_member_land_certificate")), None)}))
         if members:

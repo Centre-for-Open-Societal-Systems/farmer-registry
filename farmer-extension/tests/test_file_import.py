@@ -242,9 +242,9 @@ def test_a_code_is_the_new_code_the_registry_stores_and_an_exact_code_wins():
     # An old code (BASIC, before the pack took the Gen1 code basic) is read as the new code.
     result = render({**BASE, 'education_level': 'BASIC', 'land_ownership_type': 'crop_share', 'land_id': 'PLOT-1'})
     assert result['farmer_socio_economic_health'][0]['education_level'] == 'basic'
-    # crop_share and CROP_SHARE are two Master Data values: the exact one is kept.
     assert result['farmer_lands'][0]['land_ownership_type'] == 'crop_share'
-    assert render({**BASE, 'land_ownership_type': 'CROP_SHARE', 'land_id': 'PLOT-1'})['farmer_lands'][0]['land_ownership_type'] == 'CROP_SHARE'
+    # CROP_SHARE took the Gen1 code crop_share.
+    assert render({**BASE, 'land_ownership_type': 'CROP_SHARE', 'land_id': 'PLOT-1'})['farmer_lands'][0]['land_ownership_type'] == 'crop_share'
 
 
 def test_a_minimal_row_sends_one_record_in_every_single_record_section():

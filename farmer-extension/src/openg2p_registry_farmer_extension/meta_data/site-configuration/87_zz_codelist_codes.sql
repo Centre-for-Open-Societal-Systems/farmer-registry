@@ -12,7 +12,7 @@
 --    before 88_readable_text_checks.sql, which checks those keys.
 --
 -- The lists, codes and columns are register_domain/codelists.py (RENAMED,
--- STORED); tests/test_codelist_codes.py checks this file against it. Only an
+-- BY_GENDER, STORED); tests/test_codelist_codes.py checks this file against it. Only an
 -- old code is ever rewritten, so a replay changes nothing. A table or column
 -- that does not exist yet is skipped.
 
@@ -87,6 +87,7 @@ INSERT INTO codelist_renamed (list_id, old_code, new_code) VALUES
   ('LAND_OWNERSHIP_SUMMARY', 'HYBRID', 'hybrid'),
   ('LAND_OWNERSHIP_TYPE', 'OWNER', 'owner'),
   ('LAND_OWNERSHIP_TYPE', 'TENANT', 'tenant'),
+  ('LAND_OWNERSHIP_TYPE', 'CROP_SHARE', 'crop_share'),
   ('LANGUAGE', 'AMHARIC', 'Amharic'),
   ('LANGUAGE', 'AFAAN_OROMO', 'Afaan Oromoo'),
   ('LANGUAGE', 'TIGRINYA', 'Tigrinya'),
@@ -134,6 +135,7 @@ INSERT INTO codelist_renamed (list_id, old_code, new_code) VALUES
   ('PHONE_NUMBER_TYPE', 'SECONDARY', 'secondary'),
   ('PHONE_NUMBER_TYPE', 'OTHER', 'other'),
   ('RELATIONSHIP_TO_HEAD', 'SELF', 'Head'),
+  ('RELATIONSHIP_TO_HEAD', 'OTHER_RELATIVE', 'Other'),
   ('SOURCE_OF_INCOME', 'SOI_CROP_PRODUCTION', 'crop'),
   ('SOURCE_OF_INCOME', 'SOI_LIVESTOCK_PRODUCTION', 'livestock'),
   ('SOURCE_OF_INCOME', 'SOI_GOVERNMENT_NGO_SUPPORT', 'gov_ngo'),
@@ -223,6 +225,7 @@ INSERT INTO codelist_labels (old_code, new_code) VALUES
   ('CROP_RICE', 'rice'),
   ('CROP_SESAME', 'sesame'),
   ('CROP_SHALLOT', 'shallot'),
+  ('CROP_SHARE', 'crop_share'),
   ('CROP_SORGHUM', 'sorghum'),
   ('CROP_SOYBEAN', 'soybean'),
   ('CROP_SUNFLOWER', 'sunflower'),
@@ -285,6 +288,7 @@ INSERT INTO codelist_labels (old_code, new_code) VALUES
   ('NO', 'no'),
   ('OTHER', 'Other'),
   ('OTHER', 'other'),
+  ('OTHER_RELATIVE', 'Other'),
   ('OWNER', 'owner'),
   ('PRIMARY', 'primary'),
   ('SAVING', 'saving'),
@@ -310,6 +314,17 @@ INSERT INTO codelist_labels (old_code, new_code) VALUES
   ('WS_WATER_HARVESTING', 'water_harvesting'),
   ('WS_WELL_GROUND', 'well_water'),
   ('YES', 'yes')
+ON CONFLICT DO NOTHING;
+
+-- Codes the pack removed whose new code depends on the member's gender
+-- (codelists.py BY_GENDER): Spouse and Child are Wife - Head / Husband - Head and
+-- Son / Daughter. A member with no gender keeps the old code.
+CREATE TEMP TABLE codelist_by_gender (list_id text, old_code text, gender text, new_code text, PRIMARY KEY (list_id, old_code, gender));
+INSERT INTO codelist_by_gender (list_id, old_code, gender, new_code) VALUES
+  ('RELATIONSHIP_TO_HEAD', 'SPOUSE', 'Male', 'Husband - Head'),
+  ('RELATIONSHIP_TO_HEAD', 'SPOUSE', 'Female', 'Wife - Head'),
+  ('RELATIONSHIP_TO_HEAD', 'CHILD', 'Male', 'Son'),
+  ('RELATIONSHIP_TO_HEAD', 'CHILD', 'Female', 'Daughter')
 ON CONFLICT DO NOTHING;
 
 -- 1. Stored rows.
@@ -361,6 +376,30 @@ BEGIN
   END LOOP;
 END $codelist_rows$;
 
+-- 1b. Household members' relationship by gender (after step 1, so gender is
+-- already Male / Female).
+DO $codelist_by_gender$
+DECLARE
+  prefix text;
+  target text;
+  moved bigint;
+BEGIN
+  FOREACH prefix IN ARRAY ARRAY['g2p_register_', 'g2p_register_history_', 'g2p_intake_form_'] LOOP
+    target := prefix || 'household_members';
+    CONTINUE WHEN (SELECT count(*) FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = target
+                      AND column_name IN ('relationship_to_the_head', 'gender')) < 2;
+    EXECUTE format(
+      'UPDATE public.%1$I t SET relationship_to_the_head = g.new_code FROM codelist_by_gender g
+        WHERE g.list_id = ''RELATIONSHIP_TO_HEAD'' AND t.relationship_to_the_head = g.old_code
+          AND upper(trim(t.gender)) = upper(g.gender)', target);
+    GET DIAGNOSTICS moved = ROW_COUNT;
+    IF moved > 0 THEN
+      RAISE NOTICE 'Master Data codes: % rows of %.relationship_to_the_head moved by gender', moved, target;
+    END IF;
+  END LOOP;
+END $codelist_by_gender$;
+
 -- 2. Change request payloads: a coded field is recoded wherever it sits.
 CREATE FUNCTION pg_temp.codelist_recode(payload jsonb) RETURNS jsonb LANGUAGE plpgsql AS $codelist_recode$
 DECLARE
@@ -387,6 +426,13 @@ BEGIN
            ELSE kv.value END), '{}'::jsonb) INTO result
     FROM jsonb_each(payload) AS kv
     LEFT JOIN (SELECT DISTINCT column_name, list_id FROM codelist_stored) s ON s.column_name = kv.key;
+  -- A household member's Spouse or Child becomes the code for their gender.
+  IF jsonb_typeof(result -> 'relationship_to_the_head') = 'string' THEN
+    result := result || COALESCE((
+      SELECT jsonb_build_object('relationship_to_the_head', g.new_code) FROM codelist_by_gender g
+       WHERE g.list_id = 'RELATIONSHIP_TO_HEAD' AND g.old_code = result ->> 'relationship_to_the_head'
+         AND upper(trim(result ->> 'gender')) = upper(g.gender)), '{}'::jsonb);
+  END IF;
   RETURN result;
 END $codelist_recode$;
 
@@ -429,4 +475,4 @@ UPDATE "public"."registry_languages" l
 -- The temporary tables and function go with this file, so a replay in the same
 -- session (or a later file) starts clean.
 DROP FUNCTION pg_temp.codelist_recode(jsonb);
-DROP TABLE codelist_renamed, codelist_stored, codelist_labels;
+DROP TABLE codelist_renamed, codelist_stored, codelist_labels, codelist_by_gender;

@@ -91,6 +91,7 @@ RENAMED: dict[str, dict[str, str]] = {
     "LAND_OWNERSHIP_TYPE": {
         "OWNER": "owner",
         "TENANT": "tenant",
+        "CROP_SHARE": "crop_share",
     },
     "LANGUAGE": {
         "AMHARIC": "Amharic",
@@ -150,6 +151,7 @@ RENAMED: dict[str, dict[str, str]] = {
     },
     "RELATIONSHIP_TO_HEAD": {
         "SELF": "Head",
+        "OTHER_RELATIVE": "Other",
     },
     "SOURCE_OF_INCOME": {
         "SOI_CROP_PRODUCTION": "crop",
@@ -177,8 +179,19 @@ ADDED: dict[str, tuple[str, ...]] = {
     "FARM_MACHINERY": ("other", "harvester", "combiner", "maize_sheller", "rice_polisher",),
     "LAND_OWNERSHIP_TYPE": ("hybrid",),
     "LIVESTOCK_DISEASE": ("bovine_pasteurellosis", "heart_water", "orf", "ovine_pasteurellosis", "fasciolosis", "camel_mange", "strangles", "epizootic_lymphangitis", "colic", "glanders",),
-    "RELATIONSHIP_TO_HEAD": ("Wife - Head", "Husband - Head", "Son", "Daughter", "Other",),
+    "RELATIONSHIP_TO_HEAD": ("Wife - Head", "Husband - Head", "Son", "Daughter",),
     "SOURCE_OF_INCOME": ("shop",),
+}
+
+# Codes the pack removed whose Gen1 value depends on the member's gender: the
+# pack offers no Spouse or Child, Gen1 records Wife - Head / Husband - Head and
+# Son / Daughter. list -> old code -> gender code -> new code. A member with no
+# gender keeps the old code (the Submit check then asks for it).
+BY_GENDER: dict[str, dict[str, dict[str, str]]] = {
+    "RELATIONSHIP_TO_HEAD": {
+        "SPOUSE": {"Male": "Husband - Head", "Female": "Wife - Head"},
+        "CHILD": {"Male": "Son", "Female": "Daughter"},
+    },
 }
 
 # The farmer's land ownership summary (derived.land_rollup) is no Master Data
@@ -219,8 +232,16 @@ STORED: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 
 
-def current(list_id: str, value):
-    """The code a value has now: a replaced code becomes its new code, anything else is unchanged."""
+def current(list_id: str, value, gender=None):
+    """The code a value has now: a replaced code becomes its new code, anything else is unchanged.
+
+    A code the pack removed in favour of one per gender (BY_GENDER) becomes the
+    new code for that gender (Male / Female in any letter case, or M / F).
+    """
     if not isinstance(value, str):
         return value
+    split = BY_GENDER.get(list_id, {}).get(value)
+    if split:
+        sex = {"MALE": "Male", "M": "Male", "FEMALE": "Female", "F": "Female"}.get(str(gender or "").strip().upper())
+        return split.get(sex, value)
     return RENAMED.get(list_id, {}).get(value, value)

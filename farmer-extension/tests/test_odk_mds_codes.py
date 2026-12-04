@@ -84,7 +84,8 @@ def _assert_new_codes(out):
     assert out[SECTIONS[14]][0]["identity_document_type"] == "KEBELE_WOREDA_ID"
     members = out[SECTIONS[7]]
     assert [m.get("gender") for m in members] == ["Female", "Male"]
-    assert members[1]["relationship_to_the_head"] == "CHILD"
+    # The v4 form's Child is recorded by gender, as Gen1 does.
+    assert members[1]["relationship_to_the_head"] == "Son"
 
 
 def test_master_data_codes_pass_through_unchanged():

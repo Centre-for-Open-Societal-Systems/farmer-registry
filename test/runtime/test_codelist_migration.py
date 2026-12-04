@@ -23,6 +23,7 @@ CREATE TABLE g2p_register_farmers (id int PRIMARY KEY, gender text, income_sourc
 CREATE TABLE g2p_intake_form_farmers (id int PRIMARY KEY, gender text, income_sources jsonb, search_text text);
 CREATE TABLE g2p_register_change_request_payloads (id int PRIMARY KEY, change_payload json);
 CREATE TABLE registry_languages (language_id int PRIMARY KEY, domain_translation json, core_translation json);
+CREATE TABLE g2p_register_household_members (id int PRIMARY KEY, gender text, relationship_to_the_head text, search_text text);
 -- Raw inserts write search_text, as test/unit/test_search_text.py asks of every raw register insert.
 INSERT INTO g2p_register_farmers (id, gender, income_sources, search_text) VALUES
   (1, 'MALE', '["SOI_GOVERNMENT_NGO_SUPPORT", "crop"]', 'farmer one'),
@@ -31,6 +32,11 @@ INSERT INTO g2p_register_farmers (id, gender, income_sources, search_text) VALUE
 INSERT INTO g2p_intake_form_farmers (id, gender, income_sources, search_text) VALUES (1, 'FEMALE', '"SOI_OTHERS"', 'farmer one');
 INSERT INTO g2p_register_change_request_payloads VALUES
   (1, '[{"gender": "MALE", "income_sources": ["SOI_OTHERS"], "note": "MALE"}]');
+INSERT INTO g2p_register_household_members (id, gender, relationship_to_the_head, search_text) VALUES
+  (1, 'FEMALE', 'SPOUSE', 'member one'), (2, 'Male', 'CHILD', 'member two'), (3, NULL, 'CHILD', 'member three'),
+  (4, 'Male', 'OTHER_RELATIVE', 'member four'), (5, 'Female', 'PARENT', 'member five');
+INSERT INTO g2p_register_change_request_payloads VALUES
+  (2, '[{"gender": "Male", "relationship_to_the_head": "SPOUSE"}]');
 INSERT INTO registry_languages VALUES (1, '{"MALE": "Male", "Female": "Female (kept)", "FEMALE": "Female"}', '{}');
 """
 
@@ -60,8 +66,9 @@ class CodelistMigration(unittest.TestCase):
     def snapshot(self):
         return (self.rows("SELECT id, gender, income_sources::text FROM g2p_register_farmers ORDER BY id"),
                 self.rows("SELECT id, gender, income_sources::text FROM g2p_intake_form_farmers ORDER BY id"),
-                self.rows("SELECT change_payload::text FROM g2p_register_change_request_payloads"),
-                self.rows("SELECT domain_translation::text FROM registry_languages"))
+                self.rows("SELECT change_payload::text FROM g2p_register_change_request_payloads ORDER BY id"),
+                self.rows("SELECT domain_translation::text FROM registry_languages"),
+                self.rows("SELECT id, relationship_to_the_head FROM g2p_register_household_members ORDER BY id"))
 
     def test_every_shape_moves_and_a_replay_changes_nothing(self):
         self.run_migration()
@@ -71,11 +78,15 @@ class CodelistMigration(unittest.TestCase):
         self.assertEqual(farmers[3], ("OTHER", None))                   # not an old code: untouched
         intake = self.snapshot()[1]
         self.assertEqual((intake[0][1], json.loads(intake[0][2])), ("Female", "other"))  # jsonb string
-        payload = json.loads(self.snapshot()[2][0][0])[0]
+        payload = json.loads(dict(self.rows("SELECT id, change_payload::text FROM g2p_register_change_request_payloads"))[1])[0]
         self.assertEqual((payload["gender"], payload["income_sources"], payload["note"]),
                          ("Male", ["other"], "MALE"))                   # only coded fields move
         labels = json.loads(self.snapshot()[3][0][0])
         self.assertEqual((labels["Male"], labels["Female"]), ("Male", "Female (kept)"))
+        # Spouse and Child by the member's gender; no gender keeps the old code.
+        self.assertEqual(self.snapshot()[4], [(1, "Wife - Head"), (2, "Son"), (3, "CHILD"), (4, "Other"), (5, "PARENT")])
+        spouse = json.loads(dict(self.rows("SELECT id, change_payload::text FROM g2p_register_change_request_payloads"))[2])[0]
+        self.assertEqual(spouse["relationship_to_the_head"], "Husband - Head")
         before = self.snapshot()
         self.run_migration()
         self.assertEqual(self.snapshot(), before)
