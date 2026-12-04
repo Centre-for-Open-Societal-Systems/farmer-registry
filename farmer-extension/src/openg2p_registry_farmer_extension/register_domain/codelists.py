@@ -14,6 +14,7 @@ RENAMED: dict[str, dict[str, str]] = {
         "CROP_MAIZE": "maize",
         "CROP_TEFF": "teff",
         "CROP_MALT_BARLEY": "malt_barley",
+        "CROP_BARLEY": "food_barley",
         "CROP_SORGHUM": "sorghum",
         "CROP_RICE": "rice",
         "CROP_FINGER_MILLET": "finger_millet",
@@ -23,6 +24,7 @@ RENAMED: dict[str, dict[str, str]] = {
         "CROP_SOYBEAN": "soybean",
         "CROP_CHICKPEA": "chickpea",
         "CROP_LENTIL": "lentil",
+        "CROP_NOUG": "nug",
         "CROP_SESAME": "sesame",
         "CROP_AVOCADO": "avocado",
         "CROP_BANANA": "banana",
@@ -171,7 +173,7 @@ RENAMED: dict[str, dict[str, str]] = {
 
 # Codes the pack added to these lists, with no code before them.
 ADDED: dict[str, tuple[str, ...]] = {
-    "CROP_COMMODITY": ("wheat", "food_barley", "nug", "tea", "cumin",),
+    "CROP_COMMODITY": ("wheat", "tea", "cumin",),
     "FARM_MACHINERY": ("other", "harvester", "combiner", "maize_sheller", "rice_polisher",),
     "LAND_OWNERSHIP_TYPE": ("hybrid",),
     "LIVESTOCK_DISEASE": ("bovine_pasteurellosis", "heart_water", "orf", "ovine_pasteurellosis", "fasciolosis", "camel_mange", "strangles", "epizootic_lymphangitis", "colic", "glanders",),

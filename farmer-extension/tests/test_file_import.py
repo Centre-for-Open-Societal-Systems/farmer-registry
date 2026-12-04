@@ -239,7 +239,7 @@ def test_the_code_lists_in_the_documentation_are_the_snapshot():
 
 
 def test_a_code_is_the_new_code_the_registry_stores_and_an_exact_code_wins():
-    # The pack keeps old codes next to their new ones (BASIC and basic); the import writes the new one.
+    # An old code (BASIC, before the pack took the Gen1 code basic) is read as the new code.
     result = render({**BASE, 'education_level': 'BASIC', 'land_ownership_type': 'crop_share', 'land_id': 'PLOT-1'})
     assert result['farmer_socio_economic_health'][0]['education_level'] == 'basic'
     # crop_share and CROP_SHARE are two Master Data values: the exact one is kept.

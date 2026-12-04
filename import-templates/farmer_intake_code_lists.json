@@ -1,5 +1,5 @@
 {
- "openg2p_data_ref": "2805bfdc00b5851055eced59db8f748a7c5f1e28",
+ "openg2p_data_ref": "f04ff4bb0f7299235c14d0f6bcd74a3fd2dfa5c1",
  "lists": {
   "CROP_COMMODITY": [
    [
@@ -31,12 +31,12 @@
     "Buckwheat"
    ],
    [
-    "CROP_BARLEY",
-    "Barley"
+    "food_barley",
+    "Food Barley"
    ],
    [
     "malt_barley",
-    "Malt barley"
+    "Malt Barley"
    ],
    [
     "sorghum",
@@ -111,8 +111,8 @@
     "Common bean"
    ],
    [
-    "CROP_NOUG",
-    "Noug"
+    "nug",
+    "Nug"
    ],
    [
     "CROP_LINSEED",
@@ -475,6 +475,10 @@
     "Basil"
    ],
    [
+    "korerima",
+    "Korerima"
+   ],
+   [
     "CROP_ROSE",
     "Rose"
    ],
@@ -609,18 +613,6 @@
    [
     "CROP_FORAGE_SOYABEAN",
     "Forage Soyabean"
-   ],
-   [
-    "food_barley",
-    "Food Barley"
-   ],
-   [
-    "korerima",
-    "Korerima"
-   ],
-   [
-    "nug",
-    "Nug"
    ]
   ],
   "DISABILITY_DOMAIN": [
@@ -685,8 +677,16 @@
     "Never attended"
    ],
    [
+    "basic",
+    "Basic education"
+   ],
+   [
     "PRIMARY",
     "Primary"
+   ],
+   [
+    "intermediary",
+    "Intermediate (middle school)"
    ],
    [
     "SECONDARY",
@@ -697,16 +697,8 @@
     "Tertiary"
    ],
    [
-    "basic",
-    "Basic(1-8)"
-   ],
-   [
     "higher_education",
-    "Higher Education(University and College)"
-   ],
-   [
-    "intermediary",
-    "Intermediary(9-12)"
+    "Higher education"
    ]
   ],
   "FARMER_CLUSTER_ROLE": [
@@ -733,14 +725,6 @@
   ],
   "FARMING_TYPE": [
    [
-    "AQUACULTURE",
-    "Aquaculture"
-   ],
-   [
-    "AGROFORESTRY",
-    "Agroforestry"
-   ],
-   [
     "crop_farming",
     "Crop Farming"
    ],
@@ -751,6 +735,14 @@
    [
     "mixed_farming",
     "Mixed Farming"
+   ],
+   [
+    "AQUACULTURE",
+    "Aquaculture"
+   ],
+   [
+    "AGROFORESTRY",
+    "Agroforestry"
    ]
   ],
   "GENDER": [

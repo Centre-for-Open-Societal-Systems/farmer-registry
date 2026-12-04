@@ -206,12 +206,12 @@ The codes each coded column accepts, from openg2p-data at the commit `docker/db-
 
 | Master Data list | Columns | Codes |
 |---|---|---|
-| `CROP_COMMODITY` | `primary_commodity` | 155 crop codes: the ETH-OAN pack's (`teff`, `maize`, ...), with some still starting `CROP_` (see the Code lists sheet) |
+| `CROP_COMMODITY` | `primary_commodity` | 153 crop codes: the ETH-OAN pack's (`teff`, `maize`, ...), with some still starting `CROP_` (see the Code lists sheet) |
 | `DISABILITY_DOMAIN` | `disability_type` | `VISION`, `HEARING`, `MOBILITY`, `COGNITION`, `SELF_CARE`, `COMMUNICATION` |
 | `DISABILITY_SEVERITY` | `disability_severity` | `NO_DIFFICULTY`, `SOME_DIFFICULTY`, `A_LOT_OF_DIFFICULTY`, `CANNOT_DO_AT_ALL` |
-| `EDUCATION_LEVEL` | `education_level` | `illiterate`, `read_write`, `NON_FORMAL`, `NEVER_ATTEND`, `PRIMARY`, `SECONDARY`, `TERTIARY`, `basic`, `higher_education`, `intermediary` |
+| `EDUCATION_LEVEL` | `education_level` | `illiterate`, `read_write`, `NON_FORMAL`, `NEVER_ATTEND`, `basic`, `PRIMARY`, `intermediary`, `SECONDARY`, `TERTIARY`, `higher_education` |
 | `FARMER_CLUSTER_ROLE` | `farmer_cluster_role` | `lead`, `deputy`, `secretary`, `accountant`, `member` |
-| `FARMING_TYPE` | `farming_type` | `AQUACULTURE`, `AGROFORESTRY`, `crop_farming`, `livestock_farming`, `mixed_farming` |
+| `FARMING_TYPE` | `farming_type` | `crop_farming`, `livestock_farming`, `mixed_farming`, `AQUACULTURE`, `AGROFORESTRY` |
 | `GENDER` | `gender` | `Female`, `Male`, `OTHER`, `UNKNOWN` |
 | `IDENTITY_DOCUMENT_TYPE` | `identity_document_type` | `FAYDA`, `KEBELE_WOREDA_ID`, `PASSPORT`, `DRIVING_LICENCE`, `KEBELE_CONFIRMATION_LETTER`, `OTHER_GOVERNMENT_ID` |
 | `LAND_OWNERSHIP_TYPE` | `land_ownership_type` | `owner`, `tenant`, `CROP_SHARE`, `family_gift`, `crop_share`, `hybrid` |
