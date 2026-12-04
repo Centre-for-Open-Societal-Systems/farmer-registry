@@ -19,15 +19,16 @@ SQL = (Path(__file__).resolve().parents[2] / "farmer-extension/src/openg2p_regis
        / "meta_data/site-configuration/87_zz_codelist_codes.sql")
 
 SCHEMA = """
-CREATE TABLE g2p_register_farmers (id int PRIMARY KEY, gender text, income_sources json);
-CREATE TABLE g2p_intake_form_farmers (id int PRIMARY KEY, gender text, income_sources jsonb);
+CREATE TABLE g2p_register_farmers (id int PRIMARY KEY, gender text, income_sources json, search_text text);
+CREATE TABLE g2p_intake_form_farmers (id int PRIMARY KEY, gender text, income_sources jsonb, search_text text);
 CREATE TABLE g2p_register_change_request_payloads (id int PRIMARY KEY, change_payload json);
 CREATE TABLE registry_languages (language_id int PRIMARY KEY, domain_translation json, core_translation json);
-INSERT INTO g2p_register_farmers VALUES
-  (1, 'MALE', '["SOI_GOVERNMENT_NGO_SUPPORT", "crop"]'),
-  (2, 'Female', '"SOI_OTHERS"'),
-  (3, 'OTHER', 'null');
-INSERT INTO g2p_intake_form_farmers VALUES (1, 'FEMALE', '"SOI_OTHERS"');
+-- Raw inserts write search_text, as test/unit/test_search_text.py asks of every raw register insert.
+INSERT INTO g2p_register_farmers (id, gender, income_sources, search_text) VALUES
+  (1, 'MALE', '["SOI_GOVERNMENT_NGO_SUPPORT", "crop"]', 'farmer one'),
+  (2, 'Female', '"SOI_OTHERS"', 'farmer two'),
+  (3, 'OTHER', 'null', 'farmer three');
+INSERT INTO g2p_intake_form_farmers (id, gender, income_sources, search_text) VALUES (1, 'FEMALE', '"SOI_OTHERS"', 'farmer one');
 INSERT INTO g2p_register_change_request_payloads VALUES
   (1, '[{"gender": "MALE", "income_sources": ["SOI_OTHERS"], "note": "MALE"}]');
 INSERT INTO registry_languages VALUES (1, '{"MALE": "Male", "Female": "Female (kept)", "FEMALE": "Female"}', '{}');
