@@ -1,5 +1,5 @@
 {
- "openg2p_data_ref": "8b0421948144ee9a0c8855d881215ca8debda004",
+ "openg2p_data_ref": "c160b3d3629a891f99414f4d8cddf8a32d8a894c",
  "lists": {
   "CROP_COMMODITY": [
    [
@@ -44,7 +44,7 @@
    ],
    [
     "finger_millet",
-    "Finger millet"
+    "Finger Millet"
    ],
    [
     "CROP_PEARL_MILLET",
@@ -56,7 +56,7 @@
    ],
    [
     "maize",
-    "Maize"
+    "Maize (Corn)"
    ],
    [
     "rice",
@@ -64,7 +64,7 @@
    ],
    [
     "faba_bean",
-    "Faba bean"
+    "Faba Bean"
    ],
    [
     "chickpea",
@@ -76,7 +76,7 @@
    ],
    [
     "field_pea",
-    "Field pea"
+    "Field Pea"
    ],
    [
     "CROP_DEKOKO",
@@ -88,7 +88,7 @@
    ],
    [
     "haricot_bean",
-    "Haricot bean"
+    "Haricot Bean"
    ],
    [
     "CROP_GRASS_PEA",
@@ -296,7 +296,7 @@
    ],
    [
     "sweet_potato",
-    "Sweet potato"
+    "Sweet Potato"
    ],
    [
     "CROP_RED_BEET",
@@ -436,7 +436,7 @@
    ],
    [
     "black_pepper",
-    "Black pepper"
+    "Black Pepper"
    ],
    [
     "ginger",
