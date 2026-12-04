@@ -12,8 +12,11 @@ submit), and say which field, what is wrong and what to do.
 
 Master Data is read through core's own client. When it cannot be read the
 check is skipped with a warning, so an outage never blocks a save; Submit
-(finalize) does not skip it: `master_data_unchecked` makes the form wait, as a
-draft with the reason, until the values can be checked.
+(finalize) does not skip it: it checks every stored value again
+(`stored_value_problems`), since a section saved during an outage was never
+checked, and `master_data_unchecked` makes the form wait, as a draft with the
+reason, until the values can be checked. An empty or malformed answer from
+Master Data counts as not read: it is never taken as a list to check against.
 
 This module has no framework imports at load time, so it can be tested alone.
 """
@@ -154,7 +157,13 @@ async def _fetch_lists(attributes, now) -> None:
             pagination={"current_page": 1, "page_size": 1000})
         rows = payload.get("attribute_values") if isinstance(payload, dict) else payload
         found = {row["value_code"]: row.get("value_display") or row["value_code"]
-                 for row in rows or [] if isinstance(row, dict) and row.get("value_code")}
+                 for row in rows if isinstance(row, dict) and isinstance(row.get("value_code"), str)
+                 and row["value_code"]} if isinstance(rows, list) else {}
+        if not found:
+            # No list is empty on purpose: an empty or malformed answer is not a list
+            # to check against. Left out, the list stays unchecked (not cached).
+            _logger.warning("Choice check: Master Data gave no values for %s; left unchecked", attribute)
+            continue
         _cache[attribute] = (now + _TTL_SECONDS, found)
 
 
@@ -175,32 +184,48 @@ async def known_location_ids() -> set[str] | None:
     if _is_down():
         return None
     try:
-        return set(await asyncio.wait_for(_client()._load_geo_index(), READ_SECONDS))
+        index = await asyncio.wait_for(_client()._load_geo_index(), READ_SECONDS)
     except Exception as error:
         _mark_down("Location check", error)
         return None
+    known = {str(unit) for unit in index} if isinstance(index, (dict, list, set, tuple)) else set()
+    if not known:
+        # An empty or malformed geography is not one to check against.
+        _logger.warning("Location check: Master Data gave no locations; left unchecked")
+        return None
+    return known
 
 
 def _wanted(records: list[dict], choices: dict) -> set[str]:
     return {choices[field][0] for record in records for field in choices if not _blank(record.get(field))}
 
 
+async def stored_value_problems(records: list[dict], say, register: str = "Farmer") -> list[str]:
+    """The Master Data values of a register's records that are not on their lists:
+    the coded fields and, for the Farmer, the location. Submit runs this on what
+    was saved, so a value saved while Master Data was down is checked before the
+    form goes for approval."""
+    choices = CHOICES_BY_REGISTER.get(register, {})
+    wanted = _wanted(records, choices)
+    lists = await master_data_lists(sorted(wanted)) if wanted else {}
+    locate = register == "Farmer" and any(not _blank(record.get("geo_lowest_level_value_id")) for record in records)
+    known = await known_location_ids() if locate else None
+    problems = []
+    for record in records:
+        problems += choice_problems(record, say, lists, choices)
+        if locate:
+            problem = location_problem(record, say, known)
+            if problem:
+                problems.append(problem)
+    return problems
+
+
 async def coded_value_problems(records: list[dict], say, register: str = "Farmer") -> list[str]:
     """The problems of a register's records' Master Data values; for the Farmer
     also the location and the Fayda answer."""
-    choices = CHOICES_BY_REGISTER.get(register, {})
-    farmer = register == "Farmer"
-    problems = []
-    wanted = _wanted(records, choices)
-    lists = await master_data_lists(sorted(wanted)) if wanted else {}
-    locate = farmer and any(not _blank(record.get("geo_lowest_level_value_id")) for record in records)
-    known = await known_location_ids() if locate else None
-    for record in records:
-        problems += choice_problems(record, say, lists, choices)
-        if farmer:
-            for problem in (fayda_problem(record, say), location_problem(record, say, known)):
-                if problem:
-                    problems.append(problem)
+    problems = await stored_value_problems(records, say, register)
+    if register == "Farmer":
+        problems += [problem for problem in (fayda_problem(record, say) for record in records) if problem]
     return problems
 
 

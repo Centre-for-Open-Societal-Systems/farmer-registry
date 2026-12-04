@@ -545,7 +545,7 @@ class _Rows:
         self.results = list(results)
 
     async def execute(self, query):
-        rows = self.results.pop(0)
+        rows = self.results.pop(0) if self.results else []  # the other registers' rows: none
         return SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: rows))
 
 
@@ -577,8 +577,63 @@ def test_submit_waits_when_master_data_cannot_check_the_farmer_s_codes(monkeypat
     monkeypatch.setattr(services, "_load", load)
     monkeypatch.setattr(form_integrity, "check_fayda_id_unique", unique)
     monkeypatch.setattr(coded_values, "master_data_unchecked", down)
+
+    async def unread(records, say, register="Farmer"):
+        return []  # Master Data is down: nothing could be checked
+
+    monkeypatch.setattr(coded_values, "stored_value_problems", unread)
     farmer = models.G2PIntakeFormFarmer(internal_record_id="f-1", submission_id="s-1", is_household_head=False,
                                         link_internal_record_id="hh-1", gender="MALE")
     with pytest.raises(G2PRegistryException) as error:
         _run(hi.check_farmer_submission("s-1", _Rows([farmer], [], []), submission=SimpleNamespace(), required=[]))
     assert "Reference choices are unavailable" in error.value.message
+
+
+def test_submit_checks_again_a_code_saved_while_master_data_was_down(monkeypatch):
+    """Outage, a save with a code not on the list (not checked then), recovery, Submit: refused."""
+    import sys
+    import types
+
+    from openg2p_registry_farmer_extension.register_domain import services
+    from openg2p_registry_farmer_extension.register_domain.services import (
+        coded_values,
+        form_integrity,
+    )
+
+    async def load():
+        return {}, {}, {}
+
+    async def unique(*args, **kwargs):
+        return None
+
+    from openg2p_registry_farmer_extension.register_domain import models
+
+    for name in ("openg2p_registry_extensions", "openg2p_registry_extensions.register_domain"):
+        monkeypatch.setitem(sys.modules, name, sys.modules.get(name) or types.ModuleType(name))
+    monkeypatch.setitem(sys.modules, "openg2p_registry_extensions.register_domain.models", models)
+    monkeypatch.setattr(services, "_load", load)
+    monkeypatch.setattr(form_integrity, "check_fayda_id_unique", unique)
+    monkeypatch.setattr(form_integrity, "check_rid_unique", unique)
+    coded_values._cache.clear()
+    say = services.widget_rules._Say({}) if hasattr(services, "widget_rules") else None
+
+    # 1. Outage: the save's check is skipped, so the wrong code is stored.
+    async def down(attributes):
+        return {}
+
+    monkeypatch.setattr(coded_values, "master_data_lists", down)
+    record = {"gender": "XYZ"}
+    if say is not None:
+        assert _run(coded_values.coded_value_problems([record], say)) == []
+
+    # 2. Recovery, then Submit: the stored value is checked again and refused.
+    async def up(attributes):
+        return {"GENDER": {"Male": "Male", "Female": "Female"}}
+
+    monkeypatch.setattr(coded_values, "master_data_lists", up)
+    farmer = models.G2PIntakeFormFarmer(internal_record_id="f-1", submission_id="s-1", is_household_head=False,
+                                        link_internal_record_id="hh-1", gender="XYZ")
+    with pytest.raises(G2PRegistryException) as error:
+        _run(hi.check_farmer_submission("s-1", _Rows([farmer], [], []), submission=SimpleNamespace(), required=[]))
+    assert "Gender" in error.value.message and "Male" in error.value.message
+    assert "Reference choices are unavailable" not in error.value.message

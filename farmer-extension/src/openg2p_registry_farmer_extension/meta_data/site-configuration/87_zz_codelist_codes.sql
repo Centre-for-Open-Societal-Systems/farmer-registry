@@ -333,6 +333,16 @@ BEGIN
              AND EXISTS (SELECT 1 FROM json_array_elements_text(%2$I::json) AS e(code)
                          JOIN codelist_renamed r ON r.list_id = $1 AND r.old_code = e.code)',
           target, stored.column_name, kind) USING stored.list_id;
+        GET DIAGNOSTICS moved = ROW_COUNT;
+        IF moved > 0 THEN
+          RAISE NOTICE 'Master Data codes: % rows of %.% moved to the new codes', moved, target, stored.column_name;
+        END IF;
+        -- A json column can also hold one code as a plain JSON string (rows written
+        -- before the column became a list): recode that shape too.
+        EXECUTE format(
+          'UPDATE public.%1$I t SET %2$I = to_json(r.new_code::text)::%3$s FROM codelist_renamed r
+            WHERE r.list_id = $1 AND json_typeof(t.%2$I::json) = ''string'' AND t.%2$I::json #>> ''{}'' = r.old_code',
+          target, stored.column_name, kind) USING stored.list_id;
       ELSE
         EXECUTE format(
           'UPDATE public.%1$I t SET %2$I = r.new_code FROM codelist_renamed r
@@ -411,3 +421,8 @@ UPDATE "public"."registry_languages" l
                                 AND NOT g."core_translation"::jsonb ? c.new_code
          GROUP BY g."language_id") add
  WHERE l."language_id" = add."language_id";
+
+-- The temporary tables and function go with this file, so a replay in the same
+-- session (or a later file) starts clean.
+DROP FUNCTION pg_temp.codelist_recode(jsonb);
+DROP TABLE codelist_renamed, codelist_stored, codelist_labels;

@@ -415,25 +415,35 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
             current_intake.reset(token)
             unattended.reset(gate)
 
-async def _form_unchecked(session, submission_id, farmer, members) -> bool:
-    """Whether a coded value anywhere on the form (the farmer, the members and
-    the land, crop, livestock and membership rows) could not be checked
-    against Master Data because Master Data could not be read."""
+async def _form_master_data(session, submission_id, farmer, members, say) -> tuple[bool, list[str]]:
+    """The form's stored Master Data values (the farmer, the members and the
+    land, crop, livestock and membership rows), checked again at Submit: whether
+    any could not be checked because Master Data could not be read, and the
+    values that are not on their lists. A section saved while Master Data was
+    down skipped its check, so the save's check is not relied on."""
     from openg2p_registry_extensions.register_domain import models
 
-    from .coded_values import CHOICES_BY_REGISTER, master_data_unchecked
+    from .coded_values import (
+        CHOICES_BY_REGISTER,
+        master_data_unchecked,
+        stored_value_problems,
+    )
     from .form_integrity import _plain
 
     held = {"Farmer": [farmer], "HouseholdMember": members}
+    unchecked, problems = False, []
     for register in CHOICES_BY_REGISTER:
         rows = held.get(register)
         if rows is None:
             cls = getattr(models, f"G2PIntakeForm{register}")
             result = await session.execute(select(cls).where(cls.submission_id == str(submission_id)))
             rows = list(result.scalars().all())
-        if rows and await master_data_unchecked([_plain(row) for row in rows], register):
-            return True
-    return False
+        if not rows:
+            continue
+        plain = [_plain(row) for row in rows]
+        problems += await stored_value_problems(plain, say, register)
+        unchecked = unchecked or await master_data_unchecked(plain, register)
+    return unchecked, list(dict.fromkeys(problems))
 
 
 async def check_farmer_submission(submission_id: str, session, submission=None, required=None) -> None:
@@ -473,8 +483,11 @@ async def check_farmer_submission(submission_id: str, session, submission=None, 
             if held:
                 problems.append(held)
             # A save goes through when Master Data cannot be read (coded_values);
-            # Submit does not, so no form reaches approval with its codes unchecked.
-            if await _form_unchecked(session, submission_id, farmer, members):
+            # Submit does not: it checks the stored values again, so no form reaches
+            # approval with a code that is not on its list or that was never checked.
+            unchecked, wrong = await _form_master_data(session, submission_id, farmer, members, _Say(messages))
+            problems.extend(wrong)
+            if unchecked:
                 problems.append(_Say(messages).text("upstream_mds_unavailable", MDS_UNAVAILABLE))
         if farmer is not None and as_bool(farmer.is_household_head):
             household = households[0] if households else None

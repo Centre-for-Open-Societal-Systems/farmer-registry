@@ -270,3 +270,52 @@ def test_a_member_s_relationship_counts_as_unchecked_when_its_list_cannot_be_rea
     record = {"relationship_to_the_head": "Son"}
     assert asyncio.run(coded_values.master_data_unchecked([record], "HouseholdMember")) is True
     assert asyncio.run(coded_values.master_data_unchecked([record], "Farmer")) is False
+
+
+# --- an empty or malformed answer from Master Data is not a list to check against --------
+
+
+class _Answer(_Client):
+    def __init__(self, answer, geo=None):
+        super().__init__(geo=geo)
+        self.answer = answer
+
+    async def _post(self, path, payload=None, pagination=None):
+        self.calls += 1
+        return self.answer
+
+
+@pytest.mark.parametrize("answer", [{"attribute_values": []}, {}, None, "error", {"attribute_values": "x"},
+                                    {"attribute_values": [{"value_display": "No code"}, 7]}])
+def test_an_empty_or_malformed_list_is_unchecked_and_not_cached(monkeypatch, answer):
+    client = _Answer(answer, geo={"ET01": {}})
+    monkeypatch.setattr(coded_values, "_client", lambda: client)
+    record = {"gender": "XYZ"}
+    assert asyncio.run(coded_values.coded_value_problems([record], SAY)) == []  # a save is not blocked
+    assert asyncio.run(coded_values.master_data_unchecked([record])) is True    # Submit waits
+    assert "GENDER" not in coded_values._cache
+
+
+@pytest.mark.parametrize("geo", [{}, [], None, "error"])
+def test_an_empty_or_malformed_geography_is_unchecked(monkeypatch, geo):
+    client = _Answer({"attribute_values": []}, geo=geo)
+    client.geo = geo
+    monkeypatch.setattr(coded_values, "_client", lambda: client)
+
+    async def index():
+        return geo
+
+    client._load_geo_index = index
+    assert asyncio.run(coded_values.known_location_ids()) is None
+    assert asyncio.run(coded_values.master_data_unchecked([{"geo_lowest_level_value_id": "ET01"}])) is True
+
+
+def test_stored_values_are_checked_again_after_an_outage(monkeypatch):
+    record = {"gender": "XYZ", "geo_lowest_level_value_id": "ET99"}
+    monkeypatch.setattr(coded_values, "_client", lambda: _Client(fail=True))
+    assert asyncio.run(coded_values.stored_value_problems([record], SAY)) == []   # outage: skipped
+    coded_values._down_until = 0.0
+    monkeypatch.setattr(coded_values, "_client", lambda: _Client(rows=_rows(), geo={"ET01": {}}))
+    problems = asyncio.run(coded_values.stored_value_problems([record], SAY))      # recovered
+    assert problems[0] == "Gender: choose one of Male, Female." and len(problems) == 2
+
