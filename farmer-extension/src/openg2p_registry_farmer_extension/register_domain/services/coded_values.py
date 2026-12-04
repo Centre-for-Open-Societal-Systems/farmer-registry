@@ -12,11 +12,13 @@ submit), and say which field, what is wrong and what to do.
 
 Master Data is read through core's own client. When it cannot be read the
 check is skipped with a warning, so an outage never blocks a save; Submit
-(finalize) does not skip it: it checks every stored value again
-(`stored_value_problems`), since a section saved during an outage was never
-checked, and `master_data_unchecked` makes the form wait, as a draft with the
-reason, until the values can be checked. An empty or malformed answer from
-Master Data counts as not read: it is never taken as a list to check against.
+(finalize) does not skip it: `stored_value_check` checks every stored value
+again (a section saved during an outage was never checked) and says, from the
+same single read, whether any value could not be checked, which makes the form
+wait, as a draft with the reason. An answer from Master Data that is empty,
+malformed or possibly cut off counts as not read, whole: a list with one bad
+row, or a geography that is not a map of location ids, is never checked
+against in part.
 
 This module has no framework imports at load time, so it can be tested alone.
 """
@@ -147,6 +149,23 @@ def _mark_down(what: str, error) -> None:
     _logger.warning("%s skipped: Master Data could not be read in time (%s)", what, error or "timeout")
 
 
+PAGE_SIZE = 1000
+
+
+def _list_values(rows) -> dict[str, str] | None:
+    """{code: text shown} of a Master Data answer, or None unless every row is a value
+    with a code and the answer is not a full page (which may continue on the next)."""
+    if not isinstance(rows, list) or not rows or len(rows) >= PAGE_SIZE:
+        return None
+    found = {}
+    for row in rows:
+        code = row.get("value_code") if isinstance(row, dict) else None
+        if not isinstance(code, str) or not code.strip():
+            return None
+        found[code] = row.get("value_display") or code
+    return found
+
+
 async def _fetch_lists(attributes, now) -> None:
     for attribute in attributes:
         hit = _cache.get(attribute)
@@ -154,15 +173,14 @@ async def _fetch_lists(attributes, now) -> None:
             continue
         payload = await _client()._post(
             "/attributes/get_attribute_values", payload={"attribute_id": attribute},
-            pagination={"current_page": 1, "page_size": 1000})
+            pagination={"current_page": 1, "page_size": PAGE_SIZE})
         rows = payload.get("attribute_values") if isinstance(payload, dict) else payload
-        found = {row["value_code"]: row.get("value_display") or row["value_code"]
-                 for row in rows if isinstance(row, dict) and isinstance(row.get("value_code"), str)
-                 and row["value_code"]} if isinstance(rows, list) else {}
-        if not found:
-            # No list is empty on purpose: an empty or malformed answer is not a list
-            # to check against. Left out, the list stays unchecked (not cached).
-            _logger.warning("Choice check: Master Data gave no values for %s; left unchecked", attribute)
+        found = _list_values(rows)
+        if found is None:
+            # No list is empty on purpose, and a list with a bad row or a full page
+            # may be missing values: not a list to check against. Left out, the list
+            # stays unchecked (not cached).
+            _logger.warning("Choice check: Master Data gave no complete list for %s; left unchecked", attribute)
             continue
         _cache[attribute] = (now + _TTL_SECONDS, found)
 
@@ -188,28 +206,41 @@ async def known_location_ids() -> set[str] | None:
     except Exception as error:
         _mark_down("Location check", error)
         return None
-    known = {str(unit) for unit in index} if isinstance(index, (dict, list, set, tuple)) else set()
-    if not known:
-        # An empty or malformed geography is not one to check against.
-        _logger.warning("Location check: Master Data gave no locations; left unchecked")
+    # Core's index maps each location id to its unit. Anything else, empty, or with
+    # one entry that is not an id and a unit, is not a geography to check against.
+    if (not isinstance(index, dict) or not index
+            or not all(isinstance(unit, str) and unit.strip() and isinstance(entry, dict)
+                       for unit, entry in index.items())):
+        _logger.warning("Location check: Master Data gave no usable geography; left unchecked")
         return None
-    return known
+    return set(index)
 
 
 def _wanted(records: list[dict], choices: dict) -> set[str]:
     return {choices[field][0] for record in records for field in choices if not _blank(record.get(field))}
 
 
-async def stored_value_problems(records: list[dict], say, register: str = "Farmer") -> list[str]:
-    """The Master Data values of a register's records that are not on their lists:
-    the coded fields and, for the Farmer, the location. Submit runs this on what
-    was saved, so a value saved while Master Data was down is checked before the
-    form goes for approval."""
-    choices = CHOICES_BY_REGISTER.get(register, {})
-    wanted = _wanted(records, choices)
+async def _read_master_data(records: list[dict], register: str):
+    """One read of what these records' values are checked against: the lists, whether
+    the location is checked, the location ids, and whether anything could not be read."""
+    wanted = _wanted(records, CHOICES_BY_REGISTER.get(register, {}))
     lists = await master_data_lists(sorted(wanted)) if wanted else {}
     locate = register == "Farmer" and any(not _blank(record.get("geo_lowest_level_value_id")) for record in records)
     known = await known_location_ids() if locate else None
+    unchecked = any(name not in lists for name in wanted) or (locate and known is None)
+    return lists, locate, known, unchecked
+
+
+async def stored_value_check(records: list[dict], say, register: str = "Farmer") -> tuple[list[str], bool]:
+    """The Master Data values of a register's records that are not on their lists
+    (the coded fields and, for the Farmer, the location), and whether any value
+    could not be checked because its list or the geography could not be read.
+
+    Both come from one read of Master Data, so what is judged and what counts as
+    unchecked always agree. Submit runs this on what was saved, so a value saved
+    while Master Data was down is checked before the form goes for approval."""
+    choices = CHOICES_BY_REGISTER.get(register, {})
+    lists, locate, known, unchecked = await _read_master_data(records, register)
     problems = []
     for record in records:
         problems += choice_problems(record, say, lists, choices)
@@ -217,7 +248,12 @@ async def stored_value_problems(records: list[dict], say, register: str = "Farme
             problem = location_problem(record, say, known)
             if problem:
                 problems.append(problem)
-    return problems
+    return problems, unchecked
+
+
+async def stored_value_problems(records: list[dict], say, register: str = "Farmer") -> list[str]:
+    """The values of `stored_value_check` that are not on their lists."""
+    return (await stored_value_check(records, say, register))[0]
 
 
 async def coded_value_problems(records: list[dict], say, register: str = "Farmer") -> list[str]:
@@ -231,11 +267,6 @@ async def coded_value_problems(records: list[dict], say, register: str = "Farmer
 
 async def master_data_unchecked(records: list[dict], register: str = "Farmer") -> bool:
     """Whether a Master Data value of these records could not be checked
-    because Master Data could not be read (a list or, for the Farmer, the geography)."""
-    wanted = _wanted(records, CHOICES_BY_REGISTER.get(register, {}))
-    if wanted:
-        lists = await master_data_lists(sorted(wanted))
-        if any(name not in lists for name in wanted):
-            return True
-    located = register == "Farmer" and any(not _blank(record.get("geo_lowest_level_value_id")) for record in records)
-    return located and not await known_location_ids()
+    (`stored_value_check`'s second answer). Submit uses `stored_value_check`
+    itself, so it reads Master Data once."""
+    return (await _read_master_data(records, register))[3]

@@ -425,8 +425,7 @@ async def _form_master_data(session, submission_id, farmer, members, say) -> tup
 
     from .coded_values import (
         CHOICES_BY_REGISTER,
-        master_data_unchecked,
-        stored_value_problems,
+        stored_value_check,
     )
     from .form_integrity import _plain
 
@@ -441,8 +440,10 @@ async def _form_master_data(session, submission_id, farmer, members, say) -> tup
         if not rows:
             continue
         plain = [_plain(row) for row in rows]
-        problems += await stored_value_problems(plain, say, register)
-        unchecked = unchecked or await master_data_unchecked(plain, register)
+        # One read per register: its problems and whether it could be checked agree.
+        wrong, unread = await stored_value_check(plain, say, register)
+        problems += wrong
+        unchecked = unchecked or unread
     return unchecked, list(dict.fromkeys(problems))
 
 

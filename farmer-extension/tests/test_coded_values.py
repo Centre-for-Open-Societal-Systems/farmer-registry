@@ -285,8 +285,17 @@ class _Answer(_Client):
         return self.answer
 
 
+FULL_PAGE = {"attribute_values": [{"value_code": f"C{n}"} for n in range(1000)]}
+
+
 @pytest.mark.parametrize("answer", [{"attribute_values": []}, {}, None, "error", {"attribute_values": "x"},
-                                    {"attribute_values": [{"value_display": "No code"}, 7]}])
+                                    {"attribute_values": [{"value_display": "No code"}, 7]},
+                                    # mixed validity: one good row does not make the list usable
+                                    {"attribute_values": [{"value_code": "MALE"}, {"value_display": "No code"}]},
+                                    {"attribute_values": [{"value_code": "MALE"}, 7]},
+                                    {"attribute_values": [{"value_code": "MALE"}, {"value_code": " "}]},
+                                    # a full page may continue on the next one
+                                    FULL_PAGE])
 def test_an_empty_or_malformed_list_is_unchecked_and_not_cached(monkeypatch, answer):
     client = _Answer(answer, geo={"ET01": {}})
     monkeypatch.setattr(coded_values, "_client", lambda: client)
@@ -296,7 +305,10 @@ def test_an_empty_or_malformed_list_is_unchecked_and_not_cached(monkeypatch, ans
     assert "GENDER" not in coded_values._cache
 
 
-@pytest.mark.parametrize("geo", [{}, [], None, "error"])
+@pytest.mark.parametrize("geo", [{}, [], None, "error",
+                                 # malformed, though not empty
+                                 ["ET01", "ET02"], {"ET01": {}, "": {}}, {"ET01": {}, 5: {}}, {"ET01": "unit"},
+                                 {"ET01", "ET02"}])
 def test_an_empty_or_malformed_geography_is_unchecked(monkeypatch, geo):
     client = _Answer({"attribute_values": []}, geo=geo)
     client.geo = geo
@@ -319,3 +331,27 @@ def test_stored_values_are_checked_again_after_an_outage(monkeypatch):
     problems = asyncio.run(coded_values.stored_value_problems([record], SAY))      # recovered
     assert problems[0] == "Gender: choose one of Male, Female." and len(problems) == 2
 
+
+
+def test_one_read_decides_both_what_is_wrong_and_what_is_unchecked(monkeypatch):
+    """An empty first answer then a good one: the single read says unchecked, judges
+    nothing, and Master Data is not read a second time within the check."""
+    class Recovering(_Client):
+        async def _post(self, path, payload=None, pagination=None):
+            self.calls += 1
+            return {"attribute_values": [] if self.calls == 1 else [{"value_code": "MALE"}]}
+
+    client = Recovering(geo={"ET01": {}})
+    monkeypatch.setattr(coded_values, "_client", lambda: client)
+    record = {"gender": "XYZ", "geo_lowest_level_value_id": "ET99"}
+    problems, unchecked = asyncio.run(coded_values.stored_value_check([record], SAY))
+    assert unchecked is True and client.calls == 1
+    # The gender list was not read, so gender is not judged; the location (read) is.
+    assert len(problems) == 1 and problems[0].startswith("Location:")
+
+
+def test_a_complete_read_judges_and_is_not_unchecked(monkeypatch):
+    monkeypatch.setattr(coded_values, "_client", lambda: _Client(rows=_rows(), geo={"ET01": {}}))
+    problems, unchecked = asyncio.run(coded_values.stored_value_check(
+        [{"gender": "XYZ", "geo_lowest_level_value_id": "ET01"}], SAY))
+    assert unchecked is False and problems == ["Gender: choose one of Male, Female."]
