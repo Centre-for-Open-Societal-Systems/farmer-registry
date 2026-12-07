@@ -327,6 +327,19 @@ INSERT INTO codelist_by_gender (list_id, old_code, gender, new_code) VALUES
   ('RELATIONSHIP_TO_HEAD', 'CHILD', 'Female', 'Daughter')
 ON CONFLICT DO NOTHING;
 
+-- A text value can hold several codes joined by commas (Crop Sown's infestation type
+-- "INFT_PEST,INFESTATION_TYPE_CLIMATE", a file import's multi-pick): each code is moved on
+-- its own and the value is joined again (without spaces). A value with no old code is
+-- returned unchanged.
+CREATE FUNCTION pg_temp.codelist_recode_text(p_list text, p_value text) RETURNS text LANGUAGE sql STABLE AS $codelist_recode_text$
+  SELECT CASE WHEN EXISTS (SELECT 1 FROM unnest(string_to_array(p_value, ',')) AS e(code)
+                             JOIN codelist_renamed r ON r.list_id = p_list AND r.old_code = btrim(e.code))
+         THEN (SELECT string_agg(COALESCE(r.new_code, btrim(a.code)), ',' ORDER BY a.n)
+                 FROM unnest(string_to_array(p_value, ',')) WITH ORDINALITY AS a(code, n)
+                 LEFT JOIN codelist_renamed r ON r.list_id = p_list AND r.old_code = btrim(a.code))
+         ELSE p_value END
+$codelist_recode_text$;
+
 -- 1. Stored rows.
 DO $codelist_rows$
 DECLARE
@@ -359,13 +372,14 @@ BEGIN
         -- A json column can also hold one code as a plain JSON string (rows written
         -- before the column became a list): recode that shape too.
         EXECUTE format(
-          'UPDATE public.%1$I t SET %2$I = to_json(r.new_code::text)::%3$s FROM codelist_renamed r
-            WHERE r.list_id = $1 AND json_typeof(t.%2$I::json) = ''string'' AND t.%2$I::json #>> ''{}'' = r.old_code',
+          'UPDATE public.%1$I t SET %2$I = to_json(pg_temp.codelist_recode_text($1, t.%2$I::json #>> ''{}''))::%3$s
+            WHERE json_typeof(t.%2$I::json) = ''string''
+              AND pg_temp.codelist_recode_text($1, t.%2$I::json #>> ''{}'') IS DISTINCT FROM t.%2$I::json #>> ''{}''',
           target, stored.column_name, kind) USING stored.list_id;
       ELSE
         EXECUTE format(
-          'UPDATE public.%1$I t SET %2$I = r.new_code FROM codelist_renamed r
-            WHERE r.list_id = $1 AND t.%2$I = r.old_code',
+          'UPDATE public.%1$I t SET %2$I = pg_temp.codelist_recode_text($1, t.%2$I)
+            WHERE pg_temp.codelist_recode_text($1, t.%2$I) IS DISTINCT FROM t.%2$I',
           target, stored.column_name) USING stored.list_id;
       END IF;
       GET DIAGNOSTICS moved = ROW_COUNT;
@@ -415,9 +429,7 @@ BEGIN
   END IF;
   SELECT COALESCE(jsonb_object_agg(kv.key, CASE
            WHEN s.list_id IS NULL THEN pg_temp.codelist_recode(kv.value)
-           WHEN jsonb_typeof(kv.value) = 'string' THEN to_jsonb(COALESCE(
-             (SELECT r.new_code FROM codelist_renamed r WHERE r.list_id = s.list_id AND r.old_code = kv.value #>> '{}'),
-             kv.value #>> '{}'))
+           WHEN jsonb_typeof(kv.value) = 'string' THEN to_jsonb(pg_temp.codelist_recode_text(s.list_id, kv.value #>> '{}'))
            WHEN jsonb_typeof(kv.value) = 'array' THEN (
              SELECT COALESCE(jsonb_agg(CASE WHEN jsonb_typeof(e) = 'string' THEN to_jsonb(COALESCE(
                       (SELECT r.new_code FROM codelist_renamed r WHERE r.list_id = s.list_id AND r.old_code = e #>> '{}'),
@@ -475,4 +487,5 @@ UPDATE "public"."registry_languages" l
 -- The temporary tables and function go with this file, so a replay in the same
 -- session (or a later file) starts clean.
 DROP FUNCTION pg_temp.codelist_recode(jsonb);
+DROP FUNCTION pg_temp.codelist_recode_text(text, text);
 DROP TABLE codelist_renamed, codelist_stored, codelist_labels, codelist_by_gender;
