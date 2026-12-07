@@ -103,8 +103,8 @@ def _check_csv(data: bytes, filename: str) -> str:
 _CONTENT_CHECKS = {"xlsx": _check_xlsx, "csv": _check_csv}
 
 
-def validate_import_file(data: bytes, filename: str | None, allowed_extensions, max_bytes: int) -> str:
-    """Return the content type of an acceptable import file; raise when it is refused."""
+def check_import_file_name(filename: str | None, allowed_extensions) -> tuple[str, str]:
+    """Return the cleaned name and its extension; raise when it cannot be imported."""
     allowed = {extension for extension in allowed_extensions if extension in _CONTENT_CHECKS}
     allowed_text = ", ".join(f".{extension}" for extension in sorted(allowed))
     name = (filename or "").strip()
@@ -117,17 +117,57 @@ def validate_import_file(data: bytes, filename: str | None, allowed_extensions, 
             G2PRegistryErrorCodes.INVALID_FILE_TYPE,
             f"'{name}' cannot be imported. Upload a {allowed_text} file made from the import template.",
         )
+    return name, extension
+
+
+def _refuse_size(name: str, size_text: str, max_bytes: int):
+    _refuse(
+        G2PRegistryErrorCodes.FILE_TOO_LARGE,
+        f"'{name}' is {size_text}; the largest file that can be imported is "
+        f"{_readable_size(max_bytes)}. Split the rows into smaller files.",
+    )
+
+
+def check_import_file_content(data: bytes, name: str, extension: str, max_bytes: int) -> str:
+    """Return the content type of an acceptable import file; raise when it is refused."""
     if not data:
         _refuse(G2PRegistryErrorCodes.INVALID_FILE_CONTENT, f"'{name}' is empty.")
     try:
         enforce_size(len(data), max_bytes=max_bytes)
     except G2PRegistryException:
-        _refuse(
-            G2PRegistryErrorCodes.FILE_TOO_LARGE,
-            f"'{name}' is {_readable_size(len(data))}; the largest file that can be imported is "
-            f"{_readable_size(max_bytes)}. Split the rows into smaller files.",
-        )
+        _refuse_size(name, _readable_size(len(data)), max_bytes)
     return _CONTENT_CHECKS[extension](data, name)
+
+
+def validate_import_file(data: bytes, filename: str | None, allowed_extensions, max_bytes: int) -> str:
+    """Name, size and content checks on bytes already in memory."""
+    name, extension = check_import_file_name(filename, allowed_extensions)
+    return check_import_file_content(data, name, extension, max_bytes)
+
+
+_READ_CHUNK = 64 * 1024
+
+
+async def read_import_upload(document, name: str, max_bytes: int) -> bytes:
+    """Read an upload without holding more than ``max_bytes + 1`` bytes of it.
+
+    The declared size refuses a large file before any byte is read; without
+    one the file is read in chunks and refused as soon as it passes the limit.
+    """
+    declared = getattr(document, "size", None)
+    if isinstance(declared, int) and declared > max_bytes:
+        _refuse_size(name, _readable_size(declared), max_bytes)
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await document.read(min(_READ_CHUNK, max_bytes + 1 - total))
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            _refuse_size(name, f"more than {_readable_size(max_bytes)}", max_bytes)
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 class ImportFileCheckingDocumentService(G2PDocumentService):
@@ -141,11 +181,10 @@ class ImportFileCheckingDocumentService(G2PDocumentService):
     async def upload_documents(self, documents, bucket, created_by):
         if bucket == DocumentBucket.IMPORT_FILES:
             for document in documents:
-                data = await document.read()
+                name, extension = check_import_file_name(document.filename, self.import_allowed_extensions)
+                data = await read_import_upload(document, name, self.import_max_bytes)
                 await document.seek(0)
-                validate_import_file(
-                    data, document.filename, self.import_allowed_extensions, self.import_max_bytes
-                )
+                check_import_file_content(data, name, extension, self.import_max_bytes)
         return await super().upload_documents(documents, bucket, created_by)
 
 

@@ -82,22 +82,63 @@ class ValidateImportFile(unittest.TestCase):
 
 
 class FakeUpload:
-    def __init__(self, data, filename):
+    def __init__(self, data, filename, size=None):
         self._data = data
         self.filename = filename
+        self.size = size
         self.position = 0
+        self.bytes_read = 0
 
-    async def read(self):
-        self.position = len(self._data)
-        return self._data
+    async def read(self, size=-1):
+        end = len(self._data) if size is None or size < 0 else min(len(self._data), self.position + size)
+        chunk = self._data[self.position:end]
+        self.position = end
+        self.bytes_read += len(chunk)
+        return chunk
 
     async def seek(self, offset):
         self.position = offset
 
 
+class OversizedUploadIsNotBuffered(unittest.TestCase):
+    LIMIT = 100_000
+
+    def _refused(self, upload):
+        service = ImportFileCheckingDocumentService("xlsx,csv", self.LIMIT)
+        with self.assertRaises(G2PRegistryException) as exc:
+            asyncio.run(service.upload_documents([upload], DocumentBucket.IMPORT_FILES, "qa"))
+        self.assertEqual(exc.exception.code, G2PRegistryErrorCodes.FILE_TOO_LARGE.value[1])
+        return upload
+
+    def test_declared_size_refuses_before_reading(self):
+        upload = self._refused(FakeUpload(b"a,b\n" * 1_000_000, "big.csv", size=4_000_000))
+        self.assertEqual(upload.bytes_read, 0)
+
+    def test_without_declared_size_reading_stops_past_the_limit(self):
+        upload = self._refused(FakeUpload(b"a,b\n" * 1_000_000, "big.csv"))
+        self.assertLessEqual(upload.bytes_read, self.LIMIT + 1)
+
+    def test_file_at_the_limit_is_read_whole(self):
+        data = b"a,b\n" * (self.LIMIT // 4)
+        upload = FakeUpload(data, "edge.csv")
+        name_ext = import_file_upload.check_import_file_name(upload.filename, {"csv"})
+        self.assertEqual(asyncio.run(import_file_upload.read_import_upload(upload, name_ext[0], self.LIMIT)), data)
+
+    def test_wrong_extension_is_refused_before_reading(self):
+        service = ImportFileCheckingDocumentService("xlsx,csv", self.LIMIT)
+        upload = FakeUpload(PNG, "photo.png")
+        with self.assertRaises(G2PRegistryException):
+            asyncio.run(service.upload_documents([upload], DocumentBucket.IMPORT_FILES, "qa"))
+        self.assertEqual(upload.bytes_read, 0)
+
+
 class DocumentServiceRegistration(unittest.TestCase):
     def setUp(self):
         self.saved = list(component_registry)
+        # Services built directly by other tests also join the registry.
+        component_registry[:] = [
+            item for item in component_registry if not isinstance(item, ImportFileCheckingDocumentService)
+        ]
 
     def tearDown(self):
         component_registry[:] = self.saved
