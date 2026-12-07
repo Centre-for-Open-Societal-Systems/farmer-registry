@@ -1,5 +1,5 @@
 {
- "openg2p_data_ref": "c160b3d3629a891f99414f4d8cddf8a32d8a894c",
+ "openg2p_data_ref": "cda0281a3922b070294f3581cf881b1f991640da",
  "lists": {
   "CROP_COMMODITY": [
    [
@@ -666,7 +666,7 @@
    ],
    [
     "read_write",
-    "Can read and write"
+    "Can Read and Write"
    ],
    [
     "NON_FORMAL",
@@ -678,7 +678,7 @@
    ],
    [
     "basic",
-    "Basic education"
+    "Basic(1-8)"
    ],
    [
     "PRIMARY",
@@ -686,7 +686,7 @@
    ],
    [
     "intermediary",
-    "Intermediate (middle school)"
+    "Intermediary(9-12)"
    ],
    [
     "SECONDARY",
@@ -698,7 +698,7 @@
    ],
    [
     "higher_education",
-    "Higher education"
+    "Higher Education(University and College)"
    ]
   ],
   "FARMER_CLUSTER_ROLE": [
