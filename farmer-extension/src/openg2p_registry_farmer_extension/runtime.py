@@ -17,6 +17,7 @@ def install():
         install_record_image_url_resolution,
     )
     from .odk import install as install_odk
+    from .import_file_upload import install as install_import_file_upload
 
     install_registrant_auth_compat()
     install_farmer_household_check()
@@ -24,4 +25,5 @@ def install():
     install_outgest_json()
     install_odk()
     install_dci_photo()
+    install_import_file_upload()
     install_record_image_url_resolution()
