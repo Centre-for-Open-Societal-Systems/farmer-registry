@@ -81,9 +81,11 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
   -- Personal information, one section as upstream has it: the farmer's name in
   -- English and in their own language, each as the first, father's and
   -- grandfather's name (upstream's first, middle and last name are the English
-  -- ones), the language beside the own-language names, then gender, birth date,
-  -- age, marital status and education. The language is upstream's
-  -- language_spoken; the second, local-language question is retired.
+  -- ones). Column 1: the English names. Column 2: the language heading the
+  -- own-language names (with the typed "Other" languages when there are). Column 3: the names in Amharic. Column 4: gender, the
+  -- birth date in both calendars, the age, marital status and education.
+  -- The language is upstream's language_spoken; the second,
+  -- local-language question is retired.
   -- Fayda fills in the English name, and the own-language name when the language is Amharic or not chosen yet; both are then
   -- locked (the server refuses a change). Names in a Ge'ez-script language
   -- must be in Ge'ez (derived.local_name_problems).
@@ -96,61 +98,104 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
   ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 1, 3,
    '{"widget-id": "last_name", "widget-label": "grandfathers_name_eng",
      "widget-data-options": {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_authentication_status", "operator": "equals", "value": "SUCCESS"}}}'),
-  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 2, 5,
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 2, 7,
    '{"widget": "oan-local-name", "widget-id": "local_name", "widget-type": "input", "widget-label": "local_name",
      "widget-readonly": false, "widget-required": false,
      "widget-data-path": {"marker": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_name_from_fayda"},
-     "widget-data-options": {"languagePath": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken", "language": "AMHARIC",
+     "widget-data-options": {"languagePath": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken", "language": "Amharic",
                             "fields": ["a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.first_name_local", "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.middle_name_local", "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_name_local"]}}'),
-  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 3, 1, '{"widget-id": "gender", "widget-data-options": {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_authentication_status", "operator": "equals", "value": "SUCCESS"}}}'),
-  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 3, 2,
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 1, '{"widget-id": "gender", "widget-data-options": {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_authentication_status", "operator": "equals", "value": "SUCCESS"}}}'),
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 2,
    -- Upstream disables the birth date once an age is typed; one rule decides
    -- (the last wins), so here it is locked once Fayda verified it instead,
    -- and the server checks the age against the birth date.
    '{"widget-id": "birth_date",
      "widget-data-options": {"maxDate": "today", "minDate": "1900-01-01",
        "action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_authentication_status", "operator": "equals", "value": "SUCCESS"}}}'),
-  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 3, 3,
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 3,
    -- The Ethiopian-calendar twin of the birth date, derived on save and shown
    -- only once there is one.
    '{"widget": "text", "widget-id": "birth_date_ec", "widget-type": "input", "widget-label": "birth_date_ec",
      "widget-readonly": true, "widget-required": false,
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date_ec",
      "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date_ec", "operator": "notEmpty"}}]}}'),
-  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 3, 4, '{"widget-id": "estimated_age", "widget-data-format": {"allowSigned": false, "numericType": "integer"}}'),
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 4, '{"widget-id": "estimated_age", "widget-data-format": {"allowSigned": false, "numericType": "integer"}}'),
+  -- The age is calculated from the birth date: upstream disables the age once
+  -- there is a birth date, and this widget (it renders nothing) fills it in
+  -- completed years when the birth date is picked or changed.
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 7,
+   '{"widget": "oan-age-from-birth-date", "widget-id": "age_from_birth_date", "widget-type": "input",
+     "widget-label": "estimated_age", "widget-readonly": false, "widget-required": false,
+     "widget-data-path": {"birthDate": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date",
+                          "age": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.estimated_age"}}'),
   ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 2, 1,
    '{"widget": "select", "widget-id": "language_spoken", "widget-type": "input", "widget-label": "farmers_language",
      "widget-readonly": false, "widget-required": true,
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken",
      "widget-data-source": {"type": "api", "method": "POST", "params": {"attribute_id": "LANGUAGE"},
                             "service": "attributes", "endpoint": "values", "labelKey": "value_display", "valueKey": "value_code"}}'),
+    -- The language typed in ODK when the Local Language or the mother tongue
+  -- was "Other"; shown only when filled.
   ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 2, 2,
+   '{"widget": "text", "widget-id": "other_local_language", "widget-type": "input", "widget-label": "other_local_language",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_local_language", "widget-data-validation": {"maxLength": 100},
+     "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_local_language", "operator": "notEmpty"}}]}}'),
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 2, 3,
+   '{"widget": "text", "widget-id": "other_language", "widget-type": "input", "widget-label": "other_language",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_language", "widget-data-validation": {"maxLength": 100},
+     "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_language", "operator": "notEmpty"}}]}}'),
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 2, 4,
    '{"widget": "text", "widget-id": "first_name_local", "widget-type": "input", "widget-label": "first_name_local",
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.first_name_local", "widget-data-validation": {"maxLength": 100},
      "widget-data-options": {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_name_from_fayda", "operator": "equals", "value": true}}}'),
-  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 2, 3,
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 2, 5,
    '{"widget": "text", "widget-id": "middle_name_local", "widget-type": "input", "widget-label": "fathers_name_local",
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.middle_name_local", "widget-data-validation": {"maxLength": 100},
      "widget-data-options": {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_name_from_fayda", "operator": "equals", "value": true}}}'),
-  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 2, 4,
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 2, 6,
    '{"widget": "text", "widget-id": "last_name_local", "widget-type": "input", "widget-label": "grandfathers_name_local",
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_name_local", "widget-data-validation": {"maxLength": 100},
      "widget-data-options": {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_name_from_fayda", "operator": "equals", "value": true}}}'),
-  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 3, 5, '{"widget-id": "marital_status"}'),
-  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 3, 6, '{"widget-id": "education_level"}'),
+  -- The farmer's name in Amharic, whatever their own language, heading the
+  -- third column; optional.
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 3, 1,
+   '{"widget": "text", "widget-id": "first_name_amharic", "widget-type": "input", "widget-label": "first_name_amharic",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.first_name_amharic", "widget-data-validation": {"maxLength": 100}}'),
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 3, 2,
+   '{"widget": "text", "widget-id": "father_name_amharic", "widget-type": "input", "widget-label": "father_name_amharic",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.father_name_amharic", "widget-data-validation": {"maxLength": 100}}'),
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 3, 3,
+   '{"widget": "text", "widget-id": "grandfather_name_amharic", "widget-type": "input", "widget-label": "grandfather_name_amharic",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.grandfather_name_amharic", "widget-data-validation": {"maxLength": 100}}'),
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 5, '{"widget-id": "marital_status"}'),
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 6, '{"widget-id": "education_level"}'),
   -- Identity, in the order it is filled in: whether the farmer has a national
   -- ID, then (when yes) the Fayda ID, typed by staff (FIN, 12 digits, or FAN,
   -- 16 digits), then the Fayda registration ID; the other systems' IDs in the
   -- next column. Approval is the control: a typed ID with the uploaded ID
   -- document is accepted; verification (18_identity_verification.sql, on the
   -- farmer's record) is evidence, and a verified ID is locked afterwards.
+  -- Before all of it, the farmer's consent to their data being collected and
+  -- used for the registration, as the ODK form asks first.
   ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 1, 1,
+   '{"widget": "radio", "widget-id": "consent_form", "widget-type": "input", "widget-label": "consent_form",
+     "widget-readonly": false, "widget-required": true,
+     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.consent_form",
+     "widget-data-helptext": "consent_form_help",
+     "widget-data-format": {"layout": "horizontal"},
+     "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}}'),
+  ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 1, 2,
    '{"widget": "radio", "widget-id": "has_national_id", "widget-type": "input", "widget-label": "has_national_id",
      "widget-readonly": false, "widget-required": true,
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_national_id",
      "widget-data-format": {"layout": "horizontal"},
      "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}}'),
-   ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 1, 2,
+  ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 1, 3,
      '{"widget": "oan-fayda-id", "widget-id": "foundational_id", "widget-type": "input", "widget-label": "fayda_fin",
       "widget-readonly": false, "widget-required": false,
       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.foundational_id",
@@ -158,7 +203,7 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      "widget-data-helptext": "fayda_id_help",
      "widget-data-validation": {"pattern": "^([0-9]{12}|[0-9]{16})$", "patternMessage": "fayda_fin_format"},
      "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_national_id", "operator": "equals", "value": true}}, {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_national_id", "operator": "equals", "value": true}}, {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_authentication_status", "operator": "equals", "value": "SUCCESS"}}]}}'),
-  ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 1, 3,
+  ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 1, 4,
    '{"widget": "text", "widget-id": "rid", "widget-type": "input", "widget-label": "fayda_rid",
      "widget-readonly": false, "widget-required": false,
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.rid",
@@ -174,6 +219,17 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      "widget-readonly": true, "widget-required": false,
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.pula_id", "widget-data-validation": {"maxLength": 64},
      "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.pula_id", "operator": "notEmpty"}}]}}'),
+  -- The identifier the farmer or household had in an earlier system, entered by
+  -- staff or carried over by a migration. Optional and editable.
+  ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 2, 3,
+   '{"widget": "text", "widget-id": "legacy_id", "widget-type": "input", "widget-label": "legacy_id",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.legacy_id", "widget-data-validation": {"maxLength": 64}}'),
+  -- The PSUT identifier from Gen 1: free text, optional and editable.
+  ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 2, 4,
+   '{"widget": "text", "widget-id": "psut", "widget-type": "input", "widget-label": "psut",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut", "widget-data-validation": {"maxLength": 100}}'),
 
   -- Socio-economic and health: disability, income, then farming.
   ('farmer_socio_economic_health', 'farmer_farmer_socio_economic_and_health_section_04', 1, 1,
@@ -192,8 +248,8 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.source_of_income_other",
      "widget-data-validation": {"maxLength": 100},
      "widget-data-options": {"actions": [
-       {"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.source_of_income", "value": "SOI_OTHERS", "operator": "equals"}},
-       {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.source_of_income", "value": "SOI_OTHERS", "operator": "equals"}}]}}'),
+       {"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.source_of_income", "value": "other", "operator": "equals"}},
+       {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.source_of_income", "value": "other", "operator": "equals"}}]}}'),
   -- Productive Safety Net Programme beneficiary.
   ('farmer_socio_economic_health', 'farmer_farmer_socio_economic_and_health_section_04', 2, 3,
    '{"widget": "radio", "widget-id": "is_psnp_user", "widget-type": "input", "widget-label": "is_psnp_user",
@@ -273,6 +329,10 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.mother_included",
      "widget-data-format": {"layout": "horizontal"},
      "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}}'),
+  ('household_information', 'household_household_household_information_section_01', 3, 5,
+   '{"widget": "text", "widget-id": "legacy_id", "widget-type": "input", "widget-label": "legacy_id",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.legacy_id", "widget-data-validation": {"maxLength": 64}}'),
 
   -- Location: the map across the first two columns, the location and the
   -- address in the third. The map pins where the farmer lives: OpenStreetMap
@@ -290,11 +350,24 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
   -- is not acceptable, and the altitude stays as typed. Tile and elevation hosts
   -- must be allowed by the staff UI's CSP (CSP_SRC_IMG, CSP_SRC_CONNECT).
   ('farmer_location', 'farmer_farmer_location_section_03', 2, 1, '{"widget-id": "farmer_geo_hierarchy"}'),
-  ('farmer_location', 'farmer_farmer_location_section_03', 2, 2, '{"widget-id": "address_line_1"}'),
-  ('farmer_location', 'farmer_farmer_location_section_03', 2, 3, '{"widget-id": "address_line_2"}'),
-  ('farmer_location', 'farmer_farmer_location_section_03', 2, 4, '{"widget-id": "postal_code"}'),
-  ('farmer_location', 'farmer_farmer_location_section_03', 2, 5, '{"widget-id": "country_code", "widget-readonly": true, "widget-data-default": "ET", "widget-data-validation": {"pattern": "^[A-Z]{2}$", "minLength": 2, "maxLength": 2, "patternMessage": "country_code_format"}}'),
-  ('farmer_location', 'farmer_farmer_location_section_03', 2, 7, '{"widget-id": "plus_code"}'),
+  -- The woreda and kebele the enumerator typed when the ODK form's list did
+  -- not have them; filled by the ODK import and shown only when filled (the
+  -- Master Data lists have no "Other" to pick, so nothing else shows them).
+  ('farmer_location', 'farmer_farmer_location_section_03', 2, 2,
+   '{"widget": "text", "widget-id": "other_woreda", "widget-type": "input", "widget-label": "other_woreda",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_woreda", "widget-data-validation": {"maxLength": 100},
+     "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_woreda", "operator": "notEmpty"}}]}}'),
+  ('farmer_location', 'farmer_farmer_location_section_03', 2, 3,
+   '{"widget": "text", "widget-id": "other_kebele", "widget-type": "input", "widget-label": "other_kebele",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_kebele", "widget-data-validation": {"maxLength": 100},
+     "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_kebele", "operator": "notEmpty"}}]}}'),
+  ('farmer_location', 'farmer_farmer_location_section_03', 2, 4, '{"widget-id": "address_line_1"}'),
+  ('farmer_location', 'farmer_farmer_location_section_03', 2, 5, '{"widget-id": "address_line_2"}'),
+  ('farmer_location', 'farmer_farmer_location_section_03', 2, 6, '{"widget-id": "postal_code"}'),
+  ('farmer_location', 'farmer_farmer_location_section_03', 2, 7, '{"widget-id": "country_code", "widget-readonly": true, "widget-data-default": "ET", "widget-data-validation": {"pattern": "^[A-Z]{2}$", "minLength": 2, "maxLength": 2, "patternMessage": "country_code_format"}}'),
+  ('farmer_location', 'farmer_farmer_location_section_03', 2, 9, '{"widget-id": "plus_code"}'),
   ('farmer_location', 'farmer_farmer_location_section_03', 1, 1,
    '{"widget": "oan-geo-point", "widget-id": "farmer_geo_point", "widget-type": "input",
      "widget-label": "farmer_map_pin", "widget-readonly": false, "widget-required": false,

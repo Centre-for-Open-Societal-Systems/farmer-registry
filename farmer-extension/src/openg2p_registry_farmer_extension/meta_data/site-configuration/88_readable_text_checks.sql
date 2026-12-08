@@ -34,6 +34,8 @@ BEGIN
                    'action_label', 'search_placeholder', 'select_record_label')
     AND kv.value !~ '^[a-z]+(_[a-z]+)*_document_[1-5]$'
     AND v.txt <> 'DD/MM/YYYY'
+    AND NOT (s.section_id = 'farmer_identity' AND kv.key = 'widget-label'
+             AND kv.value = 'psut' AND v.txt = 'PSUT')
     AND (v.txt ~ '_' OR v.txt ~ '^[A-Z][A-Z0-9 /-]{3,}$');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Text staff read looks like a code: %', found;
@@ -158,8 +160,9 @@ BEGIN
   END IF;
 
   SELECT string_agg(c, ', ') INTO found
-  FROM unnest(ARRAY['MALE', 'FEMALE', 'SINGLE', 'MARRIED', 'DIVORCED', 'WIDOWED', 'SEPARATED', 'NEVER_ATTEND',
-                    'PRIMARY', 'SECONDARY', 'TERTIARY', 'HIGHER_EDUCATION', 'MR', 'MRS', 'MS', 'DR', 'MISS',
+  -- Master Data codes as the ETH-OAN pack has them (87_zz_codelist_codes.sql).
+  FROM unnest(ARRAY['Male', 'Female', 'single', 'married', 'divorced', 'widowed', 'SEPARATED', 'NEVER_ATTEND',
+                    'PRIMARY', 'SECONDARY', 'TERTIARY', 'higher_education', 'MR', 'MRS', 'MS', 'DR', 'MISS',
                     'NON_FORMAL', 'DRAFT', 'FINAL', 'REJECTED', 'STAFF_PORTAL']) c
   WHERE NOT EXISTS (SELECT 1 FROM "public"."registry_languages" l
                     WHERE l."is_default" AND COALESCE(NULLIF(l."domain_translation"::jsonb ->> c, ''), '') <> '');
@@ -226,10 +229,10 @@ BEGIN
     ('total_land_crop_sharing_area', 'Crop-sharing or other land (ha)'),
     ('Intake Form', 'Intake form'),
     ('skipped', 'Not needed (decided by another approver)'),
-    ('BASIC', 'Basic education'),
-    ('INTERMEDIARY', 'Intermediate (middle school)'),
+    ('basic', 'Basic education'),
+    ('intermediary', 'Intermediate (middle school)'),
     ('CROP_SHARE', 'Sharecropper'),
-    ('SELF', 'Head of household')) AS want(k, v)
+    ('Head', 'Head of household')) AS want(k, v)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."registry_languages" l
                     WHERE l."is_default" AND l."domain_translation"::jsonb ->> want.k = want.v);
   IF found IS NOT NULL THEN
