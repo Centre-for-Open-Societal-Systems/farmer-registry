@@ -120,6 +120,14 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date_ec",
      "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date_ec", "operator": "notEmpty"}}]}}'),
   ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 4, '{"widget-id": "estimated_age", "widget-data-format": {"allowSigned": false, "numericType": "integer"}}'),
+  -- The age is calculated from the birth date: upstream disables the age once
+  -- there is a birth date, and this widget (it renders nothing) fills it in
+  -- completed years when the birth date is picked or changed.
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 7,
+   '{"widget": "oan-age-from-birth-date", "widget-id": "age_from_birth_date", "widget-type": "input",
+     "widget-label": "estimated_age", "widget-readonly": false, "widget-required": false,
+     "widget-data-path": {"birthDate": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date",
+                          "age": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.estimated_age"}}'),
   ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 2, 1,
    '{"widget": "select", "widget-id": "language_spoken", "widget-type": "input", "widget-label": "farmers_language",
      "widget-readonly": false, "widget-required": true,
@@ -211,6 +219,17 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      "widget-readonly": true, "widget-required": false,
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.pula_id", "widget-data-validation": {"maxLength": 64},
      "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.pula_id", "operator": "notEmpty"}}]}}'),
+  -- The identifier the farmer or household had in an earlier system, entered by
+  -- staff or carried over by a migration. Optional and editable.
+  ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 2, 3,
+   '{"widget": "text", "widget-id": "legacy_id", "widget-type": "input", "widget-label": "legacy_id",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.legacy_id", "widget-data-validation": {"maxLength": 64}}'),
+  -- The PSUT identifier from Gen 1: free text, optional and editable.
+  ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 2, 4,
+   '{"widget": "text", "widget-id": "psut", "widget-type": "input", "widget-label": "psut",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut", "widget-data-validation": {"maxLength": 100}}'),
 
   -- Socio-economic and health: disability, income, then farming.
   ('farmer_socio_economic_health', 'farmer_farmer_socio_economic_and_health_section_04', 1, 1,
@@ -310,6 +329,10 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.mother_included",
      "widget-data-format": {"layout": "horizontal"},
      "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}}'),
+  ('household_information', 'household_household_household_information_section_01', 3, 5,
+   '{"widget": "text", "widget-id": "legacy_id", "widget-type": "input", "widget-label": "legacy_id",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.legacy_id", "widget-data-validation": {"maxLength": 64}}'),
 
   -- Location: the map across the first two columns, the location and the
   -- address in the third. The map pins where the farmer lives: OpenStreetMap

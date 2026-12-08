@@ -48,7 +48,7 @@ Following OpenG2P's review of the previous registry:
 
 - Identifiers are attributes of the farmer, not a table or a section: the Fayda
   FIN is upstream's `foundational_id`, beside `rid`, `odk_farmer_id` and
-  `pula_id` in personal identification; it is typed on the intake form and
+  `pula_id` and the Gen 1 `psut` in personal identification; it is typed on the intake form and
   verified on the record with the platform's `id-authentication` widget (see
   [Fayda verification](#fayda-verification-of-the-record)). Offline ODK identity
   evidence follows the separate unverified intake approval path. A household
@@ -102,6 +102,7 @@ Besides the farmer photo, `ui/staff-ui/overrides/src/oan/widgets/` registers:
 | `oan-file-cell` | a file in a table cell, such as a land certificate: the table hides labels in its cells, and upstream's file widget is one |
 | `oan-geo-point` | an OpenStreetMap map to pin a place, as ODK's map question does; saves latitude, longitude and altitude (device altitude, or the ground elevation at the pin from `elevationUrl`), and fills the location hierarchy from the pin |
 | `oan-enumerator-position` | renders nothing; records the device's position once, if allowed |
+| `oan-age-from-birth-date` | renders nothing; fills the estimated age in completed years when the birth date is picked or changed (the widget library has no calculated fields, and upstream disables the age once there is a birth date) |
 | `file` with `"widget-variant": "oan-documents"` | a documents category with several files: the first of the category's file widgets lists them all; the others (`oan-document-slot`) render nothing |
 
 The map needs its tile and elevation hosts in the staff UI's CSP (`CSP_SRC_IMG`,
