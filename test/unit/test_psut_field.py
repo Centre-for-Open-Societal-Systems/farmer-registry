@@ -9,13 +9,10 @@ FARMER = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 
 
 def test_psut_is_a_100_character_column_of_farmer_only():
-    from sqlalchemy import String
-
     text = (EXT / "register_domain/fields.py").read_text(encoding="utf-8")
     farmer = text[text.index('    "Farmer": {'):text.index('\n    },', text.index('    "Farmer": {'))]
     assert '"psut": (String(100), str)' in farmer
     assert text.count('"psut"') == 1
-    assert String(100).length == 100
 
 
 def test_psut_widget_is_optional_editable_text_with_max_100():
