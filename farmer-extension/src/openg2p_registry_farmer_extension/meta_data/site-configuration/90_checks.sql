@@ -468,7 +468,6 @@ BEGIN
     jsonb_path_query(s.section_ui_schema,
       'lax $.** ? (@.widget != null && (@."widget-id" == "first_name" || @."widget-id" == "middle_name" || @."widget-id" == "last_name"
         || @."widget-id" == "first_name_local" || @."widget-id" == "middle_name_local" || @."widget-id" == "last_name_local"
-        || @."widget-id" == "first_name_amharic" || @."widget-id" == "father_name_amharic" || @."widget-id" == "grandfather_name_amharic"
         || @."column-key" == "first_name" || @."column-key" == "middle_name" || @."column-key" == "last_name"
         || @."column-key" == "first_name_local" || @."column-key" == "middle_name_local" || @."column-key" == "last_name_local"))') w
   WHERE (w #>> '{widget-data-validation,pattern}') IS NULL
@@ -480,6 +479,28 @@ BEGIN
      OR '  ' ~ (w #>> '{widget-data-validation,pattern}');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Name widgets must carry the name rule (19_name_rules.sql): %', found;
+  END IF;
+END $$;
+
+-- The names in Amharic take Ethiopic letters only (19_name_rules.sql, G2R-625).
+DO $$
+DECLARE
+  found text;
+BEGIN
+  SELECT string_agg(DISTINCT s.section_id || '.' || COALESCE(w->>'column-key', w->>'widget-id'), ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema,
+      'lax $.** ? (@.widget != null && (@."widget-id" == "first_name_amharic" || @."widget-id" == "father_name_amharic"
+        || @."widget-id" == "grandfather_name_amharic" || @."column-key" == "first_name_amharic"
+        || @."column-key" == "father_name_amharic" || @."column-key" == "grandfather_name_amharic"))') w
+  WHERE (w #>> '{widget-data-validation,pattern}') IS NULL
+     OR (w #>> '{widget-data-validation,maxLength}') IS DISTINCT FROM '100'
+     OR (w #>> '{widget-data-validation,patternMessage}') IS DISTINCT FROM 'Use Amharic (Ethiopic script) letters only, with single spaces between words.'
+     OR NOT ('አበበ ከበደ' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR 'Abebe' ~ (w #>> '{widget-data-validation,pattern}')
+     OR 'አበበ  ከበደ' ~ (w #>> '{widget-data-validation,pattern}');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Amharic name widgets must carry the Ethiopic rule (19_name_rules.sql): %', found;
   END IF;
 END $$;
 
