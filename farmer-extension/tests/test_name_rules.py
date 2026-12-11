@@ -151,6 +151,11 @@ def test_names_in_amharic_take_ethiopic_letters_only():
     for value in ("Abebe", "አበበ Abebe", "አበበ1", "አበበ  ከበደ", "አበበ-ከበደ", "O'Neil"):
         assert name_rules.name_problems({"first_name_amharic": value}) == [
             "First name (Amharic): use Amharic (Ethiopic script) letters only, with single spaces between words."], value
+    # A combining mark (U+135D-U+135F) follows a letter: alone, first, or as a word by itself it is refused.
+    for value in ("\u135d", "\u135d\u135e\u135f", "\u135eአበበ", "አበበ \u135f"):
+        assert name_rules.name_problems({"first_name_amharic": value}) == [
+            "First name (Amharic): use Amharic (Ethiopic script) letters only, with single spaces between words."], value
+    assert name_rules.name_problems({"first_name_amharic": "ገ\u135d", "father_name_amharic": "አበበ ገ\u135f"}) == []
     assert name_rules.name_problems({"grandfather_name_amharic": "ሀ" * 101}) == [
         "Grandfather's name (Amharic): too long. Enter at most 100 characters."]
     # Only the Amharic names: the other names keep the any-script rule.
@@ -161,7 +166,8 @@ def test_the_form_and_the_odk_form_apply_the_same_amharic_rule():
     import re
     pattern = re.search(r"amharic_pattern constant text := \$amharic\$(.*?)\$amharic\$", _SEED).group(1)
     for value, ok in (("አበበ", True), ("አበበ ከበደ", True), ("Abebe", False), ("አበበ  ከበደ", False), (" አበበ", False),
-                      ("ሀ" * 100, True), ("ሀ" * 101, False)):
+                      ("ሀ" * 100, True), ("ሀ" * 101, False), ("ገ\u135d", True), ("\u135d", False),
+                      ("\u135eአበበ", False), ("አበበ \u135f", False)):
         assert bool(re.match(pattern, value)) is ok, value
         assert (name_rules.name_problems({"first_name_amharic": value}) == []) is ok or value.startswith(" "), value
     assert "'patternMessage', 'name_amharic_only'" in _SEED
@@ -169,3 +175,4 @@ def test_the_form_and_the_odk_form_apply_the_same_amharic_rule():
     assert '"name_amharic_only": "Use Amharic (Ethiopic script) letters only, with single spaces between words."' in plain
     checks = (_ROOT / "meta_data/site-configuration/90_checks.sql").read_text(encoding="utf-8")
     assert "'Use Amharic (Ethiopic script) letters only, with single spaces between words.'" in checks
+    assert "OR E'\\u135D' ~ (w #>> '{widget-data-validation,pattern}')" in checks

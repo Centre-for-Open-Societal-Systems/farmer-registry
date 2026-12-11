@@ -36,10 +36,11 @@ NAME_LABELS = {
     "grandfather_name_amharic": "Grandfather's name (Amharic)",
 }
 
-# The names in Amharic, and the ODK form's rule for them (Ethiopic syllables and
-# their combining marks, U+1200-U+135A and U+135D-U+135F, single spaces).
+# The names in Amharic, and the ODK form's rule for them: Ethiopic syllables
+# (U+1200-U+135A), single spaces. Each word starts with a syllable; the
+# combining marks (U+135D-U+135F) may only follow one, never stand alone.
 AMHARIC_FIELDS = frozenset({"first_name_amharic", "father_name_amharic", "grandfather_name_amharic"})
-AMHARIC_PATTERN = re.compile(r"^[\u1200-\u135a\u135d-\u135f]+( [\u1200-\u135a\u135d-\u135f]+)*$")
+AMHARIC_PATTERN = re.compile(r"^[\u1200-\u135a][\u1200-\u135a\u135d-\u135f]*( [\u1200-\u135a][\u1200-\u135a\u135d-\u135f]*)*$")
 
 MESSAGE = "{label}: use letters only (spaces, apostrophes and hyphens allowed)."
 MESSAGE_AMHARIC = "{label}: use Amharic (Ethiopic script) letters only, with single spaces between words."

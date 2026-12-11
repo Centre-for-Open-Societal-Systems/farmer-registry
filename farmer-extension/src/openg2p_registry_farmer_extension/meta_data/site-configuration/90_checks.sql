@@ -497,8 +497,12 @@ BEGIN
      OR (w #>> '{widget-data-validation,maxLength}') IS DISTINCT FROM '100'
      OR (w #>> '{widget-data-validation,patternMessage}') IS DISTINCT FROM 'Use Amharic (Ethiopic script) letters only, with single spaces between words.'
      OR NOT ('አበበ ከበደ' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR NOT (E'\u1308\u135D' ~ (w #>> '{widget-data-validation,pattern}'))
      OR 'Abebe' ~ (w #>> '{widget-data-validation,pattern}')
-     OR 'አበበ  ከበደ' ~ (w #>> '{widget-data-validation,pattern}');
+     OR 'አበበ  ከበደ' ~ (w #>> '{widget-data-validation,pattern}')
+     -- A combining mark follows a letter; alone, or as a word by itself, it is no name.
+     OR E'\u135D' ~ (w #>> '{widget-data-validation,pattern}')
+     OR E'\u12A0\u1260\u1260 \u135F' ~ (w #>> '{widget-data-validation,pattern}');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Amharic name widgets must carry the Ethiopic rule (19_name_rules.sql): %', found;
   END IF;
