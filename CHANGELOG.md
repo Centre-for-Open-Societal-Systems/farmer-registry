@@ -8,7 +8,7 @@ the git log and the pull requests.
 
 ### Changed
 
-- Required fields follow Gen1 (OAN_Registries). A farmer needs only First Name and Father's Name (the middle name); a land row needs ownership type and area, a crop row the crop, a livestock row the type and number, a phone row the number and type. Every other required flag and "require" rule is cleared (`95_gen1_required_parity.sql`, with `90_checks.sql` checking it).
+- Required fields follow Gen1 (OAN_Registries). A farmer needs only First Name and Father's Name (the middle name); a land row needs ownership type and area, a crop row the crop, a livestock row the type and number, a phone row the number and type. Every other required flag and "require" rule is cleared (`89_zz_gen1_required_parity.sql`, with `90_checks.sql` checking it).
 - A farmer no longer needs a household. The head, relationship and male/female count rules no longer block a farmer's form; picking an existing household and entering a new one together is still refused.
 - Farmer intake: every cooperative and cluster membership field, the identity document type and its file are optional. A file import or ODK row that lacked only these now goes to approval instead of staying a draft.
 - Not every household member has to be registered: the members (at least the head) may be fewer than the household size, and approval keeps the declared counts. More members than the size is still refused.

@@ -637,7 +637,7 @@ BEGIN
 
   -- Gen1 asks for a farmer's First Name and Father's Name (the middle name) and
   -- nothing else, so they are required in the metadata
-  -- (95_gen1_required_parity.sql).
+  -- (89_zz_gen1_required_parity.sql).
   SELECT string_agg(id, ', ') INTO found FROM (VALUES
       ('farmer_personal_details', 'first_name'), ('farmer_personal_details', 'middle_name')
     ) r(section_id, widget_id) JOIN LATERAL (SELECT r.section_id || '.' || r.widget_id AS id) i ON true
