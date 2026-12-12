@@ -1,18 +1,45 @@
 import logging
 from datetime import date
 
+from openg2p_registry_core.models import G2PRegisterChangeRequest
+from openg2p_registry_core.models.enum import ChangeActionEnum
 from openg2p_registry_core.services import G2PRegisterDomainService
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
-from .domain_validation_utils import as_int, parse_date, validation_error
+
+from .domain_validation_utils import as_bool, as_int, fallback_record_name, parse_date, validation_error
+from .utils.household_roster import (
+    CHANGED_PERSON_KIND_FARMER,
+    calculate_age,
+    recompute_household_for_ingested_row,
+    recompute_households_for_change_request,
+)
 
 _logger = logging.getLogger("g2p-register-domain-service")
+
+
 
 
 class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
     async def validate_domain_attributes(self, records: list[dict]):
         for record in records:
+            # Drop details before the Master Data check (coded_values.py) so a
+            # hidden type/severity is removed rather than rejected when the
+            # person is not disabled.
+            self._clear_disability_details_when_not_disabled(record)
             self._validate_birth_date(record)
             self._validate_estimated_age(record)
+
+    @staticmethod
+    def _clear_disability_details_when_not_disabled(record: dict) -> bool:
+        if "disabled" not in record:
+            return False
+        if as_bool(record.get("disabled")) is True:
+            return False
+        record["disability_type"] = None
+        record["disability_severity"] = None
+        return True
 
     def _validate_birth_date(self, record: dict) -> None:
         birth_date = parse_date(record.get("birth_date"))
@@ -24,22 +51,11 @@ class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
         estimated_age = as_int(record.get("estimated_age"))
         if birth_date is None or estimated_age is None:
             return
-        computed_age = self._calculate_age(birth_date)
+        computed_age = calculate_age(birth_date)
         if computed_age is not None and abs(estimated_age - computed_age) > 1:
             validation_error(
                 "estimated_age must be consistent with birth_date within one year"
             )
-
-    @staticmethod
-    def _calculate_age(birth_date: date) -> int | None:
-        if not birth_date:
-            return None
-        today = date.today()
-        return (
-            today.year
-            - birth_date.year
-            - ((today.month, today.day) < (birth_date.month, birth_date.day))
-        )
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
         _logger.info("Constructing search text for farmer")
@@ -95,4 +111,35 @@ class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
             if str(payload.get(key) or "").strip()
         )
 
-        return " ".join(record_name).strip()
+        return " ".join(record_name).strip() or fallback_record_name(payload, "Farmer")
+
+    async def pre_approve(self, change_request: G2PRegisterChangeRequest, session: AsyncSession):
+        from openg2p_registry_core.models import G2PRegisterChangeRequestPayload
+
+        from ..models.farmer import G2PRegisterFarmer
+
+        payload_obj = await session.get(
+            G2PRegisterChangeRequestPayload, change_request.change_request_id
+        )
+        if payload_obj and payload_obj.change_payload:
+            cleared = False
+            for record in payload_obj.change_payload:
+                if record.get("edit_action") in {
+                    ChangeActionEnum.DELETE.value,
+                    ChangeActionEnum.NO_CHANGE.value,
+                }:
+                    continue
+                if self._clear_disability_details_when_not_disabled(record):
+                    cleared = True
+            if cleared:
+                flag_modified(payload_obj, "change_payload")
+
+        await recompute_households_for_change_request(
+            session,
+            change_request,
+            model=G2PRegisterFarmer,
+            changed_person_kind=CHANGED_PERSON_KIND_FARMER,
+        )
+
+    async def post_ingest(self, register_id: str, register_row, session: AsyncSession):
+        await recompute_household_for_ingested_row(session, register_row)

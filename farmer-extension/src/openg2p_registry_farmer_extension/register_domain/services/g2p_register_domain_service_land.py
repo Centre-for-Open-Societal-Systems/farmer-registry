@@ -3,9 +3,12 @@ from datetime import date
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 
-from .domain_validation_utils import as_float, as_int, validation_error
+
+from .domain_validation_utils import as_float, as_int, fallback_record_name, validation_error
 
 _logger = logging.getLogger("g2p-register-domain-service")
+
+
 
 
 class G2PRegisterDomainServiceLand(G2PRegisterDomainService):
@@ -70,4 +73,4 @@ class G2PRegisterDomainServiceLand(G2PRegisterDomainService):
             if str(payload.get(key) or "").strip()
         )
 
-        return " ".join(record_name).strip()
+        return " ".join(record_name).strip() or fallback_record_name(payload, "Land")

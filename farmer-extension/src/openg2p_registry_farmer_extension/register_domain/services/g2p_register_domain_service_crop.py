@@ -3,9 +3,14 @@ from datetime import date
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 
-from .domain_validation_utils import parse_date, validation_error
+
+from .land_link_validation import validate_farmer_link
+
+from .domain_validation_utils import fallback_record_name, parse_date, validation_error
 
 _logger = logging.getLogger("g2p-register-domain-service")
+
+
 
 
 class G2PRegisterDomainServiceCrop(G2PRegisterDomainService):
@@ -13,6 +18,7 @@ class G2PRegisterDomainServiceCrop(G2PRegisterDomainService):
         for record in records:
             self._validate_planted_date(record)
         self._validate_no_duplicate_commodity(records)
+        await validate_farmer_link(records, "Crop")
 
     def _validate_planted_date(self, record: dict) -> None:
         planted_date = parse_date(record.get("planted_date"))
@@ -62,4 +68,4 @@ class G2PRegisterDomainServiceCrop(G2PRegisterDomainService):
             if str(payload.get(key) or "").strip()
         )
 
-        return " ".join(record_name).strip()
+        return " ".join(record_name).strip() or fallback_record_name(payload, "Crop")

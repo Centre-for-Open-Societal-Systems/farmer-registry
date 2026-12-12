@@ -5,27 +5,22 @@ from openg2p_registry_core.schemas import (
     G2PRegisterHistorySchema, G2PPersonHistorySchema, G2PGeoHistorySchema,
     G2PIntakeFormSchemaBase
 )
-from ..models.enums import (
-    DisabilityTypeEnum,
-    DisabilitySeverityEnum,
-    EducationalLevelEnum,
-    SourceOfIncomeEnum,
-)
+from .address import G2PAddressLinesSchema
 
 class G2PSchemaFarmer:
     
     estimated_age: Optional[int] = None
     has_personal_phone: Optional[bool] = None
     disabled: Optional[bool] = None
-    disability_type: Optional[DisabilityTypeEnum] = None
-    disability_severity: Optional[DisabilitySeverityEnum] = None
-    source_of_income: Optional[SourceOfIncomeEnum] = None
+    disability_type: Optional[str] = None
+    disability_severity: Optional[str] = None
+    source_of_income: Optional[str] = None
     source_of_income_other: Optional[str] = None
     language_spoken: Optional[str] = None
-    education_level: Optional[EducationalLevelEnum] = None
+    education_level: Optional[str] = None
     national_id_masked: Optional[str] = None
 
-class G2PRegisterSchemaFarmer(G2PRegisterBaseSchema, G2PPersonSchema, G2PGeoSchema, G2PSchemaFarmer):
+class G2PRegisterSchemaFarmer(G2PRegisterBaseSchema, G2PPersonSchema, G2PGeoSchema, G2PAddressLinesSchema, G2PSchemaFarmer):
     """
     Schema for Farmer register.
     Inherits fields from G2PRegisterBaseSchema, G2PPersonSchema, and G2PGeoSchema.
@@ -40,7 +35,7 @@ class G2PRegisterHistorySchemaFarmer(G2PRegisterHistorySchema, G2PPersonHistoryS
     Attributes specific to the Farmer domain are not included in the history schema as they are not expected to change over time.
     """
 
-class G2PIntakeFormSchemaFarmer(G2PIntakeFormSchemaBase, G2PRegisterBaseSchema, G2PPersonSchema, G2PGeoSchema, G2PSchemaFarmer):
+class G2PIntakeFormSchemaFarmer(G2PIntakeFormSchemaBase, G2PRegisterBaseSchema, G2PPersonSchema, G2PGeoSchema, G2PAddressLinesSchema, G2PSchemaFarmer):
     """
     Schema for Farmer intake form.
     Inherits fields from G2PRegisterBaseSchema, G2PPersonSchema, and G2PGeoSchema.

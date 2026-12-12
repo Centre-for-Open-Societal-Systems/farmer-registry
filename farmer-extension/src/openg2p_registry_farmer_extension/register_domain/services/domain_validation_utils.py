@@ -73,3 +73,18 @@ def is_blank(value) -> bool:
     if isinstance(value, (list, dict, tuple, set)):
         return len(value) == 0
     return False
+
+
+def fallback_record_name(payload: dict, label: str) -> str:
+    """Name for a payload carrying none of the domain's naming fields.
+
+    A DELETE-only change request only carries internal_record_id, and the
+    platform renders an empty record_name as "-". Prefer the functional id,
+    then a short internal id, so the change request list still says what it is.
+    """
+    for key in ("functional_record_id", "internal_record_id"):
+        value = str(payload.get(key) or "").strip()
+        if value:
+            return f"{label} {value[:8]}"
+    return label
+

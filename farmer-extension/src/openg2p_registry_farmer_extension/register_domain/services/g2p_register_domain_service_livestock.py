@@ -2,14 +2,20 @@ import logging
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 
-from .domain_validation_utils import validation_error
+
+from .land_link_validation import validate_farmer_link
+
+from .domain_validation_utils import fallback_record_name, validation_error
 
 _logger = logging.getLogger("g2p-register-domain-service")
+
+
 
 
 class G2PRegisterDomainServiceLivestock(G2PRegisterDomainService):
     async def validate_domain_attributes(self, records: list[dict]):
         self._validate_no_duplicate_livestock_type(records)
+        await validate_farmer_link(records, "Livestock")
 
     def _validate_no_duplicate_livestock_type(self, records: list[dict]) -> None:
         seen: set[str] = set()
@@ -57,4 +63,4 @@ class G2PRegisterDomainServiceLivestock(G2PRegisterDomainService):
             if str(payload.get(key) or "").strip()
         )
 
-        return " ".join(record_name).strip()
+        return " ".join(record_name).strip() or fallback_record_name(payload, "Livestock")

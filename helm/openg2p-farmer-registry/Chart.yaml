@@ -1,56 +1,40 @@
 apiVersion: v2
 name: openg2p-farmer-registry
-description: |
-  OpenG2P Farmer Registry — a thin, branded package over the shared
-  openg2p-registry chart published by the registry platform.
-
-  This chart owns NO templates. It declares openg2p-registry as a pinned
-  dependency and supplies only the farmer values overlay (variant identity,
-  hostname, the farmer-built images, seed toggles and the farmer sanity suite).
-  Everything else — all service templates, keycloak/iam wiring, db-seed
-  machinery — comes from the openg2p-registry subchart.
+description: OAN Farmer Registry for OpenAgriNet (OAN), developed in OAN repositories;
+  reuses pinned OpenG2P platform templates. Component images have independent versions.
 type: application
-
-# Version handling:
-#   This `version` is a STATIC placeholder — it is NOT the published version.
-#   The central CI pipeline (build-publish.yml -> openg2p-packaging @v1) derives
-#   the real version from git (one version per commit) and overrides it at
-#   publish time, in lockstep with the farmer images this chart references.
-#   Bumping it here only affects a local `helm package`/`helm install .`.
-version: 0.0.0-develop
-appVersion: "develop"
-
+version: 0.0.0
+appVersion: 1.2.2-rc.625
 keywords:
-  - openg2p
-  - registry
-  - farmer-registry
-home: https://openg2p.org
+- oan
+- openagrinet
+- openg2p
+- registry
+- farmer-registry
+home: https://github.com/Centre-for-Open-Societal-Systems/farmer-registry
 icon: https://openg2p.github.io/openg2p-helm/openg2p-logo.png
 sources:
-  - https://github.com/OpenG2P/farmer-registry
+- https://github.com/Centre-for-Open-Societal-Systems/farmer-registry
+- https://github.com/Centre-for-Open-Societal-Systems/oan-helm
+- https://github.com/Centre-for-Open-Societal-Systems/farmer-registry-dashboard-api
+- https://github.com/Centre-for-Open-Societal-Systems/oan_farmerregistry_dashboard
+- https://github.com/OpenG2P/farmer-registry
+- https://github.com/OpenG2P/registry-connector
 maintainers:
-  - name: OpenG2P
-    email: info@openg2p.org
-
-# The Farmer Registry is the openg2p-registry chart plus a values overlay. The
-# openg2p-registry version is HARDCODED (not CI-rewritten): the farmer images
-# extend that same base image tag, so the two are pinned together and only moved
-# deliberately. Aliased to `registry` so the overlay nests under a hyphen-free
-# key (.Values.registry.*).
-#
-# Since the platform moved to GitLab, openg2p-registry is pulled from the shared
-# `openg2p/charts` Helm registry (project 84460547, channel `stable`) rather than
-# the old openg2p-helm GitHub Pages index, which is frozen at the pre-move
-# versions. The project is public, so no credentials are needed to resolve it.
+- name: OpenAgriNet (OAN)
+  url: https://github.com/Centre-for-Open-Societal-Systems/oan-helm
 dependencies:
-  - name: openg2p-registry
-    alias: registry
-    version: 0.0.0-develop.383
-    repository: https://gitlab.com/api/v4/projects/84460547/packages/helm/stable
-
-# Rancher catalog branding
+- name: openg2p-registry
+  alias: registry
+  version: 1.2.2-rc.625
+  repository: https://openg2p.github.io/openg2p-helm
 annotations:
-  catalog.cattle.io/display-name: "OpenG2P Farmer Registry"
+  catalog.cattle.io/display-name: OAN Farmer Registry
   catalog.cattle.io/certified: partner
-  catalog.cattle.io/kube-version: ">=1.23.0-0"
-  openg2p.org/add-to-rancher: ""
+  catalog.cattle.io/kube-version: '>=1.23.0-0'
+  openg2p.org/add-to-rancher: ''
+  oan.org/owner: OpenAgriNet (OAN)
+  oan.org/application-source: https://github.com/Centre-for-Open-Societal-Systems/farmer-registry
+  oan.org/chart-source: https://github.com/Centre-for-Open-Societal-Systems/farmer-registry/tree/develop/helm/openg2p-farmer-registry
+  org.opencontainers.image.source: https://github.com/Centre-for-Open-Societal-Systems/farmer-registry
+  oan.org/promotion-ready: 'true'

@@ -20,3 +20,6 @@ from .g2p_household_member_enricher_services import (
     G2PUndpHouseholdMemberUpdateEnricherService,
     G2PUndpHouseholdMemberDeleteEnricherService
 )
+
+from ...odk.enricher import OdkToFarmerIntakeEnricher
+from .pass_through import G2PPassThroughEnricherService

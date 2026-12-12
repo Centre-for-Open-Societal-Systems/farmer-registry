@@ -9,11 +9,6 @@ class Settings(CoreSettings):
         env_prefix="registry_extensions_", env_file=".env", extra="allow"
     )
 
-    openapi_title: str = "OpenG2P Registry Extensions"
-    openapi_description: str = """
-        FastAPI Service for OpenG2P Registry Extensions
-        ***********************************
-        Further details goes here
-        ***********************************
-        """
+    openapi_title: str = "OpenAgriNet Farmer Registry"
+    openapi_description: str = "OpenAgriNet Farmer Registry API"
     openapi_version: str = __version__
