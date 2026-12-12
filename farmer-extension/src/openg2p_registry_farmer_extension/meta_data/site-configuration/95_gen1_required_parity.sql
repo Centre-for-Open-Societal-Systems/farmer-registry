@@ -55,7 +55,7 @@ BEGIN
       IF node->>'widget-type' = 'input' AND COALESCE(node->>'widget-readonly', 'false') <> 'true'
          AND ((wid = 'head_count' AND sid LIKE '%livestock%')
          OR (wid IN ('phone_number', 'phone_type') AND sid LIKE '%phone%')
-         OR (names AND wid IN ('first_name', 'middle_name') AND NOT (result ? 'widget-required'))) THEN
+         OR (names AND wid IN ('first_name', 'middle_name'))) THEN
         result := jsonb_set(result, '{widget-required}', 'true'::jsonb);
       END IF;
     END IF;
