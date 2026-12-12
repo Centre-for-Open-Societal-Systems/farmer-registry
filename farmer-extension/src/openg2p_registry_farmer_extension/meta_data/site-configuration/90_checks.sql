@@ -67,6 +67,7 @@ BEGIN
     WHERE section_id = ANY (pg_temp.oan_section_ids())
       AND tab_section_id IS DISTINCT FROM
           CASE tab_id WHEN 'a1a4d25a-1cd4-4356-abac-72482721' THEN 'farmer_intake__'
+                      WHEN 'b447ab26-cef8-4fee-b7d6-b9165c066da3' THEN 'farmer_migration_intake__'
                       WHEN '9055ab43-c85d-4833-bd00-ca657bb72651' THEN 'household_intake__' END || section_id) o;
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'OAN attachments not named <tab>__<section>: %', found;
@@ -130,14 +131,16 @@ BEGIN
 
   SELECT string_agg(form_id, ', ') INTO found
   FROM "public"."g2p_intake_form_definitions"
-  WHERE form_id NOT IN ('a1a4d25a-1cd4-4356-abac-8782382649', '9055ab43-c85d-4833-bd00-ca657bb72650');
+  WHERE form_id NOT IN ('a1a4d25a-1cd4-4356-abac-8782382649', '2435238a-43be-4547-87a1-711206444afd',
+                        '9055ab43-c85d-4833-bd00-ca657bb72650');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Unexpected intake forms: %', found;
   END IF;
 
   SELECT string_agg(tab_id, ', ') INTO found
   FROM "public"."g2p_intake_form_ui_tabs"
-  WHERE tab_id NOT IN ('a1a4d25a-1cd4-4356-abac-72482721', '9055ab43-c85d-4833-bd00-ca657bb72651');
+  WHERE tab_id NOT IN ('a1a4d25a-1cd4-4356-abac-72482721', 'b447ab26-cef8-4fee-b7d6-b9165c066da3',
+                       '9055ab43-c85d-4833-bd00-ca657bb72651');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Unexpected intake tabs: %', found;
   END IF;
