@@ -19,6 +19,8 @@ the git log and the pull requests.
 
 ### Added
 
+- ODK and Pula intakes look their lands up in NRLAIS directly; a land NRLAIS gives no answer for goes to the land service (`POST /v1/lookups`). Off until `OAN_NRLAIS_BASE_URL` and `OAN_NRLAIS_API_KEY` are set on the Celery worker.
+- Lands table: a Validate button re-checks a land in NRLAIS. A land on a form gets the values at once; a land of the register gets a change request that the land service's NRLAIS approver approves once NRLAIS confirms the values.
 - Guard tests for contracts between files that nothing checks at runtime (#342, #343, #344):
   - base model columns match the platform pin;
   - every seed INSERT has ON CONFLICT;
@@ -28,6 +30,7 @@ the git log and the pull requests.
 - Coverage report of `farmer-extension/src` in `ci/validation/validate.sh`, with no minimum yet (#345).
 - `ci/README.md`: where each check runs (#345).
 - `docs/deployment.md`, `docs/release.md` and this changelog.
+- Lands table: the certificate column shows Attached with a Preview of the stored image or PDF, as the parcel shape has View map. The file is streamed through the staff UI (`/api/oan/document-preview`), so it opens under the page's own origin.
 
 ### Known issues
 
