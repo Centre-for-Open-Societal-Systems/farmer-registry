@@ -9,6 +9,7 @@ the git log and the pull requests.
 ### Fixed
 
 - The head's row in Household members is no longer marked for deletion on a saved or submitted farmer form. The household entered in the same form was read as an existing household picked in the lookup.
+- Next on Household members no longer checks the household in the browser. A form with no member listed can go on, and the head is not compared with the farmer. The server's own checks on the rows are unchanged.
 
 ### Changed
 
