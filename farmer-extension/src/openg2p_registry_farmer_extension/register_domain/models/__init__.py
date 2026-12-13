@@ -52,7 +52,7 @@ class G2PRegisterFarmer(_FarmerRegister, G2PRegisterAuthentication):
     (eSignet) verification on the record (last_authentication_status,
     last_authenticated_at, authentication_expiry_at): core writes them when the
     sign-in completes, only for a register whose model carries the mixin, and
-    the id-authentication widget shows them (18_identity_verification.sql).
+    the id-authentication widget shows them (register-metadata/g2p_register_sections.sql).
     """
 
     def get_search_text_fields(self) -> str:

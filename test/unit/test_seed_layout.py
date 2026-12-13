@@ -1,6 +1,10 @@
 """Check dependencies in the platform seed runner's lexical file order."""
 
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "farmer-extension/tests"))
+import definitions  # noqa: E402
 
 
 EXTENSION = (
@@ -17,9 +21,16 @@ def test_site_configuration_runs_after_base_metadata():
 
     assert base and site
     assert paths == base + site
-    assert site.index("site-configuration/88_farmer_tab_text.sql") < site.index(
+    assert site.index("site-configuration/87_zz_codelist_codes.sql") < site.index(
         "site-configuration/88_readable_text_checks.sql"
     )
+
+
+def test_the_normal_and_migration_intake_forms_show_the_same_sections():
+    """The migration form is the normal one plus the data migration related fields; both are rows."""
+    normal = definitions.attached("a1a4d25a-1cd4-4356-abac-72482721")
+    migration = definitions.attached("b447ab26-cef8-4fee-b7d6-b9165c066da3")
+    assert migration == normal + ["farmer_data_migration"] and "farmer_data_migration" not in normal
 
 
 def test_approval_seed_runs_in_dependency_order():

@@ -3,10 +3,14 @@ the Land API service, the external records import), never by staff. One read-onl
 documents on the farmer's record and intake form, one section: the farmer's own values, then the
 lands' NRLAIS check and the phones' collection date, each a read-only table in it."""
 
+import sys
 import importlib.util
 import json
 import re
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "farmer-extension/tests"))
+import definitions  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 EXT = ROOT / "farmer-extension/src/openg2p_registry_farmer_extension"
@@ -24,12 +28,17 @@ def _fields_block(register: str) -> str:
 
 
 def _section(section_id: str) -> tuple:
-    """(section_register_id, is_list, weightage, ui) of an OAN section of 15_sections.sql."""
-    sql = (SITE / "15_sections.sql").read_text(encoding="utf-8")
-    row = re.search(rf"\('{section_id}', '([0-9a-f-]+)', '{section_id}', '[^']*', (true|false), (\d+),\s*'(\{{.*?\}})'\)",
-                    sql, re.S)
-    assert row, section_id
-    return row.group(1), row.group(2) == "true", int(row.group(3)), json.loads(row.group(4))
+    """(section_register_id, is_list, weightage, ui) of a seeded section."""
+    row = definitions.section(section_id)
+    return (row["section_register_id"], row["is_list"] == "TRUE", int(row["section_weightage"]),
+            row["section_ui_schema"])
+
+
+def _shown(*section_ids) -> set:
+    """Widget ids and column keys of the sections (all of them when none is named)."""
+    rows = definitions.sections()
+    return {w.get("widget-id") or w.get("column-key") for key in (section_ids or rows)
+            for w in definitions.widgets(rows[key]["section_ui_schema"])}
 
 
 def _widgets(node):
@@ -63,10 +72,9 @@ def test_one_read_only_section_not_scored():
     assert ui["section-editable"] is False and ui["section-title"] == SECTION
     for widget in _widgets(ui):
         assert widget.get("widget-readonly") is True, widget.get("widget-id") or widget.get("column-key")
-        if widget["widget"] == "table":
+        if widget["widget"] in ("table", "dialog-table"):
             assert widget["widget-data-operations"] == {"add": False, "edit": False, "remove": False}
-    sql = "".join(p.read_text(encoding="utf-8") for p in SITE.glob("*.sql"))
-    assert "'farmer_data_migration_lands'" not in sql and "'farmer_data_migration_phones'" not in sql
+    assert not {"farmer_data_migration_lands", "farmer_data_migration_phones"} & set(definitions.sections())
 
 
 def test_it_shows_every_field_the_lands_and_the_phones_as_tables():
@@ -75,23 +83,25 @@ def test_it_shows_every_field_the_lands_and_the_phones_as_tables():
     assert {"legacy_id", "fayda_validated", "fayda_response", "foundational_id_status", "import_sources", "foundational_id_expiry_date", "is_orphan", "enrichment_status",
             "enrichment_remark", "land_id", "nrlais_status", "nrlais_checked_at", "phone_number",
             "date_collected"} <= shown
-    tables = {w["widget-data-path"] for w in _widgets(ui) if w["widget"] == "table"}
+    tables = {w["widget-data-path"] for w in _widgets(ui) if w["widget"] in ("table", "dialog-table")}
     assert tables == {f"{LAND}.records", f"{PHONE}.records"}
     assert "import_source" not in shown  # the channel a record came in by; Source DBs is the migration's field
 
 
-def test_it_sits_below_the_documents_on_the_record_and_the_intake_form():
-    sql = (SITE / "20_layout.sql").read_text(encoding="utf-8")
-    assert f"('farmer_farmer_tab__{SECTION}', 'farmer_farmer_tab', '{SECTION}', 40)" in sql
-    assert f"('farmer_intake__{SECTION}', '{SECTION}', 110)" in sql
+def test_it_sits_below_the_documents_on_the_record_and_the_migration_form():
+    placed = {row["tab_section_id"]: (row["tab_id"], row["section_id"], row["section_order"])
+              for row in definitions.rows("g2p_register_ui_tab_sections")}
+    assert placed[f"farmer_farmer_tab__{SECTION}"] == ("farmer_farmer_tab", SECTION, "40")
+    placed = {row["tab_section_id"]: (row["section_id"], row["section_order"])
+              for row in definitions.rows("g2p_intake_form_ui_tab_sections")}
+    assert placed[f"farmer_migration_intake__{SECTION}"] == (SECTION, "110")
 
 
 def test_the_phones_table_is_unchanged():
-    """The collection date is shown only in the data migration block. The NRLAIS check is also on the
-    Lands table, which the NRLAIS integration adds it to (62_nrlais_land_columns.sql)."""
-    for name in ("10_sections.sql", "17_multi_choice.sql", "91_table_format_checks.sql"):
-        assert "date_collected" not in (SITE / name).read_text(encoding="utf-8"), name
-    assert "nrlais" not in (SITE / "10_sections.sql").read_text(encoding="utf-8")
+    """The collection date is shown only in the data migration block; the NRLAIS check is also on the
+    Lands table."""
+    assert "date_collected" not in _shown("farmer_lands", "farmer_phones")
+    assert not any(str(name).startswith("nrlais") for name in _shown("farmer_phones"))
 
 
 def test_the_seed_checks_know_the_sections():
@@ -102,19 +112,17 @@ def test_the_seed_checks_know_the_sections():
 def test_they_have_labels():
     labels = ("farmer_data_migration", "fin", "fayda_validated", "fayda_response", "foundational_id_status", "import_sources", "foundational_id_expiry_date", "enrichment_status",
               "enrichment_remark", "is_orphan", "date_collected", "nrlais_status", "nrlais_checked_at")
-    for name in ("30_translations.sql", "80_label_casing.sql"):
-        text = (SITE / name).read_text(encoding="utf-8")
-        for label in labels:
-            assert f'"{label}": "' in text, (name, label)
+    for label in labels:
+        assert definitions.translations().get(label), label
 
 
 def test_the_tables_are_spaced_apart():
     """The staff UI puts a top margin on the lands and phones table panels (panelSpacing.ts)."""
     ui = (ROOT / "ui/staff-ui/overrides/src/oan/widgets/panelSpacing.ts").read_text(encoding="utf-8")
     spaced = re.search(r"SPACED_PANELS = \[(.*?)\]", ui).group(1)
-    sql = (SITE / "15_sections.sql").read_text(encoding="utf-8")
+    ui_json = json.dumps(_section(SECTION)[3])
     for panel in ("farmer_data_migration_lands", "farmer_data_migration_phones"):
-        assert f"'{panel}'" in spaced and f'"panel-id": "{panel}"' in sql, panel
+        assert f"'{panel}'" in spaced and f'"panel-id": "{panel}"' in ui_json, panel
     assert "installPanelSpacing();" in (ROOT / "ui/staff-ui/overrides/src/oan/widgets/register.ts").read_text()
 
 
@@ -136,8 +144,7 @@ def _coded_values():
 
 def test_the_fin_is_not_shown_on_any_screen():
     """The FIN is kept for partners and the channels but hidden, whether a farmer has one or not."""
-    sql = "".join(p.read_text(encoding="utf-8") for p in SITE.glob("1*.sql"))
-    assert '"widget-id": "fin"' not in sql and '"column-key": "fin"' not in sql
+    assert "fin" not in _shown()
     assert "The FIN is not shown on any screen" in (SITE / "90_checks.sql").read_text(encoding="utf-8")
 
 
@@ -199,17 +206,13 @@ def test_the_fan_and_rid_details_are_shown_read_only_and_the_fin_details_are_not
     for name in ("foundational_id_description", "rid_status", "rid_description", "rid_expiry_date"):
         assert shown[name]["widget-readonly"] is True and shown[name]["widget-data-path"] == f"{FARMER}.{name}", name
     assert shown["rid_expiry_date"]["widget"] == "date"
-    sql = "".join(p.read_text(encoding="utf-8") for p in SITE.glob("1*.sql"))
-    for name in ("fin_status", "fin_description", "fin_expiry_date"):
-        assert f'"widget-id": "{name}"' not in sql and f'"column-key": "{name}"' not in sql, name
+    assert not {"fin_status", "fin_description", "fin_expiry_date"} & _shown()
     assert "^fin(_status|_description|_expiry_date)?$" in (SITE / "90_checks.sql").read_text(encoding="utf-8")
 
 
 def test_the_fan_and_rid_details_have_labels():
-    for name in ("30_translations.sql", "80_label_casing.sql"):
-        text = (SITE / name).read_text(encoding="utf-8")
-        for label in ("foundational_id_description", "rid_status", "rid_description", "rid_expiry_date"):
-            assert f'"{label}": "' in text, (name, label)
+    for label in ("foundational_id_description", "rid_status", "rid_description", "rid_expiry_date"):
+        assert definitions.translations().get(label), label
 
 
 def test_the_gen1_farmer_id_is_kept_for_reference():
@@ -220,5 +223,4 @@ def test_the_gen1_farmer_id_is_kept_for_reference():
     assert order[order.index("legacy_id") + 1] == "legacy_farmer_id"
     widget = next(w for w in _widgets(ui) if w.get("widget-id") == "legacy_farmer_id")
     assert widget["widget-readonly"] is True and widget["widget-data-path"] == f"{FARMER}.legacy_farmer_id"
-    for name in ("30_translations.sql", "80_label_casing.sql"):
-        assert '"legacy_farmer_id": "Legacy Farmer Id"' in (SITE / name).read_text(encoding="utf-8"), name
+    assert definitions.translations()["legacy_farmer_id"] == "Legacy Farmer Id"

@@ -6,6 +6,10 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Internal
+
+- Form, tab, register and screen-text definitions are written once, as rows, in `meta_data/register-metadata/` and `registry_languages.sql`. The 30 patch files that rewrote them after seeding are gone. A seeded database is unchanged.
+
 ### Fixed
 
 - The head's row in Household members is no longer marked for deletion on a saved or submitted farmer form. The household entered in the same form was read as an existing household picked in the lookup.

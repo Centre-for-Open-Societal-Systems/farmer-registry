@@ -130,7 +130,7 @@ still saves its coordinates, and the location is chosen from the lists.
 ### Documents
 
 Six categories, each with the kind of document and up to five files; all are
-optional (`12_form_sections.sql`). The staff UI stores one
+optional (`register-metadata/g2p_register_sections.sql`). The staff UI stores one
 file per file widget label, so a category is five upstream file widgets
 (`<category>_1` .. `_5`) shown as one list. A new file goes to the first free
 slot; a saved document keeps its slot, since it is stored under that label.
@@ -141,7 +141,7 @@ The farmer's Fayda ID (FIN, 12 digits, or FAN, 16 digits) is typed on the
 intake form (`foundational_id`, shown when the farmer has a national ID);
 approval is the control, as for every other value. The record is then verified
 with the platform's own `id-authentication` widget, in the *Fayda verification*
-section of the farmer tab (`18_identity_verification.sql`): it starts core's
+section of the farmer tab (`register-metadata/g2p_register_sections.sql`): it starts core's
 registrant authentication for the record (`authenticate_registrant`, provider
 `esignet`), opens the eSignet sign-in, and core completes it on
 `/registrant-auth/callback`: it checks that the person who signed in has the
@@ -151,11 +151,11 @@ register whose model carries its `G2PRegisterAuthentication` mixin, so OAN's
 Farmer model does (`register_domain/models`): `last_authentication_status`,
 `last_authenticated_at`, `authentication_expiry_at`, which the widget shows and
 the name, gender, birth date and FIN widgets lock on `SUCCESS`
-(`12_form_sections.sql`). Nothing of this is OAN code: the widget, the
+(`register-metadata/g2p_register_sections.sql`). Nothing of this is OAN code: the widget, the
 endpoints and the checks are the platform's.
 
 **Deployment.** The Farmer register has `requires_registrant_authentication`
-(`05_registers.sql`). The eSignet provider row (adapter `esignet`,
+(`register-metadata/g2p_register_definitions.sql`). The eSignet provider row (adapter `esignet`,
 `oauth_callback_url` = the staff API's `/registrant-auth/callback`, client id,
 PEM private key, `provider_config` with issuer, audiences and the claims) and
 the matching eSignet client are deployment data, provisioned by the chart's
@@ -173,24 +173,34 @@ until a platform image does (a no-op then).
 
 ## Metadata layer
 
-Each file runs after the whole farmer seed, in name order:
+The definitions are rows, written once, as they are shown:
+
+| File (`meta_data/`) | Holds |
+|---|---|
+| `register-metadata/g2p_register_sections.sql` | every section: its widgets, columns, rules and layout |
+| `register-metadata/g2p_register_ui_tabs.sql`, `g2p_register_ui_tab_sections.sql` | the tabs of a record and what each shows |
+| `register-metadata/g2p_intake_form_*.sql` | the intake forms, their tabs and sections |
+| `register-metadata/g2p_register_definitions.sql`, `g2p_register_schemas.sql` | the registers, their list filters, result columns and duplicate check |
+| `registry-configurations/registry_languages.sql` | screen text |
+
+To change a form, edit the row. Every seed run upserts it, so the edit reaches existing databases.
+The normal and the migration intake forms list their sections separately; a section added to one
+is added to the other (`test/unit/test_seed_layout.py`).
+
+`site-configuration/` runs after the rows, in name order, and holds only what rows cannot say:
 
 | File | Does |
 |---|---|
-| `05_registers.sql` | the FarmerPhone register, the location names in the farmer list, and Fayda verification for the Farmer register |
-| `10_sections.sql` | the table sections: each upstream one with OAN columns added, so upstream changes carry over on the next seed; the household link and the intake photo section |
-| `12_form_sections.sql` | the form sections as one row of three columns: which widget goes where, upstream's by `widget-id` and OAN's written out (identity, name, personal details, socio-economic and health, membership, household, location, documents) |
-| `15_sections.sql` | sections with no upstream counterpart: phones, land totals, enumerator |
-| `16_value_bounds.sql`, `17_multi_choice.sql` | value bounds and multi-answer questions on the OAN widgets |
-| `18_identity_verification.sql` | the Fayda verification section of the farmer's record |
-| `20_layout.sql` | attaches the OAN sections where the upstream ones were, then detaches those by explicit id |
+| `17_multi_choice.sql`, `93_tables_as_dialogs.sql`, `65_land_certificate_preview.sql` | adjust widgets already in the rows; to be folded into them |
+| `21_renamed_section_data.sql`, `25`-`27`, `87_zz_codelist_codes.sql` | move stored data |
 | `22_retired_rows.sql` | deletes, by explicit id, rows that earlier seeds wrote and no current seed writes |
-| `30_translations.sql` | adds labels to each language's domain translations; OAN's text wins on a shared key |
 | `40_deduplication.sql` | the farmer duplicate check, with the father's name (middle name) added |
 | `50_outgestion.sql` | the Farmer DCI search response and the farmer reference change notice (see above) |
 | `55_default_approvals.sql` | the default approval policies of the farmer and household forms and change requests |
-| `60_odk_ingestion.sql` | ODK connector submissions as Farmer intakes |
-| `90_checks.sql` | raises an error in the seed log if anything above did not apply, or if a row still carries a retired id |
+| `60_odk_ingestion.sql`, `61`, `63`, `65_pula_ingestion.sql` | partner data models and templates |
+| `*_checks.sql` | raise an error in the seed log if something did not apply, or if a row still carries a retired id |
+
+To remove a row, delete it from its file and add its id to `22_retired_rows.sql`.
 
 OAN's ids name what a row holds or does, without an `oan_` prefix:
 
