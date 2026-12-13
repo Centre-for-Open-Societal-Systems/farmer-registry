@@ -108,7 +108,7 @@ def fixture(document_id):
             },
         "socio_economic_data": {"income_source": "crop_production livestock"},
         "household_questions": {"household_head": "yes"},
-        "national_id_section": {"national_id": "yes", "national_fin": "009900000123", "identity_document_type": "FAYDA", "identity_document": document_id},
+        "national_id_section": {"national_id": "yes", "national_fan": "0099000001234567", "national_fin": "009900000123", "identity_document_type": "FAYDA", "identity_document": document_id},
         "other_hh_members": {"other_hh_members_repeat": [{"other_member_name_english": "Synthetic Worker Daughter", "member_gender": "female", "member_dob": "2010-01-01", "household_relationship": "daughter"}]},
         "land_info": {"land_info_repeat": [{"land_id": "P1", "oan_land_id": lands[0], "land_ownership": "owner", "total_land_area": 1.0},
                                               {"land_id": "P2", "oan_land_id": lands[1], "land_ownership": "owner", "total_land_area": 2.0}]},
@@ -216,17 +216,17 @@ async def save_probe(Engine, task):
                 farmer_id = str(farmer.internal_record_id)
                 parcel_ids = {str(land.internal_record_id) for land in lands}
                 expect((len(lands), len(crops)), (2, 2), "persisted parent and crop counts")
-                expect({crop.commodity: str(crop.link_internal_record_id) for crop in crops}, {"CROP_BREAD_WHEAT": farmer_id, "CROP_MAIZE": farmer_id}, "exact catalogue crop/farmer links")
+                expect({crop.commodity: str(crop.link_internal_record_id) for crop in crops}, {"wheat": farmer_id, "maize": farmer_id}, "exact catalogue crop/farmer links")
                 expect((str(inputs.link_internal_record_id), str(animal.link_internal_record_id)), (farmer_id, farmer_id), "input and livestock farmer links")
                 expect(bool(parcel_ids & {str(crop.link_internal_record_id) for crop in crops}
                             | parcel_ids & {str(inputs.link_internal_record_id), str(animal.link_internal_record_id)}), False,
                        "no child row links to a parcel")
-                expect((farmer.foundational_id, farmer.is_household_head), ("009900000123", True), "Farmer FIN and household head")
+                expect((farmer.foundational_id, farmer.fin, farmer.is_household_head), ("0099000001234567", "009900000123", True), "Farmer FAN in the Fayda ID, FIN in fin, household head")
                 expect((household.size_of_group, household.number_of_male_members, household.number_of_female_members), (2, 1, 1), "household size and gender counts")
                 expect((len(members), sum(bool(m.is_head) for m in members)), (2, 1), "household roster and unique head")
-                expect(farmer.income_sources, ["SOI_CROP_PRODUCTION", "SOI_LIVESTOCK_PRODUCTION"], "income multi-choice preservation")
-                expect((inputs.machinery_types, inputs.finance_access_types), (["MACH_TRACTOR", "MACH_COMBINE"], ["LOAN", "INSURANCE"]), "machinery and finance multi-choice preservation")
-                expect((inputs.water_sources, inputs.livestock_water_sources), (["WS_RAINFED", "WS_IRRIGATION_GROUND"], ["WS_WELL_GROUND", "WS_SURFACE_WATER"]), "crop and livestock water multi-choice preservation")
+                expect(farmer.income_sources, ["crop", "livestock"], "income multi-choice preservation")
+                expect((inputs.machinery_types, inputs.finance_access_types), (["tractor", "combine_harvester"], ["loan", "insurance"]), "machinery and finance multi-choice preservation")
+                expect((inputs.water_sources, inputs.livestock_water_sources), (["rainfall", "irrigation_ground"], ["well_water", "surface_water"]), "crop and livestock water multi-choice preservation")
                 expect((inputs.machinery_type, inputs.finance_access_type, animal.head_count), (None, None, 2), "no invented singular choices and livestock count")
                 expect([(d.document_id, d.label) for d in docs], [(document_id, "identity_document_1")], "scoped identity attachment and unrelated-document exclusion")
                 doc_section = next(s.section_id for s in sections if s.section_mnemonic == SECTIONS[SECTIONS.index("farmer_documents")])

@@ -39,8 +39,8 @@ BEGIN
       jsonb_path_query(s.section_ui_schema::jsonb, 'lax $.** ? (@."widget-id" == "land_ownership")') w
     WHERE s.section_id = 'farmer_land_summary' AND w ->> 'widget' = 'select'
       AND (SELECT array_agg(o ->> 'value' ORDER BY o ->> 'value')
-           FROM jsonb_array_elements(w #> '{widget-data-source,options}') o) = ARRAY['HYBRID', 'OWNER', 'TENANT']) THEN
-    RAISE EXCEPTION 'The land ownership summary is not a select of OWNER, TENANT and HYBRID';
+           FROM jsonb_array_elements(w #> '{widget-data-source,options}') o) = ARRAY['hybrid', 'owner', 'tenant']) THEN
+    RAISE EXCEPTION 'The land ownership summary is not a select of owner, tenant and hybrid';
   END IF;
 
   -- Column order of the phone, lands and farm input tables.
@@ -49,7 +49,8 @@ BEGIN
   JOIN (VALUES
     ('farmer_lands', ARRAY['land_id', 'land_ownership_type', 'land_size', 'unit', 'area_in_hectare', 'soil_fertility',
         'current_land_use', 'farming_type', 'year_of_acquisition', 'means_of_acquisition', 'land_kebele',
-        'certificate_storage_id', 'remark']),
+        'certificate_storage_id', 'remark', 'nrlais_status', 'nrlais_checked_at', 'shape_type',
+        'shape_coordinates_json', 'internal_record_id']),
     ('farmer_farm_inputs', ARRAY['fertilizer_use', 'amount_fertilizer_utilized',
         'pesticide_use', 'amount_pesticide_utilized', 'insecticide_use', 'amount_insecticide_utilized',
         'improved_seed_use', 'amount_improved_seed_utilized', 'water_sources', 'irrigation_type',
@@ -73,17 +74,31 @@ BEGIN
   SELECT string_agg(id, ', ') INTO found FROM (
     SELECT r.section_id || '.' || r.column_key || ' (' || r.list || ')' AS id
     FROM (VALUES
-      ('farmer_lands', 'soil_fertility', 'SOIL_FERTILITY'),
-      ('farmer_livestock', 'disease_type', 'LIVESTOCK_DISEASE'),
-      ('farmer_livestock_intake', 'disease_type', 'LIVESTOCK_DISEASE')) r(section_id, column_key, list)
+      ('farmer_crops', 'disease_type', 'INFESTATION_AGENT', 'multi-select'),
+      ('farmer_crops_intake', 'disease_type', 'INFESTATION_AGENT', 'multi-select'),
+      ('farmer_livestock', 'disease_type', 'LIVESTOCK_DISEASE', 'multi-select'),
+      ('farmer_livestock_intake', 'disease_type', 'LIVESTOCK_DISEASE', 'multi-select')) r(section_id, column_key, list, widget)
     WHERE NOT EXISTS (
       SELECT 1 FROM "public"."g2p_register_sections" s,
         jsonb_array_elements(s.section_ui_schema::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}') c
-      WHERE s.section_id = r.section_id AND c ->> 'column-key' = r.column_key AND c ->> 'widget' = 'select'
+      WHERE s.section_id = r.section_id AND c ->> 'column-key' = r.column_key AND c ->> 'widget' = r.widget
         AND c #>> '{widget-data-source,params,attribute_id}' = r.list
         AND c #>> '{widget-data-source,valueKey}' = 'value_code')) m;
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Table select columns do not read their Master Data list: %', found;
+  END IF;
+
+  -- The land's soil fertility, current land use and means of acquisition are open
+  -- text, so Gen 1's wording is kept (17_multi_choice.sql).
+  SELECT string_agg(k, ', ' ORDER BY k) INTO found
+  FROM unnest(ARRAY['soil_fertility', 'current_land_use', 'means_of_acquisition']) k
+  WHERE NOT EXISTS (
+    SELECT 1 FROM "public"."g2p_register_sections" s,
+      jsonb_array_elements(s.section_ui_schema::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}') c
+    WHERE s.section_id = 'farmer_lands' AND c ->> 'column-key' = k AND c ->> 'widget' = 'text'
+      AND NOT c ? 'widget-data-source');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'A land column is not open text: %', found;
   END IF;
 
   IF NOT EXISTS (

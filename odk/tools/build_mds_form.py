@@ -36,8 +36,9 @@ the Master Data display in every language until a translation is added.
 Geography belongs to each environment's Master Data, not to the pack: an
 environment migrated from an older catalogue keeps its own unit ids, while an
 environment seeded from the pack serves the pack's P-codes (New Dev does since
-the commons deploy of 28 October 2026: ET01 ... ET01010101, 1362 woredas,
-19535 kebeles). --geography takes a directory
+the commons deploy of 28 October 2026; since openg2p-data #97 these are Gen1's own
+codes: ET01, ET0101, ET010101 or 100106, 10101888001, 1184 woredas, 19942 kebeles,
+not nested). --geography takes a directory
 with that catalogue's levels.json and values.json, in the pack's format, read
 from the environment's Master Data (g2p_geo_levels, g2p_geo_level_values). It
 defaults to the pack's own geography, for an environment seeded from the pack.
@@ -74,26 +75,26 @@ LEVELS = ("region", "zone", "woreda", "kebele")
 
 # XLSForm choice list -> (Master Data list, how a v3 choice name becomes a code, codes left out)
 MDS_LISTS: dict[str, tuple[str, callable, set[str]]] = {
-    "choices_gender": ("GENDER", lambda v: transform.code(v), set()),
-    "choices_member_gender": ("GENDER", lambda v: transform.code(v), set()),
+    "choices_gender": ("GENDER", lambda v: transform.code(v, transform.GENDER), set()),
+    "choices_member_gender": ("GENDER", lambda v: transform.code(v, transform.GENDER), set()),
     "choices_language": ("LANGUAGE", lambda v: transform.code(v, transform.LANGUAGES), set()),
-    "choices_farming_type": ("FARMING_TYPE", lambda v: transform.code(v, {"CROP_FARMING": "CROP", "LIVESTOCK_FARMING": "LIVESTOCK", "MIXED_FARMING": "MIXED"}), set()),
-    "choices_marital_status": ("MARITAL_STATUS", lambda v: transform.code(v), set()),
-    "choices_education_level": ("EDUCATION_LEVEL", lambda v: transform.code(v, {"READ_WRITE": "CAN_READ_AND_WRITE"}), set()),
+    "choices_farming_type": ("FARMING_TYPE", lambda v: transform.code(v, transform.FARMING), set()),
+    "choices_marital_status": ("MARITAL_STATUS", lambda v: transform.code(v, transform.MARITAL), set()),
+    "choices_education_level": ("EDUCATION_LEVEL", lambda v: transform.code(v, transform.EDUCATION), set()),
     "choices_income_source": ("SOURCE_OF_INCOME", lambda v: transform.code(v, transform.INCOME), set()),
     "choices_primary_commodity": ("CROP_COMMODITY", lambda v: transform.code(v, transform.CROPS, "CROP_"), set()),
     "choices_crops_list": ("CROP_COMMODITY", lambda v: transform.code(v, transform.CROPS, "CROP_"), set()),
-    "choices_farmer_role": ("FARMER_CLUSTER_ROLE", lambda v: transform.code(v), set()),
-    "choices_land_ownership": ("LAND_OWNERSHIP_TYPE", lambda v: transform.code(v), set()),
+    "choices_farmer_role": ("FARMER_CLUSTER_ROLE", lambda v: transform.code(v, transform.ROLES), set()),
+    "choices_land_ownership": ("LAND_OWNERSHIP_TYPE", lambda v: transform.code(v, transform.LAND_OWNERSHIP), set()),
     "oan_crop_season": ("CROP_SEASON", lambda v: transform.code(v, prefix="SEASON_"), set()),
     "choices_crop_water_source": ("WATER_SOURCE", lambda v: transform.code(v, transform.WATER), set()),
     "choices_livestock_water_source": ("WATER_SOURCE", lambda v: transform.code(v, transform.WATER), set()),
-    "choices_livestocks": ("LIVESTOCK_TYPE", lambda v: transform.code(v, prefix="LSTK_"), set()),
+    "choices_livestocks": ("LIVESTOCK_TYPE", lambda v: transform.code(v, transform.LIVESTOCK, "LSTK_"), set()),
     "choices_machinery": ("FARM_MACHINERY", lambda v: transform.code(v, transform.MACHINERY), set()),
-    "choices_finance": ("FINANCE_ACCESS_TYPE", lambda v: transform.code(v), set()),
+    "choices_finance": ("FINANCE_ACCESS_TYPE", lambda v: transform.code(v, transform.FINANCE), set()),
     "oan_identity_document_type": ("IDENTITY_DOCUMENT_TYPE", lambda v: transform.code(v), set()),
     # A member's relationship to the head; the head is never a member's answer.
-    "choices_household_relationship": ("RELATIONSHIP_TO_HEAD", lambda v: transform.code(v, transform.RELATIONSHIP), {"SELF"}),
+    "choices_household_relationship": ("RELATIONSHIP_TO_HEAD", lambda v: transform.code(v, transform.RELATIONSHIP), {transform.HEAD}),
 }
 
 
@@ -157,10 +158,10 @@ def literal_patterns(field: str):
 def rewrite_literals(survey, columns: dict, renames: dict) -> list[dict]:
     """Move expressions from the old choice names to the Master Data codes.
 
-    The v3 expressions compare a select to the old XLSForm name
-    (${farming_type} = 'mixed_farming'); the list now offers the value code
-    (MIXED), so a rule left as it was never fires and the questions it
-    requires stay optional. renames maps each select question to
+    The v3 expressions compare a select to its XLSForm name
+    (${farming_type} = 'mixed_farming'); where the list offers another value
+    code, a rule left as it was never fires and the questions it requires stay
+    optional (the ETH-OAN pack's codes mostly equal the v3 names, so few change). renames maps each select question to
     {old name: code}; every comparison of that question to an old name is
     rewritten. Returns what changed, for the report.
     """
@@ -229,19 +230,28 @@ def normalise(name) -> str:
 
 
 def region_bridge(old_regions: list[dict], regions: list[dict]) -> tuple[dict[str, str], dict[str, str]]:
-    """v3 region number -> Master Data region code, by name.
+    """v3 region number -> Master Data region code, by name, else by number.
+
+    The v3 region number is the region's P-code number (1 -> ET01, 14 -> ET14). openg2p-data
+    #97 renamed regions to their Gen1 names (Oromia -> Oromiya, South Ethiopian -> South
+    Ethiopia), so a name that no longer matches falls back to ET + the two-digit number when
+    the geography has that region.
 
     Returns (mapping, unmatched) where unmatched maps an old key to the reason it has no code.
     """
     by_name: dict[str, list[str]] = {}
     for unit in regions:
         by_name.setdefault(normalise(unit["display_name"]), []).append(unit["level_value_id"])
+    codes = {unit["level_value_id"] for unit in regions}
     mapping, unmatched = {}, {}
     for row in old_regions:
         key, name = str(row["name"]), row.get("label::English (en)")
         found = by_name.get(normalise(name), [])
+        by_number = f"ET{int(key):02d}" if key.isdigit() else None
         if len(found) == 1:
             mapping[key] = found[0]
+        elif not found and by_number in codes:
+            mapping[key] = by_number
         else:
             unmatched[key] = (f"region '{name}' is not in the geography" if not found
                               else f"region '{name}' matches {len(found)} regions: {', '.join(found)}")
@@ -288,10 +298,11 @@ def livestock_for_mixed(survey, columns: dict) -> list[dict]:
                 cell = survey.cell(row, columns[column])
                 if not isinstance(cell.value, str):
                     continue
-                only = f"${{{field}}} = 'LIVESTOCK'"
-                both = f"(${{{field}}} = 'LIVESTOCK' or ${{{field}}} = 'MIXED')"
+                livestock, mixed = transform.FARMING["LIVESTOCK_FARMING"], transform.FARMING["MIXED_FARMING"]
+                only = f"${{{field}}} = '{livestock}'"
+                both = f"(${{{field}}} = '{livestock}' or ${{{field}}} = '{mixed}')"
                 text = cell.value
-                if only in text and f"${{{field}}} = 'MIXED'" not in text:
+                if only in text and f"${{{field}}} = '{mixed}'" not in text:
                     text = text.replace(only, both)
                 if text != cell.value:
                     changed.append({"row": row, "name": name, "column": column, "was": cell.value, "now": text})
@@ -304,7 +315,10 @@ def livestock_for_mixed(survey, columns: dict) -> list[dict]:
 # posted through its API; the registry refuses it then, and the ingested form
 # waits as a draft with the reason (required_fields.py). Enketo's regex is
 # JavaScript's, without Unicode classes, so the scripts are code-point ranges.
-ETHIOPIC = r"\u1200-\u135A\u135D-\u135F"  # Ge'ez letters and combining marks; not its punctuation or numerals
+TIGRINYA = transform.LANGUAGES["TIGRINYA"]  # the LANGUAGE code whose names are written in Ge'ez
+ETHIOPIC_LETTERS = r"\u1200-\u135A"  # Ge'ez syllables; not its punctuation or numerals
+ETHIOPIC_MARKS = r"\u135D-\u135F"  # Ge'ez combining marks: they follow a syllable, never stand alone
+ETHIOPIC = ETHIOPIC_LETTERS + ETHIOPIC_MARKS
 NAME_LETTERS = r"'\u2019-"  # apostrophe, right single quote, hyphen (name_rules.py); an escape, as pyxform turns a typed quote into an apostrophe
 ENGLISH_LETTERS = "a-zA-Z" + NAME_LETTERS
 OWN_LETTERS = "a-zA-Z" + ETHIOPIC + NAME_LETTERS  # Latin (Qubee) or Ge'ez
@@ -314,8 +328,9 @@ EN = "constraint_message::English (en)"
 EMAIL_RULE = r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+$"
 
 
-def _words(letters: str, count: int | None = None) -> str:
-    word = f"[{letters}]+"
+def _words(letters: str, count: int | None = None, marks: str = "") -> str:
+    """Words of `letters`; each starts with one of them, and `marks` may only follow."""
+    word = f"[{letters}][{letters}{marks}]*" if marks else f"[{letters}]+"
     return "^" + (" ".join([word] * count) if count else f"{word}( {word})*") + "$"
 
 
@@ -331,18 +346,18 @@ def registry_rules() -> dict[str, dict[str, str]]:
     phone_message = ("Enter a mobile number: 251, then 9 or 7, then 8 more digits, for example 251911223344. "
                      "Do not enter the same number twice.")
     for prefix, language in (("", "language"), ("hh_member_", "hh_member_language")):
-        tigrinya = f"not(selected(${{{language}}}, 'TIGRINYA'))"
+        tigrinya = f"not(selected(${{{language}}}, '{TIGRINYA}'))"
         for part in ("first", "father", "grandfather"):
             rules[f"{prefix}{part}_name_english"] = {
                 "constraint": f'regex(., "{_words(ENGLISH_LETTERS)}") and string-length(.) <= 100',
                 EN: "Enter English letters only (an apostrophe or hyphen is allowed), with single spaces "
                     "between words, up to 100 characters."}
             rules[f"{prefix}{part}_name_other"] = {
-                "constraint": (f"({tigrinya} or regex(., '{_words(ETHIOPIC)}')) and "
+                "constraint": (f"({tigrinya} or regex(., '{_words(ETHIOPIC_LETTERS, marks=ETHIOPIC_MARKS)}')) and "
                                f'regex(., "{_words(OWN_LETTERS)}") and string-length(.) <= 100'),
                 EN: name_message}
             rules[f"{prefix}{part}_name_amharic"] = {
-                "constraint": f"regex(., '{_words(ETHIOPIC)}') and string-length(.) <= 100",
+                "constraint": f"regex(., '{_words(ETHIOPIC_LETTERS, marks=ETHIOPIC_MARKS)}') and string-length(.) <= 100",
                 EN: "Enter Amharic (Ethiopic script) letters only, with single spaces between words."}
         primary, other = f"{prefix}primary_phone_number", f"{prefix}other_phone_number"
         rules[primary] = {"constraint": _phone_rule([]), EN: phone_message}
@@ -354,8 +369,8 @@ def registry_rules() -> dict[str, dict[str, str]]:
         rules[name] = {"constraint": f"regex(., '{EMAIL_RULE}') and string-length(.) <= 254",
                        EN: "Enter an email address like name@example.org."}
     rules["other_member_name_other"] = {
-        "constraint": ("(not(selected(${language}, 'TIGRINYA')) or "
-                       f"regex(., '{_words(ETHIOPIC, 3)}')) and " f'regex(., "{_words(OWN_LETTERS, 3)}")'),
+        "constraint": (f"(not(selected(${{language}}, '{TIGRINYA}')) or "
+                       f"regex(., '{_words(ETHIOPIC_LETTERS, 3, marks=ETHIOPIC_MARKS)}')) and " f'regex(., "{_words(OWN_LETTERS, 3)}")'),
         EN: ("Enter three names separated by single spaces: first name, father's name, grandfather's name. "
              "For Tigrinya write them in Ge'ez (Ethiopic) letters.")}
     moved = "Select again: this is not in the place selected above."
@@ -530,7 +545,7 @@ def main() -> None:
     parser.add_argument("--media", type=Path, default=MEDIA)
     parser.add_argument("--coops-source", type=Path, default=COOPS_SOURCE, help="the v3 cooperative list, keyed by v3 region number")
     parser.add_argument("--coops-out", type=Path, default=COOPS_TARGET)
-    parser.add_argument("--version", default="2026.11.17.1")
+    parser.add_argument("--version", default="2026.12.11.1")
     args = parser.parse_args()
     print(json.dumps(build(args.source, args.pack, args.out, args.media, args.version, args.geography, args.coops_source, args.coops_out), indent=2, ensure_ascii=False))
 

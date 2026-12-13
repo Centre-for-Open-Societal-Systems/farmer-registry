@@ -21,6 +21,7 @@ template refuses a value it cannot read (naming the column), and the intake's ow
 when the intake is saved and finalized.
 """
 import argparse
+import importlib.util
 import json
 import re
 import sys
@@ -75,11 +76,11 @@ COLUMNS = {
     "land_size": ("One land", False, "number", None, "Number (required to submit when a land is given)"),
     "land_unit": ("One land", False, "code", "LAND_SIZE_UNIT", "Code; default HECTARE"),
     "land_ownership_type": ("One land", False, "code", "LAND_OWNERSHIP_TYPE", "Code (required to submit when a land is given)"),
-    "is_primary_cooperative_member": ("Membership", False, "yes_no", YES_NO, "yes or no (required to submit)"),
+    "is_primary_cooperative_member": ("Membership", False, "yes_no", YES_NO, "yes or no"),
     "primary_cooperative_name": ("Membership", False, "text", None, "Text"),
-    "is_cooperative_union_member": ("Membership", False, "yes_no", YES_NO, "yes or no (required to submit)"),
+    "is_cooperative_union_member": ("Membership", False, "yes_no", YES_NO, "yes or no"),
     "cooperative_union_name": ("Membership", False, "text", None, "Text"),
-    "is_farmer_cluster_member": ("Membership", False, "yes_no", YES_NO, "yes or no (required to submit)"),
+    "is_farmer_cluster_member": ("Membership", False, "yes_no", YES_NO, "yes or no"),
     "farmer_cluster_role": ("Membership", False, "code", "FARMER_CLUSTER_ROLE", "Code"),
     "primary_commodity": ("Membership", False, "code", "CROP_COMMODITY", "Code"),
     "identity_document_type": ("Documents", False, "code", "IDENTITY_DOCUMENT_TYPE", "Code; staff attach the file"),
@@ -96,8 +97,24 @@ def pinned_ref():
     return match.group(1)
 
 
+def _renamed():
+    """register_domain/codelists.py RENAMED: old codes the registry moves to new ones and no longer stores."""
+    path = REPO / "farmer-extension" / "src" / "openg2p_registry_farmer_extension" / "register_domain" / "codelists.py"
+    spec = importlib.util.spec_from_file_location("codelists", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.RENAMED
+
+
+RENAMED = _renamed()
+
+
 def lists_from_pack(pack):
-    """attribute_id -> [(code, label)] for the lists the columns use, from every JSON file of the pack."""
+    """attribute_id -> [(code, label)] for the lists the columns use, from every JSON file of the pack.
+
+    A code the registry has renamed (codelists.RENAMED) is left out even where the pack keeps it next to
+    its new code (BASIC and basic): the import matches codes whatever their case, and must write the new one.
+    """
     wanted = {spec[3] for spec in COLUMNS.values() if spec[3] and spec[3] != YES_NO}
     found = {}
     for path in sorted(Path(pack).rglob("*.json")):
@@ -107,8 +124,10 @@ def lists_from_pack(pack):
             continue
         if isinstance(data, dict) and data.get("attribute_id") in wanted and isinstance(data.get("values"), list):
             values = sorted(data["values"], key=lambda v: (v.get("sort_order") or 0, v.get("value_code") or ""))
+            replaced = set(RENAMED.get(data["attribute_id"], {}))
             found[data["attribute_id"]] = [[v["value_code"], v.get("value_display") or v["value_code"]]
-                                           for v in values if v.get("value_code") and v.get("is_active", True)]
+                                           for v in values if v.get("value_code") and v.get("is_active", True)
+                                           and v["value_code"] not in replaced]
     missing = sorted(wanted - set(found))
     if missing:
         raise SystemExit("not in the pack: " + ", ".join(missing))
