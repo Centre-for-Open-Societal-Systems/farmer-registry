@@ -17,7 +17,7 @@ type Translate = (key: string) => string;
 
 export const MEMBERS_WIDGET = 'members_table';
 // Household information of the intake form (the Household register's fields).
-const HOUSEHOLD = '9055ab43-c85d-4833-bd00-ca657bb72644';
+export const HOUSEHOLD = '9055ab43-c85d-4833-bd00-ca657bb72644';
 // The farmer of the intake form (the Farmer register's fields): the Household
 // Head answer of the household link, and the personal details.
 export const FARMER = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';

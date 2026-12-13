@@ -81,6 +81,30 @@ describe('the farmer as household head', () => {
         expect(rowsWithFarmerHead(form({ is_household_head: true, first_name: '' }), [spouse])).toBeNull();
     });
 
+    // A saved or submitted record: the farmer is linked to the household entered in the same form.
+    it('keeps the head row when the link is the household of this form', () => {
+        const head = { ...rowsWithFarmerHead(form({ is_household_head: true }), [])![0], internal_record_id: 'm1', edit_action: undefined };
+        const values = form({ is_household_head: true, link_internal_record_id: 'h1' }, [head], { internal_record_id: 'h1' });
+        expect(rowsWithFarmerHead(values, [head])).toBeNull();
+    });
+
+    it('keeps the head row when its own link is the farmer link', () => {
+        const head = {
+            ...rowsWithFarmerHead(form({ is_household_head: true }), [])![0],
+            internal_record_id: 'm1', link_internal_record_id: 'h1', edit_action: undefined,
+        };
+        expect(rowsWithFarmerHead(form({ is_household_head: true, link_internal_record_id: 'h1' }), [head])).toBeNull();
+    });
+
+    it('takes the head row out when another household is picked', () => {
+        const head = {
+            ...rowsWithFarmerHead(form({ is_household_head: true }), [])![0],
+            internal_record_id: 'm1', link_internal_record_id: 'h1', edit_action: undefined,
+        };
+        const values = form({ is_household_head: true, link_internal_record_id: 'h2' }, [head], { internal_record_id: 'h1' });
+        expect(rowsWithFarmerHead(values, [head])![0]).toMatchObject({ edit_action: 'DELETE' });
+    });
+
     it('counts the farmer in the household size, as ODK does', () => {
         const household = { size_of_group: 2, number_of_male_members: 1, number_of_female_members: 1 };
         const values = form({ is_household_head: true }, [spouse], household);
