@@ -191,10 +191,9 @@ is added to the other (`test/unit/test_seed_layout.py`).
 
 | File | Does |
 |---|---|
-| `17_multi_choice.sql`, `93_tables_as_dialogs.sql`, `65_land_certificate_preview.sql` | adjust widgets already in the rows; to be folded into them |
+| `17_multi_choice.sql` | copies single answers into the multi-answer columns |
 | `21_renamed_section_data.sql`, `25`-`27`, `87_zz_codelist_codes.sql` | move stored data |
 | `22_retired_rows.sql` | deletes, by explicit id, rows that earlier seeds wrote and no current seed writes |
-| `40_deduplication.sql` | the farmer duplicate check, with the father's name (middle name) added |
 | `50_outgestion.sql` | the Farmer DCI search response and the farmer reference change notice (see above) |
 | `55_default_approvals.sql` | the default approval policies of the farmer and household forms and change requests |
 | `60_odk_ingestion.sql`, `61`, `63`, `65_pula_ingestion.sql` | partner data models and templates |
@@ -278,7 +277,7 @@ raise first.
 
 ## Data migrations in the metadata layer
 
-`site-configuration/17_multi_choice.sql` (block 1) and `site-configuration/21_renamed_section_data.sql` rewrite
+`site-configuration/17_multi_choice.sql` and `site-configuration/21_renamed_section_data.sql` rewrite
 rows in the register, history and intake tables that earlier seeds wrote. They are data
 migrations, not configuration: retire them once every environment has applied them.
 

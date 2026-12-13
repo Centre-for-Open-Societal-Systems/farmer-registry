@@ -179,10 +179,9 @@ def test_fayda_validated_is_yes_or_no():
 
 def test_the_lands_open_text_columns():
     """Soil fertility, current land use and means of acquisition take Gen 1's wording as it is."""
-    multi = (SITE / "17_multi_choice.sql").read_text(encoding="utf-8")
-    assert "IN ('soil_fertility', 'current_land_use', 'means_of_acquisition')" in multi
-    assert "(c - 'widget-data-source')" in multi and '"widget": "text"' in multi
-    assert '"attribute_id": "SOIL_FERTILITY"' not in multi
+    columns = {c["column-key"]: c for c in _widgets(_section("farmer_lands")[3]) if c.get("column-key")}
+    for field in ("soil_fertility", "current_land_use", "means_of_acquisition"):
+        assert columns[field]["widget"] == "text" and "widget-data-source" not in columns[field], field
     checks = (SITE / "91_table_format_checks.sql").read_text(encoding="utf-8")
     assert "'SOIL_FERTILITY'" not in checks and "A land column is not open text" in checks
     coded = (EXT / "register_domain/services/coded_values.py").read_text(encoding="utf-8")

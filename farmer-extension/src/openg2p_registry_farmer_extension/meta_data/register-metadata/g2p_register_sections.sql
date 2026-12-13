@@ -4732,6 +4732,15 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-variant": "oan-parcel-shape",
          "widget-readonly": true,
          "widget-data-path": "shape_coordinates_json"
+        },
+        {
+         "widget": "parent-lookup",
+         "column-key": "internal_record_id",
+         "widget-type": "input",
+         "widget-label": "land_actions",
+         "widget-variant": "oan-land-actions",
+         "widget-readonly": true,
+         "widget-data-path": "internal_record_id"
         }
        ],
        "widget-data-add-label": "add_farm",
