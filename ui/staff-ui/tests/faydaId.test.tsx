@@ -89,15 +89,15 @@ describe('Fayda ID field', () => {
         const store = mount(metadataConfig(), { foundational_id: '1234567890123456' });
         type('   ');
         expect(saved(store) ?? null).toBeNull();
-        expect(errors(store)).toEqual(['This field is required']);
+        expect(errors(store)).toEqual([]); // optional, as in Gen1
     });
 
-    it('is a labelled, required text input', () => {
+    it('is a labelled, optional text input', () => {
         mount(metadataConfig());
         const field = screen.getByLabelText(/Fayda/i, { selector: 'input' }) as HTMLInputElement;
         expect(field).toBe(input());
         expect(field.disabled).toBe(false);
-        expect(screen.getByText('*')).toBeTruthy();
+        expect(screen.queryByText('*')).toBeNull();
     });
 
     it('is disabled once Fayda has verified the ID, and shows the ID only when read-only', () => {
