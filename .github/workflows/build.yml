@@ -58,7 +58,7 @@ jobs:
             apk add --no-cache -q bash
             mkdir -p /tmp/r/ui/staff-ui
             cp -a /app /tmp/r/ui/staff-ui/.app
-            cp -a /repo/ui/staff-ui/scripts /repo/ui/staff-ui/tests /repo/ui/staff-ui/vitest.config.mts /tmp/r/ui/staff-ui/
+            cp -a /repo/ui/staff-ui/overrides /repo/ui/staff-ui/scripts /repo/ui/staff-ui/tests /repo/ui/staff-ui/vitest.config.mts /tmp/r/ui/staff-ui/
             cp -a /repo/farmer-extension /tmp/r/
             bash /tmp/r/ui/staff-ui/scripts/test-client.sh'
       - name: Installed Farmer extension regression checks
