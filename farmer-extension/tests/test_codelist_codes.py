@@ -9,7 +9,6 @@ The modules have no framework imports, so these run without the registry install
 """
 
 import importlib.util
-import json
 import re
 from pathlib import Path
 

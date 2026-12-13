@@ -8,6 +8,7 @@ the git log and the pull requests.
 
 ### Internal
 
+- CI runs the staff UI's override tests, and lint covers all Python for unused and duplicate definitions (`ruff.toml`).
 - Form, tab, register and screen-text definitions are written once, as rows, in `meta_data/register-metadata/` and `registry_languages.sql`. The 30 patch files that rewrote them after seeding are gone. A seeded database is unchanged.
 
 ### Fixed

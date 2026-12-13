@@ -45,7 +45,7 @@ def _add_oan_columns() -> None:
 _add_oan_columns()
 
 
-class G2PRegisterFarmer(_FarmerRegister, G2PRegisterAuthentication):
+class G2PRegisterFarmer(_FarmerRegister, G2PRegisterAuthentication):  # noqa: F811  replaces the alias above
     """Registered OAN model subclass on the native Farmer table.
 
     Core's registrant authentication mixin puts the outcome of a Fayda
@@ -78,7 +78,7 @@ def _map_authentication_columns_on_native_class() -> None:
 _map_authentication_columns_on_native_class()
 
 
-class G2PIntakeFormFarmer(_FarmerIntakeForm):
+class G2PIntakeFormFarmer(_FarmerIntakeForm):  # noqa: F811  replaces the alias above
     """Intake discovery resolves this exported subclass by its native name."""
 
     def get_search_text_fields(self) -> str:
