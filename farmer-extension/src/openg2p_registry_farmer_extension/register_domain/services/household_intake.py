@@ -287,6 +287,12 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
                 kwargs["bearer_token"] = token
         return await super().finalize_submission_with_session(submission_id, session, *args, **kwargs)
 
+    def _build_submission_response_payload(self, submission, section_payloads, record_name):
+        payload = super()._build_submission_response_payload(submission, section_payloads, record_name)
+        if "remarks" in type(payload).model_fields:
+            payload.remarks = submission.remarks
+        return payload
+
     async def refuse_unsubmittable(self, submission, register_definition, problems: list[str], session) -> None:
         """Raise what Submit refuses a form for: the required fields of every
         section, and for a farmer the Fayda ID and household checks."""
