@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { sampleFileFor } from '../overrides/src/oan/intake/sampleFiles';
 
 const REPO = resolve(__dirname, '../../..');
+// The image build runs these tests without the rest of the repository.
+const inRepository = existsSync(resolve(REPO, 'docker/staff-ui/Dockerfile'));
 
 describe('sample files', () => {
     it('offers the Farmer intake template', () => {
@@ -19,7 +21,7 @@ describe('sample files', () => {
         expect(sampleFileFor(undefined)).toBeNull();
     });
 
-    it('names a workbook that is in the repository and copied into the image', () => {
+    it.skipIf(!inRepository)('names a workbook that is in the repository and copied into the image', () => {
         const sample = sampleFileFor('file_import_to_farmer_intake')!;
         expect(existsSync(resolve(REPO, 'import-templates', sample.fileName))).toBe(true);
         const dockerfile = readFileSync(resolve(REPO, 'docker/staff-ui/Dockerfile'), 'utf8');
