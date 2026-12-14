@@ -8,7 +8,7 @@ What checks a change to this repository, and where each check runs. How to run t
 
 | Runner | Trigger | What it runs |
 | --- | --- | --- |
-| GitHub Actions, [`checks.yml`](../.github/workflows/checks.yml) | every push and pull request | `contracts`: ruff syntax check, `ci/validation/validate.sh`, the staff UI platform commit, the ODK signature client against the Postman simulation. `chart`: Helm dependency build, lint and render. |
+| GitHub Actions, [`checks.yml`](../.github/workflows/checks.yml) | every push and pull request | `contracts`: ruff syntax check, `ci/validation/validate.sh`, the staff UI platform commit, the ODK signature client against the Postman simulation. `chart`: Helm dependency build, lint and render, then `validation/check_prod_pin.sh`: the prod pin's chart and ATI values fetched by checksum, rendered as `prod-deploy` would, through oan-helm's hosts check, with every Farmer Registry image pinned by digest. |
 | GitHub Actions, [`build.yml`](../.github/workflows/build.yml) | pull requests, pushes to `develop` and `deploy/**` | Builds every image without pushing. In the built images: entry points load the extension, `farmer-extension/tests`, native metadata replay, worker registration and ODK save/rollback. |
 | Jenkins, [`Jenkinsfile`](../Jenkinsfile) | one multibranch job | `staging` branch: [`pipelines/staging.groovy`](pipelines/staging.groovy). Everything else, including pull requests: [`pipelines/dev.groovy`](pipelines/dev.groovy). Both start with `validate.sh` in the [validation image](validation/Dockerfile). Only `develop` goes on to publish and deploy. Neither deploys until every GitHub check of the commit is green ([`deploy/require-green-checks.sh`](deploy/require-green-checks.sh)). |
 | Jenkins, [`Jenkinsfile.operator`](../Jenkinsfile.operator) | started by hand only | Operator actions such as fresh install ([`pipelines/operator.groovy`](pipelines/operator.groovy)). |
@@ -21,7 +21,7 @@ repository read-only. In order:
 1. `pytest test/unit`, with a coverage report (below).
 2. Syntax checks (`bash -n`) and shell harnesses (`test/integration/test-*-shell.sh`) for the deploy, fresh-install,
    staging and services scripts.
-3. `ci/environments.py` for dev, staging and staging-legacy.
+3. `ci/environments.py` for dev, staging, staging-legacy and prod.
 4. `scripts/check_doc_links.py`: local links in `README.md`, `farmer-extension/README.md` and `docs/`.
 
 Its Python dependencies are [`validation/requirements.txt`](validation/requirements.txt).

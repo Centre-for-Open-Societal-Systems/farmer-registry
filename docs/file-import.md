@@ -91,8 +91,8 @@ the resulting intakes needs the usual approval roles; an upload approves nothing
 3. Save as `.xlsx` (recommended), keeping the data on the first sheet. A `.csv` saved as UTF-8 with the same header
    also works.
 4. In the staff portal open **New intake → Import from file**, choose **Farmer intake**, and upload the file.
-5. Watch the intakes appear in the intake list. Open each draft, attach the identity document and complete any
-   field named in the remarks, then submit it for approval.
+5. Watch the intakes appear in the intake list. Open each draft and complete any field named in the remarks,
+   then submit it for approval.
 
 Start with a few rows when using the template for the first time.
 
@@ -100,7 +100,7 @@ Start with a few rows when using the template for the first time.
 
 | What you see | What it means | What to do |
 |---|---|---|
-| A new intake, status **Draft**, remarks naming the missing fields | The row was read but the intake is not complete. Every imported farmer lands here at least for the identity document file | Open it, attach the identity document, fill the named fields, submit |
+| A new intake, status **Draft**, remarks naming the missing fields | The row was read but the intake is not complete | Open it, fill the named fields, submit |
 | A new intake waiting for approval | The row was complete | Nothing; approvers handle it |
 | Fewer intakes than rows | Some rows failed; the rest went through | Ask an operator for the row errors (see [Monitoring](#monitoring-and-troubleshooting)), fix those rows and upload only them again |
 | No intakes at all after several minutes | The file failed as a whole | Ask an operator; the usual causes are under [Troubleshooting](#monitoring-and-troubleshooting) |
@@ -116,7 +116,7 @@ Every value is checked at three points. The first only helps whoever fills the s
 |---|---|---|---|
 | 1. Workbook | Excel, while typing | Dropdowns for coded and yes/no columns; date, number, whole-number and latitude/longitude checks; text format for IDs and phone numbers so leading zeros stay | Excel refuses the value. A CSV, or a value pasted over a cell, skips this layer |
 | 2. Import template | `farmer_file_import_intake.j2`, per row | Required columns; codes against the column's Master Data list (`M`/`F` read as `MALE`/`FEMALE`); yes/no values; dates, numbers, whole numbers; Fayda ID length; latitude/longitude range and pairing; each place level has the level above it | That row fails with an error naming the column, for example `column land_ownership_type must be a LAND_OWNERSHIP_TYPE code, got OWNED`. Other rows continue |
-| 3. Registry | Farmer intake rules when the intake is saved and finalized | Name rules, phone rules, Fayda ID uniqueness, required fields of each section, the identity document | The intake stays a draft with the reason in its remarks |
+| 3. Registry | Farmer intake rules when the intake is saved and finalized | Name rules, phone rules, Fayda ID uniqueness, required fields of each section | The intake stays a draft with the reason in its remarks |
 
 The code lists in layers 1 and 2 are generated from the Master Data lists the staff-portal dropdowns read, at the
 openg2p-data commit the registry seeds, so a code the workbook offers is a code the registry accepts.
@@ -128,7 +128,7 @@ openg2p-data commit the registry seeds, so a code the workbook offers is a code 
 - One row is one farmer. Crops, farm inputs, livestock, household members other than the farmer, the photo and the
   identity document file are **not** imported; add them in the staff portal.
 - Coded columns take the Master Data **code**, never the label. Codes are upper-cased, and spaces and hyphens become
-  `_`, so `crop share` is read as `CROP_SHARE`.
+  `_`, so `crop share` is read as `crop_share`.
 - Yes/no columns take `yes`, `no`, `true`, `false`, `1` or `0`.
 - A blank cell means "not given".
 - Numbers use a decimal point and no thousands separator. Dates are `YYYY-MM-DD`; a time after the date, as Excel
@@ -143,7 +143,7 @@ Blank files: `import-templates/farmer_intake_import_template.xlsx` (with dropdow
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `fayda_id` | Identity (`farmer_identity.foundational_id`) | No | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped); sets `has_national_id` |
+| `fayda_id` | Identity (`farmer_identity.foundational_id`, or `fin` for a FIN) | No | A 16-digit FAN, which is the Fayda ID, or a 12-digit FIN, which is kept as the farmer's `fin`; digits only (spaces are dropped); sets `has_national_id` |
 | `first_name` | Personal details (`farmer_personal_details`) | Yes | Text |
 | `middle_name` | Personal details | No | Text |
 | `last_name` | Personal details | Yes | Text |
@@ -181,11 +181,11 @@ Blank files: `import-templates/farmer_intake_import_template.xlsx` (with dropdow
 | `land_size` | One land | No | Number (required to submit when a land is given) |
 | `land_unit` | One land | No | `LAND_SIZE_UNIT` code; default `HECTARE` |
 | `land_ownership_type` | One land | No | `LAND_OWNERSHIP_TYPE` code (required to submit when a land is given) |
-| `is_primary_cooperative_member` | Membership (`farmer_membership`) | No | Yes/no (required to submit) |
+| `is_primary_cooperative_member` | Membership (`farmer_membership`) | No | Yes/no |
 | `primary_cooperative_name` | Membership | No | Text |
-| `is_cooperative_union_member` | Membership | No | Yes/no (required to submit) |
+| `is_cooperative_union_member` | Membership | No | Yes/no |
 | `cooperative_union_name` | Membership | No | Text |
-| `is_farmer_cluster_member` | Membership | No | Yes/no (required to submit) |
+| `is_farmer_cluster_member` | Membership | No | Yes/no |
 | `farmer_cluster_role` | Membership | No | `FARMER_CLUSTER_ROLE` code |
 | `primary_commodity` | Membership | No | `CROP_COMMODITY` code, for example `CROP_TEFF` |
 | `identity_document_type` | Documents (`farmer_documents`) | No | `IDENTITY_DOCUMENT_TYPE` code; the file itself is attached by staff |
@@ -201,23 +201,24 @@ Data on save.
 ## Code lists
 
 The codes each coded column accepts, from openg2p-data at the commit `docker/db-seed/Dockerfile` pins
-(`OPENG2P_DATA_REF`). The workbook's **Code lists** sheet has the same codes with their labels.
+(`OPENG2P_DATA_REF`). The workbook's **Code lists** sheet has the same codes with their labels. A code is matched whatever its case or spacing (`read write` is
+`read_write`) and stored as written here; a value that is exactly a code is that code, and a replaced code is read as its new one (`CROP_SHARE` as `crop_share`); `M` and `F` are read as `Male` and `Female`.
 
 | Master Data list | Columns | Codes |
 |---|---|---|
-| `CROP_COMMODITY` | `primary_commodity` | 125 crop codes, all starting `CROP_` (see the Code lists sheet) |
+| `CROP_COMMODITY` | `primary_commodity` | 153 crop codes: the ETH-OAN pack's (`teff`, `maize`, ...), with some still starting `CROP_` (see the Code lists sheet) |
 | `DISABILITY_DOMAIN` | `disability_type` | `VISION`, `HEARING`, `MOBILITY`, `COGNITION`, `SELF_CARE`, `COMMUNICATION` |
 | `DISABILITY_SEVERITY` | `disability_severity` | `NO_DIFFICULTY`, `SOME_DIFFICULTY`, `A_LOT_OF_DIFFICULTY`, `CANNOT_DO_AT_ALL` |
-| `EDUCATION_LEVEL` | `education_level` | `ILLITERATE`, `CAN_READ_AND_WRITE`, `NON_FORMAL`, `NEVER_ATTEND`, `BASIC`, `PRIMARY`, `INTERMEDIARY`, `SECONDARY`, `TERTIARY`, `HIGHER_EDUCATION` |
-| `FARMER_CLUSTER_ROLE` | `farmer_cluster_role` | `LEAD`, `DEPUTY`, `SECRETARY`, `ACCOUNTANT`, `MEMBER` |
-| `FARMING_TYPE` | `farming_type` | `CROP`, `LIVESTOCK`, `MIXED`, `AQUACULTURE`, `AGROFORESTRY` |
-| `GENDER` | `gender` | `FEMALE`, `MALE`, `OTHER`, `UNKNOWN` |
+| `EDUCATION_LEVEL` | `education_level` | `illiterate`, `read_write`, `NON_FORMAL`, `NEVER_ATTEND`, `basic`, `PRIMARY`, `intermediary`, `SECONDARY`, `TERTIARY`, `higher_education` |
+| `FARMER_CLUSTER_ROLE` | `farmer_cluster_role` | `lead`, `deputy`, `secretary`, `accountant`, `member` |
+| `FARMING_TYPE` | `farming_type` | `crop_farming`, `livestock_farming`, `mixed_farming`, `AQUACULTURE`, `AGROFORESTRY` |
+| `GENDER` | `gender` | `Female`, `Male`, `OTHER`, `UNKNOWN` |
 | `IDENTITY_DOCUMENT_TYPE` | `identity_document_type` | `FAYDA`, `KEBELE_WOREDA_ID`, `PASSPORT`, `DRIVING_LICENCE`, `KEBELE_CONFIRMATION_LETTER`, `OTHER_GOVERNMENT_ID` |
-| `LAND_OWNERSHIP_TYPE` | `land_ownership_type` | `OWNER`, `TENANT`, `CROP_SHARE` |
+| `LAND_OWNERSHIP_TYPE` | `land_ownership_type` | `owner`, `tenant`, `crop_share`, `family_gift`, `hybrid` |
 | `LAND_SIZE_UNIT` | `land_unit` | `HECTARE`, `ACRE`, `SQUARE_METER`, `SQUARE_KM`, `SQUARE_FOOT`, `SQUARE_YARD` |
-| `LANGUAGE` | `language_spoken`, `local_language` | `AMHARIC`, `AFAAN_OROMO`, `TIGRINYA`, `SIDAAMU_AFOO`, `AFAR`, `SOMALI`, `GURAGIGNA`, `WOLAYTTA`, `HADIYYISA`, `GEDEO`, `GAMO`, `SILTE`, `KAFI_NOONOO`, `OTHER` |
-| `MARITAL_STATUS` | `marital_status` | `SINGLE`, `MARRIED`, `WIDOWED`, `DIVORCED`, `SEPARATED`, `UNKNOWN` |
-| `SOURCE_OF_INCOME` | `source_of_income` | `SOI_CROP_PRODUCTION`, `SOI_LIVESTOCK_PRODUCTION`, `SOI_GOVERNMENT_NGO_SUPPORT`, `SOI_OTHERS` |
+| `LANGUAGE` | `language_spoken`, `local_language` | `Amharic`, `Afaan Oromoo`, `Tigrinya`, `Sidamo`, `Afar`, `Somali`, `Gurage`, `Wolaytta`, `Hadiyya`, `Gedeo`, `Gamo`, `Silte`, `Kafa`, `Other` |
+| `MARITAL_STATUS` | `marital_status` | `single`, `married`, `widowed`, `divorced`, `SEPARATED`, `UNKNOWN` |
+| `SOURCE_OF_INCOME` | `source_of_income` | `crop`, `livestock`, `gov_ngo`, `other`, `shop` |
 
 Geography columns (`region` to `kebele`) take Master Data geo unit ids. There are too many to list here; they are the
 P-codes the staff portal's location picker stores.
@@ -261,7 +262,7 @@ LIMIT 50;
 | File `FAILED` with an error reading the file | The data not on the first sheet, or a file the worker cannot parse | Save from the template as `.xlsx`, data on the first sheet |
 | Rows `FAILED` at transformation with `column … must be …` | A value the template refuses | Fix that column in those rows and upload only the fixed rows |
 | Rows `FAILED` at transformation with a missing-template error | The template document is not in the templates bucket | Redeploy; the seed uploads `farmer_file_import_intake.j2` |
-| Every intake is a draft | Expected: the identity document file cannot come from a spreadsheet | Staff attach the document and submit |
+| Every intake is a draft | A field every farmer must have is empty in the file | Complete the fields named in the remarks and submit |
 | Intakes are complete but no approval task appears | The intake service could not get its service token to start the workflow | Check the Farmer worker logs for the service token request (`odk/worker_token.py`); it is the same path ODK intakes use |
 
 ## For maintainers
@@ -271,7 +272,7 @@ LIMIT 50;
 | Piece | Where |
 |---|---|
 | Import configuration | `meta_data/registry-configurations/g2p_registry_import_file_configurations.sql` |
-| Data model `file_import_to_farmer_intake` with its key paths (`$.headers.*`, payload `$.body`), its pass-through pattern, and its template and document rows | `meta_data/site-configuration/61_file_import_to_farmer_intake.sql` |
+| Data model `file_import_to_farmer_intake` with its key paths (`$.headers.*`, payload `$.body`), its pass-through pattern, and its template and document rows | `meta_data/data-models/`, `registry-inbound-message-rules/`, `register-metadata/g2p_registry_documents.sql` |
 | Pass-through enricher | `ingestion_pipeline/enricher_services/pass_through.py` (`G2PPassThroughEnricherService`, the same name Livestock registers) |
 | Jinja template, with the generated code-list block | `templates/farmer_file_import_intake.j2` |
 | Template workbook, header-only CSV, code-list snapshot | `import-templates/` |
@@ -342,8 +343,8 @@ new `import-templates/farmer_intake_import_template.xlsx` there when the change 
 
 ## Questions and answers
 
-**Why does every imported farmer stay a draft?** The identity document is a required file, and a spreadsheet cannot
-carry a file. Staff attach it and submit.
+**Why did an imported farmer stay a draft?** A required field is empty; the remarks name it. The identity document is
+optional, so a complete row goes straight to approval without one.
 
 **Can I update existing farmers with a file?** Not with this configuration. It creates intakes (the platform's `ADD`
 action). Changes to a registered farmer go through a change request in the staff portal.

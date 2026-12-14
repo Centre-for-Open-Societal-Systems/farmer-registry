@@ -57,13 +57,19 @@ def hectares(size, unit) -> float | None:
     return round(size * UNIT_TO_HECTARES.get(str(unit or "HECTARE"), 1.0), 6)
 
 
+# LAND_OWNERSHIP_TYPE has both: the Gen1 crop_share ("Crop Sharing") and the Gen2 CROP_SHARE ("Sharecropper").
+CROP_SHARE = ("crop_share", "CROP_SHARE")
+
+
 def land_rollup(lands: Iterable[tuple[str | None, float | None]]) -> dict:
     """A farmer's land totals from (ownership type, hectares) per active parcel.
 
     total_plots counts the parcels, with or without a size.
-    Owned is OWNER, rented is TENANT, and crop sharing is every other parcel.
-    The farmer's land ownership is OWNER or TENANT when every typed parcel is
-    that, HYBRID when they differ, and empty when no parcel has a type.
+    Owned is owner, rented is tenant and crop sharing is crop_share or CROP_SHARE
+    (Master Data LAND_OWNERSHIP_TYPE codes); any other parcel (family_gift, hybrid,
+    no type) counts in the total only. The farmer's land ownership is
+    owner or tenant when every typed parcel is that, hybrid when they differ,
+    and empty when no parcel has a type.
     """
     owned = rented = shared = total = 0.0
     plots = 0
@@ -72,26 +78,27 @@ def land_rollup(lands: Iterable[tuple[str | None, float | None]]) -> dict:
         plots += 1
         area = area or 0.0
         total += area
-        if kind == "OWNER":
+        if kind == "owner":
             owned += area
-        elif kind == "TENANT":
+        elif kind == "tenant":
             rented += area
-        else:
+        elif kind in CROP_SHARE:
             shared += area
         if kind:
             kinds.add(kind)
     if not kinds:
         ownership = None
-    elif len(kinds) == 1 and next(iter(kinds)) in ("OWNER", "TENANT"):
+    elif len(kinds) == 1 and next(iter(kinds)) in ("owner", "tenant"):
         ownership = next(iter(kinds))
     else:
-        ownership = "HYBRID"
+        ownership = "hybrid"
     return {
         "total_plots": plots,
-        "total_land_area": round(total, 2),
-        "total_land_owned_area": round(owned, 2),
-        "total_land_rent_area": round(rented, 2),
-        "total_land_crop_sharing_area": round(shared, 2),
+        # 6 decimals, as area_in_hectare: a parcel of 0.899767 ha keeps all of them
+        "total_land_area": round(total, 6),
+        "total_land_owned_area": round(owned, 6),
+        "total_land_rent_area": round(rented, 6),
+        "total_land_crop_sharing_area": round(shared, 6),
         "land_ownership": ownership,
     }
 
@@ -161,7 +168,7 @@ def normalize_phone(number, country_code=None) -> tuple[str | None, str | None]:
 # Languages written in Ethiopic (Ge'ez) script: the farmer's name in such a
 # language must be in it. Names in other languages are kept as typed, as
 # OpenG2P advises for names.
-ETHIOPIC_SCRIPT_LANGUAGES = {"AMHARIC": "Amharic", "TIGRINYA": "Tigrinya"}
+ETHIOPIC_SCRIPT_LANGUAGES = {"Amharic": "Amharic", "Tigrinya": "Tigrinya"}  # Master Data LANGUAGE codes
 _ETHIOPIC_NAME = re.compile(r"^[ሀ-፿ⶀ-⷟꬀-꬯ ]+$")
 LOCAL_NAME_LABELS = {
     "first_name_local": "First name",
@@ -191,7 +198,7 @@ def local_name_problems(record: dict) -> list[str]:
 
 # The farmer's email is one address typed in one box (email); core's contact
 # helper and the ODK transform use the emails list. The pattern is the one in
-# the farmer_email section's widget-data-validation (15_sections.sql).
+# the farmer_email section's widget-data-validation (register-metadata/g2p_register_sections.sql).
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+$")
 EMAIL_MAX_LENGTH = 254
 EMAIL_MESSAGE = "Email: enter an address like name@example.org"

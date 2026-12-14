@@ -12,8 +12,7 @@ FROM openg2p/openg2p-registry-db-seed:${BASE_IMAGE_VERSION}
 # The platform image ships the reference registry's seed; only Farmer's is applied.
 RUN rm -rf /seed/meta_data/* /seed/awe_meta_data/* /seed/templates/* /seed/seed-data/*
 
-# The platform runs SQL in path order. site-configuration/ runs after the
-# base registry metadata. The AWE directory holds the approval policy and
+# The platform runs SQL in path order. The AWE directory holds the approval policy and
 # the callback secret template, which the platform handles separately.
 COPY farmer-extension/src/openg2p_registry_farmer_extension/meta_data/     /seed/meta_data/
 COPY farmer-extension/src/openg2p_registry_farmer_extension/awe_meta_data/ /seed/awe_meta_data/
@@ -28,9 +27,12 @@ COPY docker/db-seed/reporting_views.sql /seed/reporting_views.sql
 # at /openg2p-data; this one checks out the OAN copy at a pinned commit in its place:
 # the ETH-OAN pack's farm facts (samples/farms.json), the sample profile photos
 # (samples/photos/<individual_id>.webp) and the OAN theme. The sample
-# people come from Master Data's API.
+# people come from Master Data's API. 22bdfd8 is the merge commit of openg2p-data
+# PR #97 on develop (the Gen1 geography; the Gen1 codes of #94), the pack Master
+# Data is seeded from, so the sample people's places are known. Same pin as
+# Livestock and Crop Sown.
 ARG OPENG2P_DATA_REPO=https://github.com/Centre-for-Open-Societal-Systems/openg2p-data.git
-ARG OPENG2P_DATA_REF=97e142e9a1d6d5604a93267a1f5d7de141058065
+ARG OPENG2P_DATA_REF=22bdfd892067433f76c84a5ec590676bc333998a
 RUN rm -rf /openg2p-data && mkdir -p /openg2p-data && cd /openg2p-data \
     && git init -q && git remote add origin ${OPENG2P_DATA_REPO} \
     && git fetch -q --depth 1 origin ${OPENG2P_DATA_REF} && git checkout -q FETCH_HEAD \
@@ -46,5 +48,5 @@ COPY --chmod=755 docker/db-seed/load_sample_data.py /seed/
 # OAN theme: the staff-portal theme (palette, background image, logo) is data in
 # openg2p-data (themes/oan_theme), checked out above at the one pinned commit.
 # Render this registry's entry into the seed tree; it sorts after the registry
-# configuration (site-configuration/) and points it at the oan_theme row.
-RUN mkdir -p /seed/meta_data/site-configuration  && cd /openg2p-data  && python3 scripts/themes/build_theme_sql.py farmer > /seed/meta_data/site-configuration/90_oan_theme.sql
+# configuration and points it at the oan_theme row.
+RUN mkdir -p /seed/meta_data/registry-configurations  && cd /openg2p-data  && python3 scripts/themes/build_theme_sql.py farmer > /seed/meta_data/registry-configurations/zz_oan_theme.sql

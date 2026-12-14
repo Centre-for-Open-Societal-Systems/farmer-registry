@@ -4,11 +4,9 @@
 // The widget package sends a header-section photo as a "_profile" section file
 // and strips it from the records; the staff UI's intake save uploads only
 // "_direct_file" entries. So the section is rendered here as the intake form
-// renders it (metadata from 10_sections.sql, the package's SectionRenderer and
+// renders it (metadata from g2p_register_sections.sql, the package's SectionRenderer and
 // its Next button), and what it would send is read with the staff UI's own
 // intake helpers. The document store is a stubbed fetch. Synthetic values only.
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { createElement } from 'react';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,20 +21,14 @@ import {
 } from '@openg2p/registry-widgets';
 import { extractFilesFromSection, intakeNormalisedRecords } from '../.app/src/features/register/utils';
 import '../overrides/src/oan/widgets/register';
+import { section } from './definitions';
 
-const SQL = path.join(
-    __dirname,
-    '../../../farmer-extension/src/openg2p_registry_farmer_extension/meta_data/site-configuration/10_sections.sql',
-);
 const FARMER = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';
 const SAVED_URL = 'https://documents.invalid/synthetic-saved.jpg';
 
 /** The intake photo section exactly as the section metadata stores it. */
 function photoSection(): any {
-    const sql = readFileSync(SQL, 'utf8');
-    const from = sql.indexOf('\'{"section-id": "farmer_photo"') + 1;
-    const to = sql.indexOf("}'::jsonb", from) + 1;
-    return JSON.parse(sql.slice(from, to));
+    return section('farmer_photo');
 }
 
 const translate = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
@@ -138,6 +130,17 @@ describe('Farmer intake photo', () => {
         expect(sent.payload[0]).not.toHaveProperty('record_image_url');
         expect(changes[0].section_files ?? []).toEqual([]);
         expect(sent.uploads).toEqual([]);
+    });
+
+    // The document store refuses a name with more than one dot ("multiple extensions").
+    it('is uploaded under a name with a single dot', async () => {
+        const { view } = mount();
+        const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
+        const name = 'WhatsApp Image 2026-12-13 at 10.25.33.jpeg';
+        fireEvent.change(input, { target: { files: [new File(['synthetic'], name, { type: 'image/jpeg' })] } });
+        await waitFor(() => expect(upload).toHaveBeenCalled());
+        const sent = (upload.mock.calls[0][1].body as FormData).get('documents') as File;
+        expect(sent.name.split('.')).toHaveLength(2);
     });
 
     it('is not shown or saved before storage confirms it, and Next waits', async () => {

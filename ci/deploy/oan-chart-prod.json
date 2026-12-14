@@ -1,0 +1,20 @@
+{
+  "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/e393281d316a528ef1890b2755184d08f1df177d/repository/staging/",
+  "name": "openg2p-farmer-registry",
+  "version": "1.0.2-staging.8",
+  "sha256": "80479c60dabf681c992055e884c5786c871351dc7ac862a4299b917cab23cdff",
+  "sourceCommit": "03170b9c40ec50a40f623fb38cc91e10a8692c92",
+  "promotedFrom": "1.0.2-develop.52",
+  "platformVersion": "1.2.2-rc.625",
+  "environment": "prod",
+  "namespace": "farmer",
+  "release": "farmer-registry",
+  "values": {
+    "commit": "0b34d378ef2e5ebd514b76f780e92e988d9269c4",
+    "files": [
+      {"path": "environments/ati/values/domain.yaml", "sha256": "56c017564f20ce7c1d7596ada9059b1a37b2f372bea64639e5c875a085e03aef"},
+      {"path": "environments/ati/values/hosts/farmer.yaml", "sha256": "bbf3e785ff74abf936feae227d25401060be9a88a99349ab74e52f67047dee54"},
+      {"path": "environments/ati/values/farmer.yaml", "sha256": "8af4f4e3ceff20a2c1d695f169e5cf373cddec672286c30f51ecc5a7a53c471c"}
+    ]
+  }
+}

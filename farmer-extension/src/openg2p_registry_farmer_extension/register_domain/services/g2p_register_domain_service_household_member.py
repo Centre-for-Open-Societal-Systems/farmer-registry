@@ -18,14 +18,9 @@ from .utils.household_roster import (
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
-_HEAD_RELATIONSHIP = "SELF"
-
-
-def _allowed_relationships() -> set[str]:
-    # Lazy: ..models imports this module at load time (see models/household_member.py).
-    from ..models.enums import RelationshipToTheHeadEnum
-
-    return {item.value for item in RelationshipToTheHeadEnum}
+# The Master Data RELATIONSHIP_TO_HEAD code that marks the head; the other
+# codes are checked against that list (coded_values.py).
+_HEAD_RELATIONSHIP = "Head"
 
 # The members table of one intake save, handed from validate_domain_attributes
 # (no DB session) to validate_intake_parent_link (has the session and the
@@ -59,8 +54,9 @@ class G2PRegisterDomainServiceHouseholdMember(G2PRegisterDomainService):
         # One pass per save: the batch is the whole members table.
         _pending_member_batch.set(None)
 
-        if batch and not any(self._is_head(member) for member in batch):
-            validation_error("One household member must be marked as the head (is_head)")
+        # No head is required on save: a farmer who is not the head lists the
+        # other members without one, as in Gen1. The Household register's own
+        # intake requires a head at Submit (household_submission_validation).
 
         if is_blank(link_internal_record_id):
             return
@@ -94,18 +90,13 @@ class G2PRegisterDomainServiceHouseholdMember(G2PRegisterDomainService):
         if self._is_head(record):
             return
         relationship = record.get("relationship_to_the_head")
-        if not is_blank(relationship) and str(relationship) not in _allowed_relationships():
-            validation_error(
-                "relationship_to_the_head must be one of "
-                + ", ".join(sorted(_allowed_relationships()))
-            )
         if is_blank(relationship):
             validation_error(
                 "relationship_to_the_head is required for every member who is not the head"
             )
         if str(relationship) == _HEAD_RELATIONSHIP:
             validation_error(
-                "relationship_to_the_head SELF is reserved for the head; tick is_head instead"
+                "relationship_to_the_head Head is reserved for the head; tick is_head instead"
             )
 
     @staticmethod
@@ -126,10 +117,11 @@ class G2PRegisterDomainServiceHouseholdMember(G2PRegisterDomainService):
 
     def _validate_members_against_household(self, members: list[dict], household) -> None:
         size_of_group = as_int(getattr(household, "size_of_group", None))
-        if size_of_group is not None and len(members) != size_of_group:
+        # Not every member has to be registered (household_submission_validation).
+        if size_of_group is not None and len(members) > size_of_group:
             validation_error(
                 f"Household size_of_group is {size_of_group} but {len(members)} member(s) "
-                "were entered; the members must match the size of the group"
+                "were entered; there must not be more members than the size of the group"
             )
 
         expected_male = as_int(getattr(household, "number_of_male_members", None))
@@ -138,7 +130,7 @@ class G2PRegisterDomainServiceHouseholdMember(G2PRegisterDomainService):
             return
         male = sum(1 for member in members if str(member.get("gender") or "").upper() == "MALE")
         female = sum(1 for member in members if str(member.get("gender") or "").upper() == "FEMALE")
-        if male != expected_male or female != expected_female:
+        if male > expected_male or female > expected_female:
             validation_error(
                 f"Members entered: {male} male / {female} female, but the household says "
                 f"{expected_male} male / {expected_female} female"

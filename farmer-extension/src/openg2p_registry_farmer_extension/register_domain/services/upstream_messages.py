@@ -50,8 +50,8 @@ REWORDED: list[tuple[str, str, str]] = [
      "Household members: more than one member is marked as the head. Tick Head of household for one member only."),
     ("upstream_relationship_missing", r"relationship_to_the_head is required for every member who is not the head",
      "Relationship to the head: missing for a member who is not the head. Pick it for every other member."),
-    ("upstream_relationship_self", r"relationship_to_the_head SELF is reserved for the head; tick is_head instead",
-     ("Relationship to the head: Self is only for the head. Tick Head of household for that member, or pick "
+    ("upstream_relationship_self", r"relationship_to_the_head Head is reserved for the head; tick is_head instead",
+     ("Relationship to the head: Head is only for the head. Tick Head of household for that member, or pick "
      "their relationship.")),
     ("upstream_relationship_option", r"relationship_to_the_head must be one of (.+)",
      "Relationship to the head: not one of the choices. Pick one from the list."),
@@ -63,19 +63,18 @@ REWORDED: list[tuple[str, str, str]] = [
      "Livestock: the same livestock type is listed twice. Keep one row per type and add up the head count."),
     ("upstream_household_missing", r"Household information must be entered before the submission can be finalized",
      "Household: the household information is empty. Fill it in before submitting."),
-    # Upstream adds the household size and a hint: "... finalized (3 expected); add every member ...".
     ("upstream_members_missing", (r"Household members must be entered before the submission can be finalized"
-                                  r"(?: \((\d+) expected\))?(?:; add every member of the household, including the head)?"),
-     "Household members: none are entered{expected}. Add every member, including the head, before submitting."),
+                                  r"(?:; add at least the head of the household)?"),
+     "Household members: none are entered. Add at least the head before submitting."),
     ("upstream_members_count", (r"Household size_of_group is (\d+) but (\d+) member\(s\) were entered; "
-                                r"the members must match the size of the group"),
-     ("Household members: {2} entered, but the household size is {1}. Add or remove members, or correct "
-     "the household size, so they match.")),
+                                r"there must not be more members than the size of the group"),
+     ("Household members: {2} entered, but the household size is {1}. Remove members, or correct "
+     "the household size.")),
     # The household's own check (g2p_register_domain_service_household) says the same with "recorded".
     ("upstream_members_recorded", (r"size_of_group is (\d+) but (\d+) household member\(s\) are recorded; "
-                                   r"update the members or the size so they match"),
-     ("Household members: {2} entered, but the household size is {1}. Add or remove members, or correct "
-     "the household size, so they match.")),
+                                   r"there must not be more members than the size of the group"),
+     ("Household members: {2} entered, but the household size is {1}. Remove members, or correct "
+     "the household size.")),
     # land_link_validation lists the internal ids of the rows' lands, which mean nothing to an officer.
     ("upstream_land_link", (r"(.+?) rows must be attached to one of the farmer's lands "
                             r"\(select the land in the row\); not a land: .+"),
@@ -83,8 +82,8 @@ REWORDED: list[tuple[str, str, str]] = [
     ("upstream_household_fields", r"Required household fields missing: (.+)",
      "Household: {fields} are empty. Fill them in before submitting."),
     ("upstream_member_genders", r"Members entered: (\S+) male / (\S+) female, but the household says (\S+) male / (\S+) female",
-     ("Household members: {1} male and {2} female are entered, but the household says {3} male and {4} "
-     "female. Correct the members' gender or the household's counts so they match.")),
+     ("Household members: {1} male and {2} female are entered, more than the {3} male and {4} female "
+     "the household says. Correct the members' gender or the household's counts.")),
     ("upstream_link_not_found", r"link_internal_record_id '[^']*' does not exist in register '(\w+)'",
      "{register} not found. Check the {register_lower} ID."),
     ("upstream_option", r"(\w+) must be one of (.+)",
@@ -176,7 +175,8 @@ def _reword_one(message: str, messages: dict[str, str]) -> str:
             "fields": ", ".join(_label(f, messages) for f in first.split(",")) if first else "",
             "register": _words(first).capitalize() if first else "",
             "register_lower": _words(first) if first else "",
-            "expected": f" ({first} expected)" if key == "upstream_members_missing" and first else "",
+            # Kept so a translation written with {expected} still renders.
+            "expected": "",
         }
         try:
             return template.format(*([match.group(0), *groups]), **params)

@@ -18,7 +18,9 @@ FORM = 'a1a4d25a-1cd4-4356-abac-8782382649'
 CONFIG = 'eeb09070-dbde-56b4-b0a8-bb8acbb51c47'
 MODEL = 'file_import_to_farmer_intake'
 TEMPLATE = 'farmer_file_import_intake.j2'
-SEED = '61_file_import_to_farmer_intake.sql'
+SEED = ('data-models/data_models.sql', 'registry-inbound-message-rules/incoming_model_key_paths.sql',
+        'registry-inbound-message-rules/incoming_model_semantic_patterns.sql',
+        'register-metadata/g2p_registry_documents.sql', 'registry-inbound-message-rules/incoming_templates.sql')
 REQUIRED = {'first_name', 'last_name', 'gender', 'is_household_head'}
 BASE = {'first_name': 'Sample', 'last_name': 'Farmer', 'gender': 'MALE', 'is_household_head': 'yes'}
 SECTIONS = ("farmer_household_lookup", "farmer_identity", "farmer_personal_details", "farmer_photo", "farmer_phones",
@@ -50,7 +52,9 @@ def test_import_configuration_has_a_fixed_id_and_points_at_the_form_own_data_mod
 
 
 def test_data_model_key_paths_pattern_and_template_rows_are_upserts_on_the_import_envelope():
-    seed = sql('site-configuration', SEED)
+    # The statements of each file that hold this model's rows.
+    seed = '\n'.join(statement for name in SEED for statement in (META / name).read_text(encoding='utf-8').split(';\n')
+                     if f"('{MODEL}" in statement)
     assert f"('{MODEL}','FILE_IMPORT_TO_FARMER_INTAKE','$.headers.sender_id=>^Staff Portal$',NULL,TRUE)" in seed
     assert (f"('{MODEL}_key_path','{MODEL}','$.headers.message_id','$.headers.sender_id',"
             f"'$.headers.signature','$.body','FALSE','')") in seed
@@ -96,13 +100,17 @@ def test_every_column_is_read_and_the_sections_are_the_odk_intake_sections():
                 primary_phone_number='+251911000000', secondary_phone_number='0922000000', region='et04', zone='ET0404',
                 latitude='9', longitude='38.7', land_id='PLOT-1', land_size='1.5', land_ownership_type='owner',
                 education_level='primary', disabled='no', is_primary_cooperative_member='no',
-                identity_document_type='fayda', marital_status='married', farming_type='crop')
+                identity_document_type='fayda', marital_status='married', farming_type='crop farming')
     result = render(full)
     assert set(result) == set(SECTIONS)
+    # A 12-digit FIN is the farmer's fin: the Fayda ID takes the 16-digit FAN only.
     assert result['farmer_identity'] == [{'import_source': 'FILE_IMPORT', 'has_national_id': True,
-                                          'foundational_id': '123456789012'}]
+                                          'fin': '123456789012'}]
+    full['fayda_id'] = '1234 5678 9012 3456'
+    assert render(full)['farmer_identity'] == [{'import_source': 'FILE_IMPORT', 'has_national_id': True,
+                                                'foundational_id': '1234567890123456'}]
     personal = result['farmer_personal_details'][0]
-    assert (personal['gender'], personal['birth_date'], personal['marital_status']) == ('MALE', '1980-01-02', 'MARRIED')
+    assert (personal['gender'], personal['birth_date'], personal['marital_status']) == ('Male', '1980-01-02', 'married')
     assert [p['phone_number'] for p in result['farmer_phones']] == ['911000000', '0922000000']
     assert [p['is_primary'] for p in result['farmer_phones']] == [True, False]
     location = result['farmer_location'][0]
@@ -110,10 +118,19 @@ def test_every_column_is_read_and_the_sections_are_the_odk_intake_sections():
     assert [h['level_value_id'] for h in json.loads(location['geo_code_hierarchy_json'])['hierarchy']] == ['ET04', 'ET0404']
     land = result['farmer_lands'][0]
     assert re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}', land['internal_record_id'])
-    assert (land['land_size'], land['unit'], land['land_ownership_type'], land['farming_type']) == (1.5, 'HECTARE', 'OWNER', 'CROP')
+    assert (land['land_size'], land['unit'], land['land_ownership_type'], land['farming_type']) == (1.5, 'HECTARE', 'owner', 'crop_farming')
     assert result['farmer_documents'] == [{'identity_document_type': 'FAYDA'}]
     for section in ('farmer_crops_intake', 'farmer_farm_inputs_intake', 'farmer_livestock_intake'):
         assert result[section] == []
+
+
+def test_gen1_location_codes_are_kept_as_given():
+    # openg2p-data #97: Gen1 codes do not nest and some kebele ids are lower case.
+    location = render({**BASE, 'region': ' et03 ', 'zone': 'ET0311', 'woreda': '31512',
+                       'kebele': '03113151299_pula_new'})['farmer_location'][0]
+    assert location['geo_lowest_level_value_id'] == '03113151299_pula_new'
+    assert [h['level_value_id'] for h in json.loads(location['geo_code_hierarchy_json'])['hierarchy']] == [
+        'ET03', 'ET0311', '31512', '03113151299_pula_new']
 
 
 def test_a_head_starts_a_household_with_the_farmer_as_its_only_member():
@@ -122,8 +139,8 @@ def test_a_head_starts_a_household_with_the_farmer_as_its_only_member():
     assert result['household_information'] == [{'household_head': 'Sample Middle Farmer', 'size_of_group': 1,
                                                  'number_of_male_members': 0, 'number_of_female_members': 1,
                                                  'other_land_owner': False}]
-    assert result['hh_members'] == [{'first_name': 'Sample', 'last_name': 'Farmer', 'gender': 'FEMALE',
-                                     'is_head': True, 'relationship_to_the_head': 'SELF', 'middle_name': 'Middle'}]
+    assert result['hh_members'] == [{'first_name': 'Sample', 'last_name': 'Farmer', 'gender': 'Female',
+                                     'is_head': True, 'relationship_to_the_head': 'Head', 'middle_name': 'Middle'}]
     other = render({**BASE, 'is_household_head': 'No'})
     assert other['farmer_household_lookup'] == [{'is_household_head': False}]
     assert other['household_information'] == [] and other['hh_members'] == []
@@ -151,7 +168,7 @@ def test_the_farmer_id_is_never_imported_and_no_land_without_land_columns():
     ({'marital_status': 'engaged'}, 'column marital_status must be a MARITAL_STATUS code, got ENGAGED'),
     ({'land_ownership_type': 'owned'}, 'column land_ownership_type must be a LAND_OWNERSHIP_TYPE code, got OWNED'),
     ({'land_unit': 'feet'}, 'column land_unit must be a LAND_SIZE_UNIT code'),
-    ({'primary_commodity': 'teff'}, 'column primary_commodity must be a CROP_COMMODITY code, got TEFF'),
+    ({'primary_commodity': 'tef'}, 'column primary_commodity must be a CROP_COMMODITY code, got TEF'),
 ])
 def test_a_value_the_template_cannot_read_fails_the_row_naming_the_column(change, message):
     with pytest.raises(UndefinedError, match=message):
@@ -235,7 +252,16 @@ def test_the_code_lists_in_the_documentation_are_the_snapshot():
         if len(values) >= 20:
             assert rows[attribute].startswith(f'{len(values)} '), attribute
         else:
-            assert re.findall(r'`(\w+)`', rows[attribute]) == [code for code, _ in values], attribute
+            assert re.findall(r'`([^`]+)`', rows[attribute]) == [code for code, _ in values], attribute
+
+
+def test_a_code_is_the_new_code_the_registry_stores_and_an_exact_code_wins():
+    # An old code (BASIC, before the pack took the Gen1 code basic) is read as the new code.
+    result = render({**BASE, 'education_level': 'BASIC', 'land_ownership_type': 'crop_share', 'land_id': 'PLOT-1'})
+    assert result['farmer_socio_economic_health'][0]['education_level'] == 'basic'
+    assert result['farmer_lands'][0]['land_ownership_type'] == 'crop_share'
+    # CROP_SHARE took the Gen1 code crop_share.
+    assert render({**BASE, 'land_ownership_type': 'CROP_SHARE', 'land_id': 'PLOT-1'})['farmer_lands'][0]['land_ownership_type'] == 'crop_share'
 
 
 def test_a_minimal_row_sends_one_record_in_every_single_record_section():

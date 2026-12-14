@@ -6,7 +6,7 @@ import { owtFieldInputClass, useBaseWidget, useWidgetContext, type BaseWidgetCon
 export const FAYDA_ID_WIDGET = 'oan-fayda-id';
 
 /**
- * The Fayda ID (FIN, 12 digits, or FAN, 16 digits) text field. It is the
+ * The Fayda ID (the FAN, 16 digits) text field. It is the
  * widget library's text input, as that input renders it, with one difference:
  * the whitespace around what staff typed or pasted is taken off before the
  * library stores and validates the value.
@@ -18,7 +18,7 @@ export const FAYDA_ID_WIDGET = 'oan-fayda-id';
  * pattern stays as the section metadata has it. Whitespace inside the ID, a
  * wrong digit or a wrong length still fail it.
  *
- * Section metadata (site-configuration/12_form_sections.sql), unchanged but for the type:
+ * Section metadata (register-metadata/g2p_register_sections.sql), unchanged but for the type:
  *   widget: "oan-fayda-id"
  *   widget-label, widget-required, widget-readonly, widget-data-path,
  *   widget-data-placeholder, widget-data-helptext, widget-data-tooltip,

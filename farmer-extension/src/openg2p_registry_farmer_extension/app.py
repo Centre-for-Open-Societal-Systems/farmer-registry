@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from pathlib import Path
 
 from .config import Settings
 
@@ -11,6 +12,10 @@ from openg2p_registry_core.app import Initializer as CoreInitializer
 from sqlalchemy import text
 
 from .register_domain import models as _oan_models
+from .register_domain.services.review_reason import install as _install_review_reason
+
+# Before any route is built from the response models.
+_install_review_reason()
 
 from .register_domain.services.g2p_register_domain_service_farmer import G2PRegisterDomainServiceFarmer
 from .register_domain.services.g2p_register_domain_service_household import G2PRegisterDomainServiceHousehold
@@ -92,6 +97,9 @@ class Initializer(BaseInitializer):
         from .household_roster_head import install as install_household_roster_head
 
         install_household_roster_head()
+        from .land_validate import install as install_land_validate
+
+        install_land_validate()
 
     def migrate_database(self, args):
         async def migrate_registers():
@@ -111,12 +119,14 @@ class Initializer(BaseInitializer):
                 for cls in classes:
                     await cls.create_migrate()
             await add_oan_columns()
-            from .schema_compat import migrate_existing_schema
+            from .schema_compat import create_land_candidates_view, migrate_existing_schema
 
             await migrate_existing_schema(dbengine.get())
+            await create_land_candidates_view(dbengine.get())
             await fill_derived_columns()
             await fill_list_summary()
             await rename_records()
+            await run_data_migrations()
 
         asyncio.run(migrate())
 
@@ -287,6 +297,31 @@ async def rename_records() -> None:
                 _logger.info("Renamed %d rows of %s", renamed, table.name)
         except Exception as error:
             _logger.warning("Could not rename the rows of %s: %s", table.name, error)
+
+
+async def run_data_migrations() -> None:
+    """Move what earlier releases stored to the current shape (data_migrations/*.sql, in name order).
+
+    Every file is safe to run again. Each runs in one transaction on its own connection (some
+    make temporary tables), one pod at a time; a file that fails is logged and the next one runs.
+    What a file reports with RAISE NOTICE or WARNING goes to the application log.
+    """
+    for path in sorted((Path(__file__).parent / "data_migrations").glob("*.sql")):
+
+        def report(_connection, message, name=path.name):
+            _logger.warning("%s: %s: %s", name, message.severity, message.message)
+
+        try:
+            async with dbengine.get().connect() as connection:
+                async with connection.begin():
+                    await connection.execute(text("SELECT pg_advisory_xact_lock(hashtext('oan_data_migrations'))"))
+                    # asyncpg itself: a file holds several statements.
+                    raw = await connection.get_raw_connection()
+                    raw.driver_connection.add_log_listener(report)
+                    await raw.driver_connection.execute(path.read_text(encoding="utf-8"))
+                await connection.invalidate()
+        except Exception:
+            _logger.exception("Data migration %s failed", path.name)
 
 
 def column_ddl(column, dialect) -> str:

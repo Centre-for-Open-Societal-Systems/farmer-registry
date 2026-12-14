@@ -102,7 +102,7 @@ def _saving(monkeypatch, message):
         return created_by
 
     monkeypatch.setattr(service, "_get_section_or_error", section, raising=False)
-    monkeypatch.setattr("openg2p_registry_farmer_extension.odk.actor.ingest_actor", passthrough)
+    monkeypatch.setattr("openg2p_registry_farmer_extension.ingestion_pipeline.actor.ingest_actor", passthrough)
     monkeypatch.setattr(hi.RequiredFieldsMixin, "save_intake_form_submission_with_session", platform_save)
     return service.save_intake_form_submission_with_session("s-1", "sec", [{}], "reg", "form", "reg", "alex", None)
 
@@ -232,7 +232,7 @@ def test_a_farmer_with_has_national_id_and_no_fayda_id_is_refused(monkeypatch):
     service = _farmer_service(monkeypatch, GENDERS)
     message = _refused(service.validate_domain_attributes(
         [{"first_name": "Abebe", "last_name": "Kebede", "has_national_id": True, "foundational_id": ""}]))
-    assert message.startswith("Has a Fayda ID: answered Yes, but no Fayda ID (FAN or FIN) is entered.")
+    assert message.startswith("Has a Fayda ID: answered Yes, but no Fayda ID (FAN) is entered.")
 
 
 def test_a_farmer_with_an_unknown_kebele_is_refused(monkeypatch):

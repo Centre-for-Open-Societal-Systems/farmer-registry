@@ -12,6 +12,7 @@ that also keep an Ethiopian calendar twin in ethiopic_dates, and the twin is
 derived on every way in.
 """
 
+import asyncio
 import base64
 import hashlib
 import io
@@ -117,13 +118,13 @@ def _farmer_record(record: dict) -> None:
 
 # PHONE_NUMBER_TYPE values that are the farmer's own phone, for a row saved
 # before it was asked (an "other" number is someone else's).
-OWN_PHONE_TYPES = ("PRIMARY", "SECONDARY")
+OWN_PHONE_TYPES = ("primary", "secondary")
 
 
 def is_own_phone(phone) -> bool:
     """The row's answer to whether it is the farmer's own phone, else its type's."""
     own = getattr(phone, "is_own_phone", None)
-    return own if own is not None else str(phone.phone_type or "").upper() in OWN_PHONE_TYPES
+    return own if own is not None else str(phone.phone_type or "").lower() in OWN_PHONE_TYPES
 
 
 async def refresh_farmer(session, farmer_id: str | None) -> None:
@@ -203,7 +204,7 @@ async def _phones_from_list(farmer, session) -> None:
         session.add(G2PRegisterFarmerPhone(
             internal_record_id=str(uuid.uuid4()),
             link_internal_record_id=farmer.internal_record_id,
-            phone_type="PRIMARY" if entry.get("is_primary") or index == 0 else "SECONDARY",
+            phone_type="primary" if entry.get("is_primary") or index == 0 else "secondary",
             phone_number=national, phone_e164=e164, country_code=farmer.country_code or "ET",
             is_primary=bool(entry.get("is_primary")) or index == 0, is_own_phone=True,
             record_status="ACTIVE", created_by=farmer.created_by, created_at=farmer.created_at,
@@ -232,6 +233,34 @@ async def check_household_heads(change_request, session) -> None:
         validation_error("; ".join(problems))
 
 
+# The first read loads every level of the geography; later ones are cached.
+GEO_READ_SECONDS = 30.0
+
+
+def _geo_client():
+    from openg2p_registry_core.helpers.master_data import MasterDataClient
+
+    return MasterDataClient.get_component() or MasterDataClient()
+
+
+async def _locate(record: dict) -> None:
+    """Set the record's location chain from Master Data by its lowest unit, so
+    the names and parents are Master Data's whatever the source sent. An
+    unknown unit, or Master Data not answering, leaves it as sent."""
+    unit_id = str(record.get("geo_lowest_level_value_id") or "").strip()
+    if not unit_id:
+        return
+    try:
+        hierarchy = await asyncio.wait_for(_geo_client().get_geo_hierarchy(unit_id), GEO_READ_SECONDS)
+    except Exception as error:
+        _logger.warning("Location names left as sent: Master Data could not be read (%s)", error or "timeout")
+        return
+    if not hierarchy:
+        return
+    sent = record.get("geo_code_hierarchy_json")
+    record["geo_code_hierarchy_json"] = json.dumps(hierarchy, ensure_ascii=False) if isinstance(sent, str) else hierarchy
+
+
 class FarmerDerivations(Derivations):
     ethiopic_dates = (("birth_date", "birth_date_ec"),)
 
@@ -240,6 +269,7 @@ class FarmerDerivations(Derivations):
 
     async def derive(self, records: list[dict]) -> None:
         for record in records:
+            await _locate(record)
             _farmer_record(record)
         await super().derive(records)
 
