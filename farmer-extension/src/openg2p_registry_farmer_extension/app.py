@@ -300,14 +300,20 @@ async def run_data_migrations() -> None:
 
     Every file is safe to run again. Each runs in one transaction on its own connection (some
     make temporary tables), one pod at a time; a file that fails is logged and the next one runs.
+    What a file reports with RAISE NOTICE or WARNING goes to the application log.
     """
     for path in sorted((Path(__file__).parent / "data_migrations").glob("*.sql")):
+
+        def report(_connection, message, name=path.name):
+            _logger.warning("%s: %s: %s", name, message.severity, message.message)
+
         try:
             async with dbengine.get().connect() as connection:
                 async with connection.begin():
                     await connection.execute(text("SELECT pg_advisory_xact_lock(hashtext('oan_data_migrations'))"))
                     # asyncpg itself: a file holds several statements.
                     raw = await connection.get_raw_connection()
+                    raw.driver_connection.add_log_listener(report)
                     await raw.driver_connection.execute(path.read_text(encoding="utf-8"))
                 await connection.invalidate()
         except Exception:

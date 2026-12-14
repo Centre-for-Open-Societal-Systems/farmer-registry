@@ -1,5 +1,6 @@
 -- g2p_registry_awe_policy_configurations: the definitions as they are.
--- Edit the rows here. A new row is inserted on every environment; an existing row is left alone.
+-- Edit the rows here. A new row is inserted on every environment. The first statement leaves an
+-- existing row alone; the statements after it rewrite their rows on every seed.
 INSERT INTO "public"."g2p_registry_awe_policy_configurations" ("awe_policy_config_id","policy_scope","register_id","intake_form_id","section_id","policy_type","policy_key","context_field_names") VALUES
 ('5e6e0e01-a934-4a02-86eb-d988740fb1da','INTAKE_FORM','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','2435238a-43be-4547-87a1-711206444afd','','registry.intake_form','registry.intake_form.farmer.default','["import_source"]')
 ON CONFLICT ("awe_policy_config_id") DO NOTHING;
