@@ -47,8 +47,7 @@ class OdkSignedIngestService(G2PIngestService):
                     code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
                     message="ODK message: header.message_id is required; the connector sets it per submission",
                 )
-            sent = _message(ingest_data)
-            if claims_to_be_additional((sent or {}).get("payload") if isinstance(sent, dict) else None):
+            if claims_to_be_additional(_message(ingest_data)):
                 raise G2PRegistryException(
                     code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
                     message="ODK message: the instance id may not contain '#farmer-'",
