@@ -35,5 +35,5 @@ def test_metadata_sets_the_native_calendar_and_checks_it():
                  for w in definitions.widgets(row["section_ui_schema"])
                  if w.get("widget") == "date" and not w.get("widget-readonly")]
     assert "ethiopic" in calendars
-    checks = (META / "site-configuration/90_checks.sql").read_text(encoding="utf-8")
+    checks = (Path(__file__).parents[2] / "ci/validation/seed_checks/90_checks.sql").read_text(encoding="utf-8")
     assert "Staff-entered dates not on the native Ethiopian calendar" in checks

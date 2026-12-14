@@ -13,17 +13,13 @@ EXTENSION = (
 )
 
 
-def test_site_configuration_runs_after_base_metadata():
-    root = EXTENSION / "meta_data"
-    paths = sorted(path.relative_to(root).as_posix() for path in root.rglob("*.sql"))
-    base = [path for path in paths if not path.startswith("site-configuration/")]
-    site = [path for path in paths if path.startswith("site-configuration/")]
-
-    assert base and site
-    assert paths == base + site
-    assert site.index("site-configuration/87_zz_codelist_codes.sql") < site.index(
-        "site-configuration/88_readable_text_checks.sql"
-    )
+def test_the_seed_holds_openg2p_folders_only():
+    """Rows go in OpenG2P's folders; data changes are data_migrations/, checks ci/validation/seed_checks/."""
+    folders = {path.name for path in (EXTENSION / "meta_data").iterdir() if path.is_dir()}
+    assert folders == {"awe-integration", "data-models", "data-scopes", "register-metadata", "registry-configurations",
+                       "registry-inbound-message-rules", "registry-outbound-messages-templates"}
+    assert list((EXTENSION / "data_migrations").glob("*.sql"))
+    assert "await run_data_migrations()" in (EXTENSION / "app.py").read_text(encoding="utf-8")
 
 
 def test_the_normal_and_migration_intake_forms_show_the_same_sections():

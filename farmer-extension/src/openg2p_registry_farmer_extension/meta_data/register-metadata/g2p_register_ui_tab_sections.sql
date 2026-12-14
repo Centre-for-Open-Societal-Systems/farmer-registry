@@ -1,6 +1,6 @@
 -- g2p_register_ui_tab_sections: the definitions as they are.
 -- Edit the rows here. Every seed run upserts them, so an edit reaches existing
--- databases; removing a row also needs a delete script in site-configuration/.
+-- databases; removing a row also needs its id in data_migrations/22_retired_rows.sql.
 INSERT INTO "public"."g2p_register_ui_tab_sections" ("tab_section_id","register_id","tab_id","section_id","section_order") VALUES
 ('beeb3463-cf42-48ec-ba4d-edf4bebf1933','9055ab43-c85d-4833-bd00-ca657bb72644','household_farmer_tab','household_farmer_personal_identification_section_01',10),
 ('a92a052c-d439-4809-9f30-df1465f667e4','9055ab43-c85d-4833-bd00-ca657bb72644','household_farmer_tab','household_farmer_socio_economic_and_health_section_04',20),

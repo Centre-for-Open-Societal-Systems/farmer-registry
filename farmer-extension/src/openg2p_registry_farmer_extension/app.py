@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from pathlib import Path
 
 from .config import Settings
 
@@ -121,6 +122,7 @@ class Initializer(BaseInitializer):
             await fill_derived_columns()
             await fill_list_summary()
             await rename_records()
+            await run_data_migrations()
 
         asyncio.run(migrate())
 
@@ -291,6 +293,25 @@ async def rename_records() -> None:
                 _logger.info("Renamed %d rows of %s", renamed, table.name)
         except Exception as error:
             _logger.warning("Could not rename the rows of %s: %s", table.name, error)
+
+
+async def run_data_migrations() -> None:
+    """Move what earlier releases stored to the current shape (data_migrations/*.sql, in name order).
+
+    Every file is safe to run again. Each runs in one transaction on its own connection (some
+    make temporary tables), one pod at a time; a file that fails is logged and the next one runs.
+    """
+    for path in sorted((Path(__file__).parent / "data_migrations").glob("*.sql")):
+        try:
+            async with dbengine.get().connect() as connection:
+                async with connection.begin():
+                    await connection.execute(text("SELECT pg_advisory_xact_lock(hashtext('oan_data_migrations'))"))
+                    # asyncpg itself: a file holds several statements.
+                    raw = await connection.get_raw_connection()
+                    await raw.driver_connection.execute(path.read_text(encoding="utf-8"))
+                await connection.invalidate()
+        except Exception:
+            _logger.exception("Data migration %s failed", path.name)
 
 
 def column_ddl(column, dialect) -> str:

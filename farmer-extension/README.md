@@ -19,8 +19,8 @@ at the same module objects to avoid declaring tables twice.
 | `register_domain/derived.py` | the values derived rather than typed (land totals in hectares, location names, Ethiopian calendar dates, phone numbers, the farmer's search text), with no framework imports |
 | `register_domain/ethiopian_calendar.py` | Gregorian and Ethiopian calendar conversion |
 | `register_domain/services/` | the farmer domain services, each extended with the derived values (`derivations.py`) and the section widgets' value rules (`widget_rules.py`); the FarmerPhone service |
-| `app.py` | the platform initializer and Farmer Registry database migrations |
-| `meta_data/`, `awe_meta_data/`, `templates/` | OpenG2P's Farmer seed content, with the OAN layer in `site-configuration/` (applied after the Farmer tree) and OAN's templates (`farmer_dci_search_response.j2` is upstream's DCI template plus OAN's `farmer_reference` block) |
+| `app.py` | the platform initializer and Farmer Registry database migrations, including `data_migrations/*.sql` |
+| `meta_data/`, `awe_meta_data/`, `templates/` | the Farmer seed content, in OpenG2P's folders, and OAN's templates (`farmer_dci_search_response.j2` is upstream's DCI template plus OAN's `farmer_reference` block) |
 | `reporting/` | reporting views and geographic-level sync |
 | `tests/` | `uv run --no-project --with pytest pytest farmer-extension/tests` |
 
@@ -77,7 +77,7 @@ allows it. They are shown on the read-only Enumerator tab.
 ## Farmer data for Crop and Livestock
 
 Crop and Livestock keep a reference to each farmer they use. The Farmer
-registry is the source (`meta_data/50_outgestion.sql`, templates in
+registry is the source (`meta_data/registry-outbound-messages-templates/`, templates in
 `templates/`):
 
 | What | How |
@@ -187,19 +187,18 @@ To change a form, edit the row. Every seed run upserts it, so the edit reaches e
 The normal and the migration intake forms list their sections separately; a section added to one
 is added to the other (`test/unit/test_seed_layout.py`).
 
-`site-configuration/` runs after the rows, in name order, and holds only what rows cannot say:
+The other folders are OpenG2P's too: `data-models/`, `registry-inbound-message-rules/`,
+`registry-outbound-messages-templates/` (partner integrations) and `awe-integration/` (approval policy
+bindings). The seed runs every file in path order.
 
-| File | Does |
+Two things are not rows and live outside `meta_data/`:
+
+| Where | Holds |
 |---|---|
-| `17_multi_choice.sql` | copies single answers into the multi-answer columns |
-| `21_renamed_section_data.sql`, `25`-`27`, `87_zz_codelist_codes.sql` | move stored data |
-| `22_retired_rows.sql` | deletes, by explicit id, rows that earlier seeds wrote and no current seed writes |
-| `50_outgestion.sql` | the Farmer DCI search response and the farmer reference change notice (see above) |
-| `55_default_approvals.sql` | the default approval policies of the farmer and household forms and change requests |
-| `60_odk_ingestion.sql`, `61`, `63`, `65_pula_ingestion.sql` | partner data models and templates |
-| `*_checks.sql` | raise an error in the seed log if something did not apply, or if a row still carries a retired id |
+| `data_migrations/*.sql` | changes to what earlier releases stored. The staff API runs them, in name order, when it starts (`app.py`, `run_data_migrations`); each is safe to run again |
+| `ci/validation/seed_checks/*.sql` | checks on the seeded result: CI runs all of them after its seed replay, and a deploy runs `90_checks.sql` against the upgraded database |
 
-To remove a row, delete it from its file and add its id to `22_retired_rows.sql`.
+To remove a row, delete it from its file and add its id to `data_migrations/22_retired_rows.sql`.
 
 OAN's ids name what a row holds or does, without an `oan_` prefix:
 
@@ -275,20 +274,20 @@ as its head, with no other farmer of it marked head, both at submit and when a
 farmer change request is approved. The message names the change request to
 raise first.
 
-## Data migrations in the metadata layer
+## Data migrations
 
-`site-configuration/17_multi_choice.sql` and `site-configuration/21_renamed_section_data.sql` rewrite
+`data_migrations/17_multi_choice.sql` and `data_migrations/21_renamed_section_data.sql` rewrite
 rows in the register, history and intake tables that earlier seeds wrote. They are data
 migrations, not configuration: retire them once every environment has applied them.
 
-`site-configuration/27_compact_ids.sql` is one too: it takes whitespace out of stored Fayda IDs
+`data_migrations/27_compact_ids.sql` is one too: it takes whitespace out of stored Fayda IDs
 (`foundational_id`) and Fayda registration IDs (`rid`) on the farmer and household-member register and
 intake rows, because partners find a farmer by an exact match on them, and every channel now stores them
-without whitespace. It then reports (a NOTICE in the seed log, never an error) the Fayda IDs and RIDs more
+without whitespace. It then reports (a NOTICE, never an error) the Fayda IDs and RIDs more
 than one non-archived farmer holds: new saves refuse a shared ID, existing ones are for the registry team
 to resolve.
 
-`site-configuration/87_zz_codelist_codes.sql` is one too: the ETH-OAN pack renamed the codes of the
+`data_migrations/87_zz_codelist_codes.sql` is one too: the ETH-OAN pack renamed the codes of the
 lists in `register_domain/codelists.py` (`CAN_READ_AND_WRITE` is `read_write`, `SOI_CROP_PRODUCTION` is
 `crop`, `MALE` is `Male`, ...), and it moves stored rows, change request payloads and the codes' display
 text to the new codes. The ODK transform, the file import and the form metadata use the new codes; the
@@ -307,7 +306,7 @@ those in Master Data needs a code change and a data migration.
 The db-seed image carries configuration only. The OAN theme (palette, background images,
 logo) and the sample data are checked out from OAN `openg2p-data` at one pinned
 `OPENG2P_DATA_REF`; `scripts/themes/build_theme_sql.py farmer` renders the theme into
-`site-configuration/90_oan_theme.sql`. The factory `OpenG2P-theme` row stays as it is today.
+`registry-configurations/zz_oan_theme.sql`. The factory `OpenG2P-theme` row stays as it is today.
 
 ## NRLAIS land lookup on intake
 

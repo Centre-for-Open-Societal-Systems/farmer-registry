@@ -1,6 +1,6 @@
 -- g2p_register_definitions: the definitions as they are.
 -- Edit the rows here. Every seed run upserts them, so an edit reaches existing
--- databases; removing a row also needs a delete script in site-configuration/.
+-- databases; removing a row also needs its id in data_migrations/22_retired_rows.sql.
 INSERT INTO "public"."g2p_register_definitions" ("register_id","register_mnemonic","register_subject","register_description","master_register_id","register_rank","functional_id_generation_required","register_purpose","program_id","program_mnemonic","register_icon","has_image","dedup_is_enabled","dedup_threshold_score","completion_score_required","outgest_applicable","requires_registrant_authentication","registrant_authentication_validity_days","registrant_re_auth_warning_days_before") VALUES
 ('18df8370-3e9a-493f-aa27-fc1b9e05629c','FarmInputs','Farm inputs','Fertilizer, pesticide, seed and water use on farms','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd',50,FALSE,'TABLE',NULL,NULL,NULL,FALSE,FALSE,0,FALSE,FALSE,FALSE,730,30),
 ('493153d5-07ef-4743-8efd-07f4099772b9','Land','Lands','Land parcels that farmers hold','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd',20,FALSE,'TABLE',NULL,NULL,NULL,FALSE,FALSE,0,FALSE,FALSE,FALSE,730,30),

@@ -89,7 +89,7 @@ BEGIN
                     JOIN "public"."g2p_registry_documents" d ON d.document_id = t.template_document_id
                     WHERE t.template_id = 'odk_to_farmer_intake_template' AND t.data_model_id = 'odk_to_farmer_intake'
                       AND d.document_store_id = 'odk_to_farmer_intake.j2') THEN
-    RAISE EXCEPTION 'ODK ingestion rows odk_to_farmer_intake* are missing or inconsistent (60_odk_ingestion.sql)';
+    RAISE EXCEPTION 'ODK ingestion rows odk_to_farmer_intake* are missing or inconsistent (ODK_TO_FARMER_INTAKE, meta_data/data-models/)';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM "public"."outgoing_templates" t
                  JOIN "public"."g2p_registry_documents" d ON d.document_id = t.template_document_id
@@ -104,7 +104,7 @@ BEGIN
                     WHERE topic_id = 'farmer_registry_farmer_profile_changed_v1_topic'
                       AND data_model_id = 'dfa42fcf-d9f2-5d75-9c11-41ace99c105e'
                       AND websub_topic = 'farmer-registry.farmer-profile.changed.v1') THEN
-    RAISE EXCEPTION 'Outgestion rows (OUT-TMPL-1, farmer_registry_farmer_profile_changed_v1_*) are missing or inconsistent (50_outgestion.sql)';
+    RAISE EXCEPTION 'Outgestion rows (OUT-TMPL-1, farmer_registry_farmer_profile_changed_v1_*) are missing or inconsistent (meta_data/registry-outbound-messages-templates/)';
   END IF;
 END $$;
 

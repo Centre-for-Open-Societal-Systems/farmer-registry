@@ -1,6 +1,6 @@
 -- g2p_register_sections: the definitions as they are.
 -- Edit the rows here. Every seed run upserts them, so an edit reaches existing
--- databases; removing a row also needs a delete script in site-configuration/.
+-- databases; removing a row also needs its id in data_migrations/22_retired_rows.sql.
 INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","section_register_id","is_core_section","section_mnemonic","section_description","documents_required","no_of_verifications_required","is_list","section_weightage","section_ui_schema","cr_auto_approve_for_bene_portal","cr_auto_approve_for_agent_portal","cr_auto_approve_for_staff_portal","cr_auto_approve_for_partner") VALUES
 ('9055ab43-c85d-4833-bd00-ca657bb72644','cd6b6b51-1a12-413f-a20a-a70fa83e0ca1','9055ab43-c85d-4833-bd00-ca657bb72644',FALSE,'hh_header','header details of household',FALSE,0,FALSE,10,'{
  "panels": [

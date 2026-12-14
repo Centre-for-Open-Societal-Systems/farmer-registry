@@ -1,6 +1,6 @@
 -- g2p_register_ui_tabs: the definitions as they are.
 -- Edit the rows here. Every seed run upserts them, so an edit reaches existing
--- databases; removing a row also needs a delete script in site-configuration/.
+-- databases; removing a row also needs its id in data_migrations/22_retired_rows.sql.
 INSERT INTO "public"."g2p_register_ui_tabs" ("tab_id","register_id","tab_label","tab_order","is_active") VALUES
 ('household_household_tab','9055ab43-c85d-4833-bd00-ca657bb72644','household_household_tab',1,TRUE),
 ('household_farmer_tab','9055ab43-c85d-4833-bd00-ca657bb72644','household_farmer_tab',2,TRUE),

@@ -1,6 +1,6 @@
 -- g2p_register_schemas: the definitions as they are.
 -- Edit the rows here. Every seed run upserts them, so an edit reaches existing
--- databases; removing a row also needs a delete script in site-configuration/.
+-- databases; removing a row also needs its id in data_migrations/22_retired_rows.sql.
 INSERT INTO "public"."g2p_register_schemas" ("register_id","deduplicate_schema","search_result_schema","filter_schema") VALUES
 ('18df8370-3e9a-493f-aa27-fc1b9e05629c','[
  {"weight": 0.5, "field_name": "water_source", "match_type": "fuzzy"},

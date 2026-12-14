@@ -158,7 +158,7 @@ def test_the_seed_applies_the_rule_to_every_name_field_and_has_its_message():
     for field, validations in widgets.items():
         message = AMHARIC_MESSAGE if field.endswith("_amharic") else LETTERS_MESSAGE
         assert {v["patternMessage"] for v in validations} == {message}, field
-    checks = (_ROOT / "meta_data/site-configuration/90_checks.sql").read_text(encoding="utf-8")
+    checks = (Path(__file__).parents[2] / "ci/validation/seed_checks/90_checks.sql").read_text(encoding="utf-8")
     assert "'Use letters only; spaces, apostrophes and hyphens are allowed.'" in checks
 
 
@@ -188,6 +188,6 @@ def test_the_form_and_the_odk_form_apply_the_same_amharic_rule():
                       ("\u135eአበበ", False), ("አበበ \u135f", False)):
         assert bool(re.match(pattern, value)) is ok, value
         assert (name_rules.name_problems({"first_name_amharic": value}) == []) is ok or value.startswith(" "), value
-    checks = (_ROOT / "meta_data/site-configuration/90_checks.sql").read_text(encoding="utf-8")
+    checks = (Path(__file__).parents[2] / "ci/validation/seed_checks/90_checks.sql").read_text(encoding="utf-8")
     assert "'Use Amharic (Ethiopic script) letters only, with single spaces between words.'" in checks
     assert "OR E'\\u135D' ~ (w #>> '{widget-data-validation,pattern}')" in checks

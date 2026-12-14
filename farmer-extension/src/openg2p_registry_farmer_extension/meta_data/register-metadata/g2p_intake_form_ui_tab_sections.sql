@@ -1,6 +1,6 @@
 -- g2p_intake_form_ui_tab_sections: the definitions as they are.
 -- Edit the rows here. Every seed run upserts them, so an edit reaches existing
--- databases; removing a row also needs a delete script in site-configuration/.
+-- databases; removing a row also needs its id in data_migrations/22_retired_rows.sql.
 INSERT INTO "public"."g2p_intake_form_ui_tab_sections" ("tab_section_id","tab_id","section_id","section_order") VALUES
 ('household_intake__household_information','9055ab43-c85d-4833-bd00-ca657bb72651','household_information',10),
 ('hh_tab_section_2','9055ab43-c85d-4833-bd00-ca657bb72651','household_household_location_section_03',20),

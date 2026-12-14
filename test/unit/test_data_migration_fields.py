@@ -14,7 +14,7 @@ import definitions  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 EXT = ROOT / "farmer-extension/src/openg2p_registry_farmer_extension"
-SITE = EXT / "meta_data/site-configuration"
+CHECKS = ROOT / "ci/validation/seed_checks"
 FARMER = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 LAND = "493153d5-07ef-4743-8efd-07f4099772b9"
 PHONE = "c4f1d8e2-7a9b-4c5d-8e6f-1a2b3c4d5e6f"
@@ -105,7 +105,7 @@ def test_the_phones_table_is_unchanged():
 
 
 def test_the_seed_checks_know_the_sections():
-    checks = (SITE / "90_checks.sql").read_text(encoding="utf-8")
+    checks = (CHECKS / "90_checks.sql").read_text(encoding="utf-8")
     assert checks.count(f"'{SECTION}'") >= 3
 
 
@@ -145,7 +145,7 @@ def _coded_values():
 def test_the_fin_is_not_shown_on_any_screen():
     """The FIN is kept for partners and the channels but hidden, whether a farmer has one or not."""
     assert "fin" not in _shown()
-    assert "The FIN is not shown on any screen" in (SITE / "90_checks.sql").read_text(encoding="utf-8")
+    assert "The FIN is not shown on any screen" in (CHECKS / "90_checks.sql").read_text(encoding="utf-8")
 
 
 def test_the_server_keeps_the_fin_to_12_digits_and_optional():
@@ -182,7 +182,7 @@ def test_the_lands_open_text_columns():
     columns = {c["column-key"]: c for c in _widgets(_section("farmer_lands")[3]) if c.get("column-key")}
     for field in ("soil_fertility", "current_land_use", "means_of_acquisition"):
         assert columns[field]["widget"] == "text" and "widget-data-source" not in columns[field], field
-    checks = (SITE / "91_table_format_checks.sql").read_text(encoding="utf-8")
+    checks = (CHECKS / "91_table_format_checks.sql").read_text(encoding="utf-8")
     assert "'SOIL_FERTILITY'" not in checks and "A land column is not open text" in checks
     coded = (EXT / "register_domain/services/coded_values.py").read_text(encoding="utf-8")
     land = coded[coded.index('    "Land": {'):coded.index("    },", coded.index('    "Land": {'))]
@@ -206,7 +206,7 @@ def test_the_fan_and_rid_details_are_shown_read_only_and_the_fin_details_are_not
         assert shown[name]["widget-readonly"] is True and shown[name]["widget-data-path"] == f"{FARMER}.{name}", name
     assert shown["rid_expiry_date"]["widget"] == "date"
     assert not {"fin_status", "fin_description", "fin_expiry_date"} & _shown()
-    assert "^fin(_status|_description|_expiry_date)?$" in (SITE / "90_checks.sql").read_text(encoding="utf-8")
+    assert "^fin(_status|_description|_expiry_date)?$" in (CHECKS / "90_checks.sql").read_text(encoding="utf-8")
 
 
 def test_the_fan_and_rid_details_have_labels():
