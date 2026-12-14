@@ -25,19 +25,24 @@ async def share_submission_household(row, session) -> None:
     from ..models import G2PRegisterFarmer
 
     main, additional = split_instance(getattr(row, "odk_instance_id", None))
-    if main is None:
+    # Only the ODK ingest names an instance id this way.
+    if main is None or getattr(row, "import_source", None) != "ODK":
         return
     if additional:
         if not row.link_internal_record_id:
             household = await session.scalar(select(G2PRegisterFarmer.link_internal_record_id).where(
                 G2PRegisterFarmer.odk_instance_id == main,
                 G2PRegisterFarmer.record_status == "ACTIVE",
+                G2PRegisterFarmer.import_source == "ODK",
                 G2PRegisterFarmer.link_internal_record_id.is_not(None)).limit(1))
             if household:
                 row.link_internal_record_id = household
                 await session.flush()
     elif row.link_internal_record_id:
         await session.execute(update(G2PRegisterFarmer).where(
-            G2PRegisterFarmer.odk_instance_id.startswith(main + _ADDITIONAL),
+            # The instance id comes from the sender: % and _ in it are literal.
+            G2PRegisterFarmer.odk_instance_id.startswith(main + _ADDITIONAL, autoescape=True),
+            G2PRegisterFarmer.record_status == "ACTIVE",
+            G2PRegisterFarmer.import_source == "ODK",
             G2PRegisterFarmer.link_internal_record_id.is_(None),
         ).values(link_internal_record_id=row.link_internal_record_id))

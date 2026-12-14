@@ -74,7 +74,7 @@ def test_an_additional_farmer_joins_the_main_farmers_household():
     )
 
     row = SimpleNamespace(odk_instance_id="uuid:abc#farmer-1", link_internal_record_id=None,
-                          internal_record_id="extra")
+                          internal_record_id="extra", import_source="ODK")
     session = SimpleNamespace(scalar=AsyncMock(return_value="household-1"), execute=AsyncMock(),
                               flush=AsyncMock())
     asyncio.run(share_submission_household(row, session))
@@ -88,11 +88,11 @@ def test_the_main_farmer_brings_in_additional_farmers_approved_earlier():
     )
 
     row = SimpleNamespace(odk_instance_id="uuid:abc", link_internal_record_id="household-1",
-                          internal_record_id="main")
+                          internal_record_id="main", import_source="ODK")
     session = SimpleNamespace(scalar=AsyncMock(), execute=AsyncMock(), flush=AsyncMock())
     asyncio.run(share_submission_household(row, session))
     statement = str(session.execute.await_args.args[0].compile(compile_kwargs={"literal_binds": True}))
-    assert "household-1" in statement and "uuid:abc#farmer-" in statement
+    assert "household-1" in statement and "uuid:abc#farmer-" in statement.replace("/", "")
 
 
 def test_a_farmer_from_elsewhere_is_left_alone():
@@ -134,3 +134,44 @@ def test_the_reason_reaches_the_response_envelope():
         dumped = model.model_construct(response_payload=payload).model_dump(warnings=False)
         assert dumped["response_payload"]["remarks"] == "Phone number: 12"
     assert "remarks" in register_payload.SubmissionResponsePayload.model_json_schema()["properties"]
+
+
+def test_an_instance_id_is_matched_literally_and_only_among_odk_farmers():
+    from openg2p_registry_farmer_extension.register_domain.services.submission_household import (
+        share_submission_household,
+    )
+
+    row = SimpleNamespace(odk_instance_id="%", link_internal_record_id="household-1",
+                          internal_record_id="main", import_source="ODK")
+    session = SimpleNamespace(scalar=AsyncMock(), execute=AsyncMock(), flush=AsyncMock())
+    asyncio.run(share_submission_household(row, session))
+    statement = session.execute.await_args.args[0].compile()
+    assert "ESCAPE" in str(statement) and "/%#farmer-" in statement.params.values()
+    assert "ODK" in statement.params.values() and "ACTIVE" in statement.params.values()
+
+
+def test_a_farmer_who_did_not_come_from_odk_is_not_linked():
+    from openg2p_registry_farmer_extension.register_domain.services.submission_household import (
+        share_submission_household,
+    )
+
+    row = SimpleNamespace(odk_instance_id="uuid:abc#farmer-1", link_internal_record_id=None,
+                          internal_record_id="web", import_source="WEB")
+    session = SimpleNamespace(scalar=AsyncMock(), execute=AsyncMock(), flush=AsyncMock())
+    asyncio.run(share_submission_household(row, session))
+    session.scalar.assert_not_called()
+
+
+def test_a_sent_submission_may_not_claim_to_be_an_additional_farmer():
+    from openg2p_registry_farmer_extension.odk.members import claims_to_be_additional
+
+    assert claims_to_be_additional({"meta": {"instanceID": "uuid:abc#farmer-1"}})
+    assert claims_to_be_additional({"__id": "uuid:abc#farmer-1"})
+    assert not claims_to_be_additional({"meta": {"instanceID": "uuid:abc"}})
+
+
+def test_the_reason_is_returned_only_while_the_form_is_a_draft():
+    from openg2p_registry_farmer_extension.register_domain.services.review_reason import reason_to_return
+
+    assert reason_to_return(SimpleNamespace(draft_status="DRAFT", remarks="why")) == "why"
+    assert reason_to_return(SimpleNamespace(draft_status="FINAL", remarks="why")) is None

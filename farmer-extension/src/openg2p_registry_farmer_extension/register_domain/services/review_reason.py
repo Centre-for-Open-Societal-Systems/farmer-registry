@@ -11,6 +11,13 @@ from typing import Optional
 from pydantic.fields import FieldInfo
 
 
+def reason_to_return(submission) -> str | None:
+    """The remarks of a form still held as a draft; nothing once submitted."""
+    if str(getattr(submission, "draft_status", "") or "").upper() != "DRAFT":
+        return None
+    return submission.remarks
+
+
 def install() -> None:
     from openg2p_registry_core.schemas import intake_form, register_payload, register_response
 
