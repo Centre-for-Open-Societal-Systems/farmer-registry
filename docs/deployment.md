@@ -74,6 +74,9 @@ What it installs is fixed by [`oan-chart-prod.json`](../ci/deploy/oan-chart-prod
 - **Values:** oan-helm `environments/ati/values/{domain,hosts/farmer,farmer}.yaml` at a fixed commit, each with its
   SHA-256, then this repository's `helm/environments/prod/` layers (location, DCI signing, identity).
 
+Every push and pull request renders this pin for ATI without a cluster (`ci/validation/check_prod_pin.sh` in the
+`chart` check): checksums, source annotations, lint, oan-helm's hosts check and digest-pinned Farmer Registry images.
+
 To release: promote the change through `develop` and `staging`. Then, by pull request into `main`, set the prod pin to
 the staging rc that staging runs. Run `prod-dry-run`, get release approval, then run `prod-deploy`. The deploy refuses a
 chart older than the one prod runs (`oan_chart.py require-current`).
