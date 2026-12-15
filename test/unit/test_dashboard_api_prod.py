@@ -191,8 +191,8 @@ def test_prod_deploy_applies_the_layer_last_and_verifies_render_and_pods():
 
 def test_promotion_is_an_operator_action_on_staging_only():
     operator = (ROOT / 'ci/pipelines/operator.groovy').read_text(encoding='utf-8')
-    assert "'deploy-with-services', 'dashboard-api-promote-main']" in operator
-    assert "'dashboard-api-promote' : environment" in operator
+    assert "'deploy-with-services', 'dashboard-api-promote-main'" in operator
+    assert "== 'dashboard-api-promote-main' ? 'dashboard-api-promote' :" in operator
     pipeline = (ROOT / 'ci/pipelines/dashboard-api-promote.groovy').read_text(encoding='utf-8')
     assert 'staging-farmer-kubeconfig' in pipeline and 'prod-farmer-kubeconfig' not in pipeline
     promote = (ROOT / 'ci/dashboard/promote-api-main.sh').read_text(encoding='utf-8')

@@ -12,6 +12,8 @@
 # it: ci/deploy/dashboard_api_prod.py, ci/dashboard/verify-prod.sh). The release must already exist and is
 # never moved to an older chart. Helm runs from a pinned image (the controller has no helm); --atomic rolls a failed
 # upgrade back, which restores images only: database changes made by the db-seed hook stay.
+# Then the dashboard UI, its own release farmer-registry-dashboard: ci/deploy/deploy-prod-dashboard-ui.sh from
+# ci/deploy/dashboard-ui-prod.json (nothing while that pin is disabled). Both pins are checked before anything changes.
 set -euo pipefail
 : "${KUBECONFIG:?bind the prod kubeconfig (Jenkins credential prod-farmer-kubeconfig)}"
 export DELIVERY_ENVIRONMENT=prod HELM_NAMESPACE=farmer HELM_RELEASE=farmer-registry
@@ -68,6 +70,7 @@ python3 ci/deploy/dashboard_api_prod.py check
 python3 ci/deploy/dashboard_api_prod.py values "$work/values/dashboard-api.yaml"
 flags+=(-f "$work/values/dashboard-api.yaml")
 echo "   ci/deploy/dashboard-api-prod.json"
+python3 ci/deploy/dashboard_ui_prod.py check   # before the registry changes: a bad UI pin stops here
 
 echo "== running release"
 helm status "$HELM_RELEASE" -n "$HELM_NAMESPACE" -o json > "$work/status.json"
@@ -92,6 +95,8 @@ if [ "${DRY_RUN:-0}" = 1 ]; then
   echo "== dry run (nothing applied)"
   helm upgrade "$HELM_RELEASE" "$chart" -n "$HELM_NAMESPACE" "${flags[@]}" --dry-run=server --hide-secret \
     | awk '/^kind: /{k=$2} /^  name: /{if(k){print k, $2; k=""}}' | sort | uniq -c | sort -k2
+  # The dashboard UI release, as prod-deploy would deliver it after the registry (nothing when its pin is disabled).
+  DRY_RUN=1 bash ci/deploy/deploy-prod-dashboard-ui.sh
   exit 0
 fi
 
@@ -102,3 +107,6 @@ kubectl -n "$HELM_NAMESPACE" logs job/farmer-registry-sanity --tail=3 2>/dev/nul
 
 echo "== dashboard API (delivered)"
 bash ci/dashboard/verify-prod.sh
+
+# Its own release, after the registry whose dashboard API it reads: ci/deploy/dashboard-ui-prod.json.
+bash ci/deploy/deploy-prod-dashboard-ui.sh

@@ -64,3 +64,6 @@ no existing release is adopted or replaced by another owner.
 
 Prod (ATI) takes the dashboard API image promoted from dashboard-api `main`, by digest, through the gated operator
 job: see [dashboard API on prod](operations/dashboard-api-production.md).
+
+The dashboard UI (its own release `farmer-registry-dashboard`) follows the same path from `main` of
+oan_farmerregistry_dashboard, after the API: see [dashboard UI on prod](operations/dashboard-ui-production.md).

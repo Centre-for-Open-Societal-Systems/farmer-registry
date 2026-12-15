@@ -9,7 +9,9 @@
 # Stops when: an archive or values file differs from its pinned sha256; the chart's source annotations differ from the
 # pin (oan_chart.py verify); lint or render fails; a web address is not <name>-oan.<baseDomain> (oan-helm's own check at
 # the pinned commit); a staging or dev host is rendered; or a Farmer Registry image is not pinned by digest under the
-# pinned chart version; or the dashboard API differs from ci/deploy/dashboard-api-prod.json (dashboard_api_prod.py).
+# pinned chart version; or the dashboard API differs from ci/deploy/dashboard-api-prod.json (dashboard_api_prod.py);
+# or the dashboard UI release differs from ci/deploy/dashboard-ui-prod.json (dashboard_ui_prod.py: its chart by sha256
+# always; when enabled, its render with helm/environments/prod/farmer-dashboard.yaml, as deploy-prod-dashboard-ui.sh).
 # Images of the OpenG2P platform subchart that are not pinned by digest are listed, not refused.
 set -euo pipefail
 export DELIVERY_ENVIRONMENT=prod
@@ -87,5 +89,17 @@ others=$(grep -v '/eoan/farmer-registry/' "$work/images.txt" | grep -v '@sha256:
 if [ -n "$others" ]; then
   echo "   WARNING: platform images not pinned by digest (OpenG2P subchart):"
   printf '     %s\n' $others
+fi
+echo "== dashboard UI (release farmer-registry-dashboard)"
+$PY ci/deploy/dashboard_ui_prod.py check
+read -r ui_url ui_sha ui_version < <($PY ci/deploy/dashboard_ui_prod.py chart | tr -d '\r')
+fetch "$ui_url" "$ui_sha" "$work/farmer-registry-dashboard-$ui_version.tgz"
+echo "   farmer-registry-dashboard $ui_version (sha256 ok)"
+if [ "$($PY ci/deploy/dashboard_ui_prod.py enabled | tr -d '\r')" = true ]; then
+  $PY ci/deploy/dashboard_ui_prod.py values "$work/values/dashboard-ui-image.yaml"
+  helm template farmer-registry-dashboard "$work/farmer-registry-dashboard-$ui_version.tgz" -n farmer \
+    -f helm/environments/prod/farmer-dashboard.yaml -f "$work/values/dashboard-ui-image.yaml" > "$work/render-ui.yaml"
+  sh "$work/install/hosts-check.sh" < "$work/render-ui.yaml"
+  $PY ci/deploy/dashboard_ui_prod.py check-render "$work/render-ui.yaml"
 fi
 echo "PASS: prod pin $version renders for ATI with pinned values and digest-pinned Farmer Registry images"
