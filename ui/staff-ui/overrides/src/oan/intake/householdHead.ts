@@ -117,7 +117,10 @@ export function rowsWithFarmerHead(values: Values, rows: Row[]): Row[] | null {
     if (answer === null || answer === undefined || answer === '') return null;
     const farmer = farmerHeadRow(values);
     if (!farmer) return null;
-    const index = farmerRowIndex(rows, farmer);
+    let index = farmerRowIndex(rows, farmer);
+    // On Yes the head row is the farmer's: a saved head row whose names or birth date
+    // no longer match the farmer's (edited since) is the same row, not a new member.
+    if (index < 0 && isTrue(answer)) index = rows.findIndex((row) => live(row) && isTrue(row.is_head));
     const picked = pickedAnotherHousehold(values, rows[index]);
     if (isTrue(answer) && !picked) {
         if (index < 0) return [{ ...farmer, edit_action: 'ADD' }, ...rows];

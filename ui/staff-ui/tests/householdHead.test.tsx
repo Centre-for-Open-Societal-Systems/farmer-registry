@@ -53,6 +53,18 @@ describe('the farmer as household head', () => {
         expect(rows![0]).toMatchObject({ internal_record_id: 'm1', gender: 'FEMALE', middle_name: 'Alemu', edit_action: 'UPDATE' });
     });
 
+    it('updates the saved head row when the farmer\'s name changed instead of adding a second head row', () => {
+        const head = { first_name: 'Abebe', last_name: 'Tadesse', birth_date: '1980-02-01', is_head: true, internal_record_id: 'm1', edit_action: 'NO_CHANGE' };
+        const rows = rowsWithFarmerHead(form({ is_household_head: true, last_name: 'Tadesse Bekele' }), [head, spouse]);
+        expect(rows).toHaveLength(2);
+        expect(rows![0]).toMatchObject({ internal_record_id: 'm1', last_name: 'Tadesse Bekele', edit_action: 'UPDATE' });
+    });
+
+    it('does not take another member\'s head row on No', () => {
+        const head = { first_name: 'Almaz', last_name: 'Bekele', birth_date: '1970-01-01', is_head: true, internal_record_id: 'm1', edit_action: 'NO_CHANGE' };
+        expect(rowsWithFarmerHead(form({ is_household_head: false }), [head])).toBeNull();
+    });
+
     it('marks the farmer listed as an ordinary member as the head instead of adding a second row', () => {
         const listed = { first_name: 'abebe', last_name: 'TADESSE', birth_date: '1980-02-01', is_head: false, relationship_to_the_head: 'SELF' };
         const rows = rowsWithFarmerHead(form({ is_household_head: true }), [listed, spouse]);
