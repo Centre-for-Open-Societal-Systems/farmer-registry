@@ -45,9 +45,14 @@ BEGIN
   END IF;
 
   -- The score card translates the stored score type through the registry language.
-  IF NOT EXISTS (SELECT 1 FROM "public"."registry_languages"
-                 WHERE is_default AND domain_translation::jsonb ->> 'POVERTY' = 'Poverty score') THEN
-    RAISE EXCEPTION 'The poverty score card has no readable label';
+  SELECT string_agg(language_code, ', ' ORDER BY language_code) INTO found
+  FROM "public"."registry_languages"
+  WHERE domain_translation::jsonb ? 'household_computation_scores'
+    AND (NULLIF(btrim(domain_translation::jsonb ->> 'POVERTY'), '') IS NULL
+         OR domain_translation::jsonb ->> 'POVERTY'
+            IS DISTINCT FROM domain_translation::jsonb ->> 'household_computation_scores');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Poverty score card labels missing or inconsistent for languages: %', found;
   END IF;
 
   -- List: the six columns the portal shows first, then the rest.
