@@ -7,18 +7,21 @@ LANGUAGE_SEED = (
     / "farmer-extension/src/openg2p_registry_farmer_extension"
     / "meta_data/registry-configurations/registry_languages.sql"
 )
+LANGUAGE_ROW = r"\('[0-9a-f-]{36}',\s*'([^']+)',"
 
 
 def test_seeded_languages_supply_the_staff_ui_404_messages():
     sql = LANGUAGE_SEED.read_text(encoding="utf-8")
+    languages = re.findall(LANGUAGE_ROW, sql, re.IGNORECASE)
     rows = re.findall(
-        r"\('[0-9a-f-]{36}',\s*'([^']+)',\s*'(?:[^']|'')*',\s*"
+        LANGUAGE_ROW + r"\s*'(?:[^']|'')*',\s*"
         r"(?:NULL|'(?:[^']|'')*'),\s*(?:true|false),\s*"
         r"'(\{(?:[^']|'')*\})',\s*'(\{(?:[^']|'')*\})'\)",
         sql,
         re.IGNORECASE,
     )
-    assert rows, "No language rows found in the seed"
+    assert languages, "No language rows found in the seed"
+    assert [language for language, _, _ in rows] == languages, "A seeded language was not parsed"
     for language, core, domain in rows:
         # The pinned staff UI merges the bundles at the top level.
         messages = json.loads(core.replace("''", "'")) | json.loads(domain.replace("''", "'"))
