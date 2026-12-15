@@ -44,6 +44,12 @@ BEGIN
     RAISE EXCEPTION 'Farmer header captions without text (87_zz_farmer_tab_text.sql): %', found;
   END IF;
 
+  -- The score card translates the stored score type through the registry language.
+  IF NOT EXISTS (SELECT 1 FROM "public"."registry_languages"
+                 WHERE is_default AND domain_translation::jsonb ->> 'POVERTY' = 'Poverty score') THEN
+    RAISE EXCEPTION 'The poverty score card has no readable label';
+  END IF;
+
   -- List: the six columns the portal shows first, then the rest.
   IF (SELECT array_agg(e->>'field_name' ORDER BY (e->>'order')::int)
       FROM "public"."g2p_register_schemas" d, json_array_elements(d.search_result_schema) e
