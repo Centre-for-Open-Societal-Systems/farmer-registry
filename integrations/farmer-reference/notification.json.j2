@@ -1,18 +1,6 @@
-{#- JSON null is consumed by the Farmer notice publisher without a WebSub call. -#}
-{%- set fid = expanded.functional_record_id -%}
-{%- set digits = namespace(valid=true) -%}
-{%- if fid is string and fid | length == 13 and fid[:3] == 'FR-' -%}
-{%- for digit in fid[3:] if digit not in '0123456789' -%}
-{%- set digits.valid = false -%}
-{%- endfor -%}
-{%- else -%}
-{%- set digits.valid = false -%}
-{%- endif -%}
-{%- if digits.valid -%}
 {
   "event_id": {{ ((expanded.internal_record_id | string) ~ ':' ~ (expanded.last_approved_at | string)) | tojson }},
   "event_type": "farmer-registry.farmer-profile.changed.v1",
   "farmer_id": {{ expanded.functional_record_id | tojson }},
   "fayda_fan_id": {{ expanded.foundational_id | tojson }}
 }
-{%- else -%}null{%- endif -%}

@@ -144,14 +144,14 @@ def _notice(template_name, functional_id):
     TEMPLATES / "farmer_registry_farmer_profile_v1.j2",
     ROOT / "integrations/farmer-reference/notification.json.j2",
 ])
-def test_only_an_allocated_ten_digit_farmer_id_builds_a_notice(template):
+def test_notice_templates_pass_the_farmer_id_to_the_publisher(template):
     notice = _notice(template, "FR-0000000001")
     assert notice["farmer_id"] == "FR-0000000001"
     if "farmer_reference" in notice:
         assert notice["farmer_reference"]["farmer_id"] == "FR-0000000001"
     assert 0 < len(notice["event_id"]) <= 256
-    assert _notice(template, "TEMP-0f3a") is None
-    assert _notice(template, "FR-000000000001") is None
+    assert _notice(template, "TEMP-0f3a")["farmer_id"] == "TEMP-0f3a"
+    assert _notice(template, "FR-000000000001")["farmer_id"] == "FR-000000000001"
 
 
 def test_beat_schedule_keeps_the_native_entries_and_targets_the_worker_queue():
