@@ -1,3 +1,14 @@
+{#- JSON null is consumed by the Farmer notice publisher without a WebSub call. -#}
+{%- set fid = expanded.functional_record_id -%}
+{%- set digits = namespace(valid=true) -%}
+{%- if fid is string and fid | length == 13 and fid[:3] == 'FR-' -%}
+{%- for digit in fid[3:] if digit not in '0123456789' -%}
+{%- set digits.valid = false -%}
+{%- endfor -%}
+{%- else -%}
+{%- set digits.valid = false -%}
+{%- endif -%}
+{%- if digits.valid -%}
 {#- The notice Crop receives when a farmer change is approved, with the farmer's profile
     (WebSub topic farmer-registry.farmer-profile.v1). The profile is the same
     farmer_reference block the DCI search answer carries (farmer_dci_search_response.j2),
@@ -107,3 +118,4 @@
   "kebele_id": {{ geo.kebele_id | tojson }}, "kebele_name": {{ geo.kebele_name | tojson }}
 }
 }
+{%- else -%}null{%- endif -%}

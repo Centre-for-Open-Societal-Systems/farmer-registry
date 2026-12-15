@@ -1,3 +1,14 @@
+{#- JSON null is consumed by the Farmer notice publisher without a WebSub call. -#}
+{%- set fid = expanded.functional_record_id -%}
+{%- set digits = namespace(valid=true) -%}
+{%- if fid is string and fid | length == 13 and fid[:3] == 'FR-' -%}
+{%- for digit in fid[3:] if digit not in '0123456789' -%}
+{%- set digits.valid = false -%}
+{%- endfor -%}
+{%- else -%}
+{%- set digits.valid = false -%}
+{%- endif -%}
+{%- if digits.valid -%}
 {#- Retired: nothing is bound to this template any more. The Farmer registry publishes
     farmer_registry_farmer_profile_changed_v1.j2 (event farmer-registry.farmer-profile.changed.v1).
     Kept so rows that still name it resolve. -#}
@@ -7,9 +18,7 @@
     search. The event id carries the latest approval of the farmer or of one
     of its phone numbers, the same time the DCI farmer_reference block gives
     as approved_at, so a phone-only change is a new event too. It also carries
-    the functional id: a farmer's first notice can leave with the platform's
-    TEMP- placeholder, and the re-publish with its FR- id (fr_id_republish.py)
-    must not share that notice's event id. -#}
+    the functional id, which distinguishes it from older TEMP notices. -#}
 {%- set identifier = (expanded.foundational_id or '') | string | replace(' ', '') -%}
 {#- The FIN is the farmer's fin; a 12-digit Fayda ID is a FIN stored before the Fayda ID took the FAN only. -#}
 {%- set fin_id = ((expanded.fin or '') | string | replace(' ', '')) or (identifier if identifier | length == 12 else '') -%}
@@ -28,3 +37,4 @@
   "fayda_fin": {{ fin_id | tojson }}
   {%- endif %}
 }
+{%- else -%}null{%- endif -%}
