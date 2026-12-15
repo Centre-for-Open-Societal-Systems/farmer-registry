@@ -34,8 +34,8 @@ async def check_farmer_outgestion(engine, root):
                                   last_approved_by="ci", last_approved_at=now)
         session.add(farmer)
         await session.flush()
-        await json_safe_fanout(definition, farmer, session, intake_form_submission_id=str(uuid4()),
-                               approved_by="ci", approved_at=now, changed_by="ci", changed_at=now)
+        await json_safe_fanout()(definition, farmer, session, change_request_id="ci-first-snapshot:" + farmer_key,
+                                 approved_by="ci", approved_at=now, changed_by="ci", changed_at=now)
         await session.commit()
 
     async def output_ids():
