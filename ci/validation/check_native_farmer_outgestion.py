@@ -60,7 +60,8 @@ async def check_farmer_outgestion(engine, root):
     response = httpx.Response(200, request=httpx.Request("POST", "http://websub.invalid/hub/"))
     # Substitute the template object store and the final HTTP call. The workers
     # still resolve the seeded metadata, render, update PostgreSQL and run the publisher.
-    with patch.object(TemplateHelper.get_component(), "get_template", return_value=template), +            patch.object(httpx.Client, "post", return_value=response) as websub:
+    with patch.object(TemplateHelper.get_component(), "get_template", return_value=template), \
+            patch.object(httpx.Client, "post", return_value=response) as websub:
         first, = await output_ids()
         await process(first, placeholder)
         websub.assert_not_called()
