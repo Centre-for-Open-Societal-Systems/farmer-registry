@@ -8,8 +8,8 @@
   "namespace": "farmer",
   "release": "farmer-registry",
   "values": {
-    "commit": "259772c47e9b0a64bc47bc887c888e4c45f26393",
+    "commit": "536e088e458c4d303cb3bb5a2d619340e8431f9a",
     "path": "environments/dev/values/farmer.yaml",
-    "sha256": "a060fd7ad97257ecf5e118bc06907ece5bd8b48bc5b33db504454fc2bf6b41bf"
+    "sha256": "602a58e924a2e65bf2ced45fe53b199778471deeb6cb189c2b8146f140de222b"
   }
 }
