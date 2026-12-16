@@ -1,4 +1,5 @@
 """Supported synchronous ODK enricher: documents, stable land links and household lookup."""
+import asyncio
 import base64
 import io
 import logging
@@ -100,6 +101,35 @@ def registered_member(session, reference) -> dict | None:
             "odk_member_id": str(reference)}
 
 
+def kebele_id(locale, units):
+    """The farmer's kebele as a Master Data id. The published Gen 1 form sends the kebele's
+    short name ("1"), not its id: take the form's own code when Master Data has it, else the
+    one kebele of that name under the woreda; on any doubt, as sent."""
+    sent = str(locale.get("kebele") or "").strip()
+    for value in (locale.get("kebele_code"), locale.get("kebele_code_auto"), sent):
+        if str(value or "").strip() in units:
+            return str(value).strip()
+    named = [unit for unit, row in units.items() if str(row.get("level_mnemonic")).lower() == "kebele"
+             and row.get("parent_level_value_id") == str(locale.get("woreda") or "")
+             and row.get("level_value_mnemonic") == sent]
+    return named[0] if sent and len(named) == 1 else sent
+
+
+def geo_units():
+    """Master Data's geography (core's index of every unit), or {} when it cannot be read."""
+    from openg2p_registry_core.helpers.master_data import MasterDataClient
+
+    loop = asyncio.new_event_loop()
+    try:
+        client = MasterDataClient.get_component() or MasterDataClient()
+        return loop.run_until_complete(asyncio.wait_for(client._load_geo_index(), 30)) or {}
+    except Exception as error:
+        _logger.warning("ODK kebele left as sent: Master Data could not be read (%s)", error or "timeout")
+        return {}
+    finally:
+        loop.close()
+
+
 class OdkToFarmerIntakeEnricher(G2PPayloadEnricherInterface):
     def enrich(self, data, session):
         from ..register_domain.models import G2PRegisterFarmer
@@ -130,6 +160,9 @@ class OdkToFarmerIntakeEnricher(G2PPayloadEnricherInterface):
             raw["matched_household_id"] = matches[0].link_internal_record_id
         elif str(questions.get("member_registered", "")).lower() in ("yes", "true", "1"):
             raw["registered_member"] = registered_member(session, questions.get("member_reference_id"))
+        locale = (raw.get("basic_info") or {}).get("locale_info") or {}
+        if str(locale.get("kebele") or "").strip().lower() not in ("", "other"):
+            locale["kebele"] = kebele_id(locale, geo_units())
         raw["oan_intake_sections"] = intake_sections(raw)
         enrich_lands(raw["oan_intake_sections"], "ODK", message_id_of(data))
         enrich_fayda(raw["oan_intake_sections"], store=lambda photo: store_file(photo, session, str(actor)),
