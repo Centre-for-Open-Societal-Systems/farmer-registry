@@ -28,10 +28,11 @@ class Database:
     async def fetch(self, query, processed):
         assert "outgoing_topics" in query
         return [{"topic_id": t, "websub_topic": r["websub_topic"]} for t, r in sorted(self.rows.items())
-                if r["is_active"] and r["status"] != processed]
+                if r["is_active"] and r["status"] != processed]  # NULL counts as unsettled
 
     async def execute(self, query, processed, topic_id):
         assert query.startswith("UPDATE outgoing_topics")
+        assert "websub_register_latest_error_code = NULL" in query
         self.rows[topic_id]["status"] = processed
 
     def status(self, topic):

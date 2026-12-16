@@ -44,7 +44,7 @@ async def settle(connection, register, pause=PAUSE, rounds=ROUNDS):
     for _ in range(rounds):
         rows = await connection.fetch(
             'SELECT topic_id, websub_topic FROM outgoing_topics'
-            ' WHERE is_active AND websub_register_status <> $1 ORDER BY topic_id',
+            ' WHERE is_active AND websub_register_status IS DISTINCT FROM $1 ORDER BY topic_id',
             PROCESSED,
         )
         if not rows:
@@ -57,7 +57,7 @@ async def settle(connection, register, pause=PAUSE, rounds=ROUNDS):
                 await register(row["websub_topic"])
                 await connection.execute(
                     'UPDATE outgoing_topics SET websub_register_status = $1,'
-                    ' websub_register_datetime = now() WHERE topic_id = $2',
+                    ' websub_register_datetime = now(), websub_register_latest_error_code = NULL WHERE topic_id = $2',
                     PROCESSED,
                     row["topic_id"],
                 )
