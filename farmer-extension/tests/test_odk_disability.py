@@ -1,7 +1,6 @@
 """The web intake asks disability as the Gen1 ODK form 2.4.6 does: Yes or No, and the type and
 the severity when it is Yes. An ODK answer reaches the same fields."""
 import json
-import re
 from pathlib import Path
 
 from openg2p_registry_farmer_extension.odk.transform import SECTIONS, intake_sections
