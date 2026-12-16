@@ -34,7 +34,7 @@ def save(payload):
 
 
 def test_staff_save_drops_the_record_source(saved):
-    payload = [{"first_name": "Abebe", "import_source": "ODK", "odk_instance_id": "uuid:1#farmer-1"},
+    payload = [{"first_name": "Abebe", "import_source": "ODK", "odk_instance_id": "uuid:1#1"},
                {"first_name": "Almaz", "import_source": "PULA"}]
 
     save(payload)
