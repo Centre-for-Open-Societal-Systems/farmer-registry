@@ -716,7 +716,7 @@ BEGIN
      'is_household_head', 'is_psnp_user', 'has_national_id',
      'knows_exact_birth_date', 'farmer_geo_hierarchy', 'language_spoken', 'gender',
      'farming_type', 'marital_status', 'education_level', 'income_sources', 'land_kebele',
-     'access_to_finance', 'disabled');
+     'access_to_finance');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields that the ODK form does not require are required in the section metadata: %', found;
   END IF;
@@ -729,8 +729,7 @@ BEGIN
      'other_language', 'other_local_language',
      -- Gen1 2.4.6 requires the Amharic names when local_language is empty or Amharic; the web
      -- requires them when it is Amharic (one condition per rule, no OR).
-     'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic',
-     'disability_type', 'disability_severity');
+     'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields with a "require" rule that the ODK form has no counterpart for: %', found;
   END IF;
