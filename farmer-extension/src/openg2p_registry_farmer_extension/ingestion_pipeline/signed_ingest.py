@@ -1,15 +1,12 @@
 """Partner API ingest for signed data models: signature check, and each message id once.
 
 A retry gets the first correlation id back; a reused id with other data is refused.
-Each additional farmer on an ODK submission is ingested as a message of their own
-(odk/members.py), after the signed one is verified.
 
 Other data models are not verified, so a message of theirs may not carry `sections`: the farmer
 create enricher builds an intake from them, calls NRLAIS and NIDP and stores files.
 """
 import contextvars
 import logging
-from copy import deepcopy
 
 from fastapi import HTTPException
 from openg2p_fastapi_common.context import component_registry, get_async_session_maker
@@ -19,8 +16,7 @@ from openg2p_registry_core.models import IncomingRawData, IncomingRawDataPayload
 from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
 from sqlalchemy import func, select
 
-from . import ODK_DATA_MODEL, SIGNED_DATA_MODELS
-from ..odk.members import additional_farmers, claims_to_be_additional
+from . import SIGNED_DATA_MODELS
 from .signature import InvalidPartnerSignature, verify_partner_signature
 
 _logger = logging.getLogger("g2p-partner-service")
@@ -50,23 +46,10 @@ class SignedIngestService(G2PIngestService):
                     code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
                     message="Partner message: header.message_id is required; the sender sets one per message",
                 )
-            odk = data_model.data_model_id == ODK_DATA_MODEL
-            if odk and claims_to_be_additional(_message(ingest_data)):
-                raise G2PRegistryException(
-                    code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
-                    message="ODK message: the instance id may not contain '#farmer-'",
-                )
             token = _matched.set(matched)
             try:
-                result = await self._ingest_once(session, partner.partner_id, data_model, message_id,
-                                                 ingest_data, register_id, intake_form_id)
-                # After the signed message, and again on a retry, so a farmer
-                # left out by a failure is still ingested.
-                for envelope in member_envelopes(ingest_data) if odk else []:
-                    await self._ingest_once(session, partner.partner_id, data_model,
-                                            envelope["body"]["header"]["message_id"], envelope,
-                                            register_id, intake_form_id)
-                return result
+                return await self._ingest_once(session, partner.partner_id, data_model, message_id,
+                                               ingest_data, register_id, intake_form_id)
             finally:
                 _matched.reset(token)
 
@@ -142,21 +125,6 @@ def _has_sections(value):
         elif isinstance(item, list):
             pending.extend(item)
     return False
-
-
-def member_envelopes(envelope) -> list[dict]:
-    """One message per additional farmer of the submission in `envelope`."""
-    message = _message(envelope)
-    payload = message.get("payload") if isinstance(message, dict) else None
-    if not isinstance(payload, dict):
-        return []
-    made = []
-    for number, farmer in enumerate(additional_farmers(payload), 1):
-        copy = deepcopy(envelope)
-        copy["body"]["header"]["message_id"] += f"-farmer-{number}"
-        copy["body"]["message"] = {**message, "payload": farmer}
-        made.append(copy)
-    return made
 
 
 def _message(envelope):

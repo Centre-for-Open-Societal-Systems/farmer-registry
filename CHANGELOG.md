@@ -19,6 +19,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- Gen1 ODK: the other farmers of a submission are household members of the head again (`hh_members` rows of the one intake), as in Gen1. They no longer become farmer records of their own, and the household is no longer shared between such records at approval. Records already created as `<id>#farmer-N` are left as they are.
 - NRLAIS land changes and NIDP Fayda profile changes to a registered farmer, and the Lands table's Validate, are
   approved by AWE itself: every stage skips for these by their `change_source` and section (`awe_change_source.py`,
   `awe_meta_data/61_partner_auto_approve.sql`), so each is approved at once and kept in AWE's history. The

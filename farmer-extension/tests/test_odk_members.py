@@ -1,5 +1,4 @@
-"""Gen1 parity for the ODK form's additional farmers, family counts and member link."""
-from openg2p_registry_farmer_extension.odk.members import additional_farmers
+"""Gen1 parity for the ODK form's additional farmers (household members of the head), family counts and member link."""
 from openg2p_registry_farmer_extension.odk.transform import intake_sections
 
 
@@ -50,41 +49,17 @@ def submission(**changes):
     return data
 
 
-def test_each_additional_farmer_is_a_submission_of_their_own():
-    [member] = additional_farmers(submission())
-    assert member["meta"]["instanceID"] == "uuid:main#farmer-1"
-    sections = intake_sections(member)
-    identity = sections["farmer_identity"][0]
-    assert identity["foundational_id"] == "2026121300070334"
-    assert identity["odk_farmer_id"] == "CHTOBE123"
-    assert identity["odk_instance_id"] == "uuid:main#farmer-1"
-    assert identity["enumerator_name"] == "Collector"
-    # The form asks the consent once, at its start, for everyone it registers.
-    assert sections["farmer_consent"][0]["consent_form"] is True
-    person = sections["farmer_personal_details"][0]
-    assert (person["first_name"], person["middle_name"], person["last_name"]) == ("Chaltu", "Tola", "Bekele")
-    assert person["marital_status"] and person["farming_type"]
-    assert "other_language" not in person
-    assert sections["farmer_location"][0]["geo_lowest_level_value_id"] == "ET01010101"
-    assert sections["farmer_phones"][0]["phone_number"] == "911000002"
-    assert sections["farmer_socio_economic_health"][0]["is_psnp_user"] is True
-    assert sections["farmer_membership"][0]["primary_cooperative_name"] == "Own Coop"
-    land = sections["farmer_lands"][0]
-    assert (land["land_id"], land["land_size"], land["land_kebele"]) == ("PLOT-9", 1.5, "Typed Kebele")
-    assert sections["farmer_crops_intake"][0]["commodity"] == "wheat"
-    assert sections["farmer_farm_inputs_intake"][0]["water_sources"]  # asked once, beside the crops
-    assert sections["farmer_livestock_intake"][0]["head_count"] == 3
-    assert sections["farmer_farm_inputs_intake"][0]["access_to_finance"] is True
-    # Not a head: no second household is made for them.
-    assert sections["farmer_household_lookup"][0]["is_household_head"] is False
-    assert sections["household_information"] == [] and sections["hh_members"] == []
-
-
-def test_no_additional_farmer_without_the_forms_yes():
-    data = submission()
-    data["other_farmers_in_hh"]["other_farmers_in_hh_section"]["other_farmer_information"] = "no"
-    assert additional_farmers(data) == []
-    assert additional_farmers({"meta": {"instanceID": "uuid:x"}}) == []
+def test_one_submission_with_another_farmer_is_one_intake_with_a_household_member():
+    sections = intake_sections(submission())
+    # Gen1: the other farmer is a household member of the head, not an intake of their own.
+    assert len(sections["farmer_identity"]) == 1
+    assert sections["farmer_identity"][0]["odk_instance_id"] == "uuid:main"
+    head, other = sections["hh_members"]
+    assert head["is_head"] is True and head["first_name"] == "Abebe"
+    assert (other["first_name"], other["middle_name"], other["last_name"]) == ("Chaltu", "Tola", "Bekele")
+    assert other["is_head"] is False and other["odk_member_id"] == "CHTOBE123"
+    assert other["relationship_to_the_head"]
+    assert sections["household_information"][0]["other_farmer_in_household"] is True
 
 
 def test_family_counts_are_kept_as_entered_when_they_hold_the_listed_members():
