@@ -107,10 +107,40 @@ def test_the_phone_takes_251_and_nine_digits_only(rules, number, ok):
     assert validation["patternMessage"] == "Enter the phone as 251 followed by 9 digits, for example 251912345678."
 
 
-def test_the_fan_pattern_is_gen1s_sixteen_digits(rules):
+@pytest.mark.parametrize("fan, ok", [("1234567890123456", True), ("123456789012", False), ("12345678901234567", False),
+                                     ("123456789012345", False), ("12345678901234AB", False), ("1234 5678 9012 3456", False)])
+def test_the_fan_takes_gen1s_sixteen_digits(rules, fan, ok):
+    """national_fan: regex(., '^\\d{16}$'); the form's [0-9]{16} is the same for digits."""
+    module, sections = rules
+    found = field_rules(module, sections, "farmer_identity")["foundational_id"]
+    assert found["pattern"] == FAN_PATTERN
+    assert found["patternMessage"] == "Enter the 16-digit FAN, digits only."
+    problems = module.check_record({"foundational_id": fan}, {"foundational_id": found})
+    assert (not problems) is ok, problems
+
+
+def odk_identity(**national):
+    answers = {"basic_info": {"personal_info": {"first_name_english": "Abebe", "father_name_english": "Kebede",
+                                                 "grandfather_name_english": "Alemu", "gender": "male"},
+                              "locale_info": {"language": "Amharic"}},
+               "household_questions": {"household_head": "yes"}, "national_id_section": national}
+    return odk.intake_sections(answers)["farmer_identity"][0]
+
+
+def test_a_12_digit_number_sent_as_the_fan_is_saved_as_the_fin_not_refused(rules):
+    """ODK and file imports: a 12-digit value is a FIN. It never reaches the FAN field, so the intake saves;
+    any other wrong length is sent as the FAN and the form's rule refuses that section (held as a draft)."""
     module, sections = rules
     found = field_rules(module, sections, "farmer_identity")
-    assert found["foundational_id"]["pattern"] == FAN_PATTERN
+    for field in ("national_fan", "national_fin", "national_uid"):
+        row = odk_identity(**{field: "123456789012"})
+        assert row.get("fin") == "123456789012" and "foundational_id" not in row, field
+        assert not module.check_record(row, found)
+    row = odk_identity(national_fan="1234567890123")
+    assert row["foundational_id"] == "1234567890123"
+    assert module.check_record(row, found)
+    row = odk_identity(national_fan="1234567890123456")
+    assert row["foundational_id"] == "1234567890123456" and not module.check_record(row, found)
 
 
 def test_an_odk_intake_of_gen1_still_saves_with_its_names_and_phones(rules):
