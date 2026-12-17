@@ -710,13 +710,14 @@ BEGIN
     ('foundational_id', 'rid', 'birth_date', 'estimated_age',
      'source_of_income_other', 'finance_access_types', 'land_id', 'land_size', 'relationship_to_head',
      'other_language', 'other_local_language',
-     -- ODK 2.4.4: the Amharic names when the Local Language is Amharic, the commodities for crop or
-     -- mixed farming, the livestock types for livestock farming, a land's certificate for an owner or a
+     -- ODK 2.4.4: the Amharic names when the Local Language is Amharic, the
+     -- livestock types for livestock farming (the commodities are not required: the form hides an other
+     -- farmer's crop section), a land's certificate for an owner or a
      -- tenant, and "another farmer in the household" of a household head. The names in the farmer's
      -- language are optional: 2.4.4 asks them only for a language that is neither empty nor Amharic,
      -- which one condition cannot say, and a migrated farmer without a language must not be held.
      'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic',
-     'commodities_past_two_years', 'livestock_types_owned', 'certificate_storage_id', 'other_farmer_in_household',
+     'livestock_types_owned', 'certificate_storage_id', 'other_farmer_in_household',
      -- the map pin of a farmer entered on the web; an ODK or imported record holds what its source asked.
      'farmer_latitude');
   IF found IS NOT NULL THEN

@@ -6786,8 +6786,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "endpoint": "values",
         "labelKey": "value_display",
         "valueKey": "value_code"
-       },
-       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.farming_type", "operator": "notContains", "value": "livestock"}}]}
+       }
       },
       {
        "widget": "multi-select",

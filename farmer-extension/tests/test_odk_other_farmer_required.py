@@ -37,3 +37,15 @@ def test_a_fin_stands_in_for_the_fayda_id():
 def test_the_map_pin_is_asked_of_a_farmer_entered_on_the_web_only():
     assert state("farmer_gps_location", "farmer_latitude", {}) == (True, True)
     assert state("farmer_gps_location", "farmer_latitude", {"import_source": "ODK"}) == (True, False)
+
+
+def test_the_commodities_are_not_required_because_no_one_condition_separates_the_farming_types():
+    # An ODK other farmer answers a farming type (crop or mixed) but is never sent crops, so no rule on
+    # the farming type can hold web crop and mixed farmers to the commodities and spare them. The form
+    # enforces it at the source for the head and hides it for other farmers.
+    from openg2p_registry_farmer_extension.register_domain.codelists import RENAMED
+
+    crop, mixed, livestock = (RENAMED["FARMING_TYPE"][key] for key in ("CROP", "MIXED", "LIVESTOCK"))
+    pieces = {crop[i:j] for i in range(len(crop)) for j in range(i + 1, len(crop) + 1)}
+    assert not [p for p in pieces if p in crop and p in mixed and p not in livestock]
+    assert state("farmer_socio_economic_health", "commodities_past_two_years", {"farming_type": crop})[1] is False
