@@ -142,10 +142,15 @@ def _coded_values():
     return module
 
 
-def test_the_fin_is_not_shown_on_any_screen():
-    """The FIN is kept for partners and the channels but hidden, whether a farmer has one or not."""
-    assert "fin" not in _shown()
-    assert "The FIN is not shown on any screen" in (CHECKS / "90_checks.sql").read_text(encoding="utf-8")
+def test_the_fin_is_shown_only_read_only_as_the_uid_in_identity():
+    """The FIN is kept for partners and the channels, never typed: the API field mapping shows it read-only
+    as the farmer's UID in the Identity section, and nowhere else."""
+    rows = definitions.sections()
+    showing = {key for key in rows if "fin" in _shown(key)}
+    assert showing == {"farmer_ids"}
+    (fin,) = [w for w in definitions.widgets(rows["farmer_ids"]["section_ui_schema"]) if w.get("widget-id") == "fin"]
+    assert fin["widget-readonly"] is True
+    assert "as the UID in the Identity section" in (CHECKS / "90_checks.sql").read_text(encoding="utf-8")
 
 
 def test_the_server_keeps_the_fin_to_12_digits_and_optional():
