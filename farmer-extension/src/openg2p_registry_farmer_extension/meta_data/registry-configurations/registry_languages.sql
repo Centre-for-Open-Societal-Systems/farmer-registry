@@ -866,7 +866,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "farmer_import_information": "Import Information",
  "ids_fan": "FAN",
  "ids_rid": "RID",
- "ids_uid": "UID (FIN)",
  "ids_farmer_odk_ack_id": "Farmer ODK ACK ID",
  "ids_member_odk_ack_id": "Member ODK ACK ID",
  "unit": "Land size unit",
