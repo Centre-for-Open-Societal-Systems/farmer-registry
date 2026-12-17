@@ -234,3 +234,13 @@ def test_each_other_farmer_keeps_every_answered_field_and_no_value_is_invented()
     assert only(second["farmer_identity"])["rid"] == "12345678901234567890123456789"
     assert only(second["farmer_household_lookup"])["relationship_to_head"] == "Son"
     assert only(second["farmer_personal_details"])["first_name_local"] == "Alpha"
+
+
+def test_an_other_farmer_who_is_a_wife_by_the_form_keeps_the_relationship_whatever_the_gender():
+    # New Dev scenario 3 answered "Wife" for a male other farmer: the answer is kept as the pack's code.
+    submission = household()
+    row = submission["other_farmers_in_hh"]["other_farmers_repeat"][0]
+    row["hh_member_basic_info"]["hh_member_personal_info"]["hh_member_gender"] = "male"
+    farmer = additional_farmers(submission)[0]
+    assert only(intake_sections(farmer)["farmer_household_lookup"])["relationship_to_head"] == "Wife - Head"
+    assert intake_sections(submission)["hh_members"][1]["relationship_to_the_head"] == "Wife - Head"
