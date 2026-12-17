@@ -696,10 +696,10 @@ BEGIN
      'knows_exact_birth_date', 'farmer_geo_hierarchy', 'mother_tongue', 'gender',
      'farming_type', 'marital_status', 'education_level', 'income_sources', 'land_kebele',
      'access_to_finance', 'has_personal_phone',
-     -- ODK 2.4.4 requires a phone (the primary or the other number) and the farmer's location; the
-     -- location's checked field is the pinned latitude (farmer_latitude), as the map writes three.
-     -- The Local Language is optional in 2.4.4, so it is not here.
-     'phones_table', 'farmer_latitude');
+     -- ODK 2.4.4 requires a phone (the primary or the other number). The pinned latitude is required
+     -- by a rule below (only for a farmer entered on the web). The Local Language is optional in
+     -- 2.4.4, so it is not here.
+     'phones_table');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields that the ODK form does not require are required in the section metadata: %', found;
   END IF;
@@ -716,7 +716,9 @@ BEGIN
      -- language are optional: 2.4.4 asks them only for a language that is neither empty nor Amharic,
      -- which one condition cannot say, and a migrated farmer without a language must not be held.
      'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic',
-     'commodities_past_two_years', 'livestock_types_owned', 'certificate_storage_id', 'other_farmer_in_household');
+     'commodities_past_two_years', 'livestock_types_owned', 'certificate_storage_id', 'other_farmer_in_household',
+     -- the map pin of a farmer entered on the web; an ODK or imported record holds what its source asked.
+     'farmer_latitude');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields with a "require" rule that the ODK form has no counterpart for: %', found;
   END IF;
