@@ -210,8 +210,6 @@ BEGIN
     ('farmer_identity', 'foundational_id'),
     ('farmer_identity', 'rid'),
     ('farmer_ids', 'pula_id'),
-    ('farmer_ids', 'fin'),
-    ('farmer_ids', 'odk_member_id'),
     ('farmer_import_information', 'import_source'),
     ('farmer_land_summary', 'total_land_area'),
     ('farmer_enumerator', 'enumerator_name')
@@ -612,20 +610,14 @@ BEGIN
     RAISE EXCEPTION 'The Fayda ID must take a 16-digit FAN only: %', found;
   END IF;
 
-  -- FIN and its status, description and expiry date: kept, and never typed (the FIN's 12-digit rule is on
-  -- the server, coded_values.fin_problem). The FIN itself is shown read-only as the farmer's UID in the
-  -- Identity section (farmer_ids), and its Fayda check result (status, description, as NIDP writes them)
-  -- read-only in National ID Information, as the API field mapping asks; nowhere else.
+  -- FIN and its status, description and expiry date: kept, never shown (the
+  -- FIN's 12-digit rule is on the server, coded_values.fin_problem).
   SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
   FROM public.g2p_register_sections s,
     jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@.widget != null && (@."widget-id" like_regex "^fin(_status|_description|_expiry_date)?$"
-                                                          || @."column-key" like_regex "^fin(_status|_description|_expiry_date)?$"
-                                                          || @."widget-data-path" like_regex "[.]fin(_status|_description|_expiry_date)?$"))') w
-  WHERE NOT ((w->>'widget-readonly')::boolean IS TRUE
-             AND ((s.section_id = 'farmer_ids' AND w->>'widget-id' = 'fin')
-                  OR (s.section_id = 'farmer_identity' AND w->>'widget-id' IN ('national_id_fin_status', 'national_id_fin_description'))));
+                                                          || @."column-key" like_regex "^fin(_status|_description|_expiry_date)?$"))') w;
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'The FIN is shown only read-only, as the UID in the Identity section: %', found;
+    RAISE EXCEPTION 'The FIN is not shown on any screen: %', found;
   END IF;
 
   -- Phone number: an Ethiopian mobile number (register-metadata/g2p_register_sections.sql).

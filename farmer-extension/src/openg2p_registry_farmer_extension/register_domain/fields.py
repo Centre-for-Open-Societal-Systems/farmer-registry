@@ -85,9 +85,6 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # the Pula (Mavuno) ID, for a later Pula update to the same farmer.
         "rid": (String, str),
         "odk_farmer_id": (String, str),
-        # The Gen1 Member ODK ACK ID of a farmer who was also listed as another farmer's household member
-        # (Identity section); set by the migration. A household member row keeps its own odk_member_id.
-        "odk_member_id": (String, str),
         "pula_id": (String, str),
         # The identifier the farmer had in an earlier system, carried over by the
         # migration; shown read-only in the data migration section (register-metadata/g2p_register_sections.sql).
