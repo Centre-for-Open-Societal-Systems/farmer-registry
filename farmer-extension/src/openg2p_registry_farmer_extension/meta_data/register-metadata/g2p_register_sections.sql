@@ -1497,8 +1497,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-data-path": "52979fdd-220c-48dd-8de0-0a434e786427.records",
        "widget-data-columns": [
-        {"widget": "text", "column-key": "first_name", "widget-type": "input", "widget-label": "first_name_eng", "widget-readonly": true, "widget-data-path": "first_name"},
-        {"widget": "text", "column-key": "middle_name", "widget-type": "input", "widget-label": "fathers_name_eng", "widget-readonly": true, "widget-data-path": "middle_name"},
+        {"widget": "select", "column-key": "relationship_to_the_head", "widget-type": "input", "widget-label": "relationship_to_the_head", "widget-readonly": true, "widget-data-path": "relationship_to_the_head", "widget-data-source": {"type": "api", "method": "POST", "params": {"attribute_id": "RELATIONSHIP_TO_HEAD"}, "service": "attributes", "endpoint": "values", "labelKey": "value_display", "valueKey": "value_code"}},
         {"widget": "date", "column-key": "registration_date", "widget-type": "input", "widget-label": "registration_date", "widget-readonly": true, "widget-data-path": "registration_date", "widget-data-format": {"dateFormat": "DD/MM/YYYY"}}
        ],
        "widget-data-operations": {"add": false, "edit": false, "remove": false}
