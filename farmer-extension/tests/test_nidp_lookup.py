@@ -110,8 +110,10 @@ class NidpLookupTest(unittest.TestCase):
         self.assertEqual(self.stored, [{'name': 'fayda_photo.jpg', 'type': 'image/jpeg', 'data': 'aGk='}])
 
     def test_amharic_speaker_gets_local_names(self):
+        # The names in the farmer's language are in the Local Language (ODK first_name_other), which the
+        # form asks in Location Information; the mother tongue (language_spoken) does not decide it.
         value = sections()
-        value['farmer_personal_details'][0]['language_spoken'] = 'Amharic'
+        value['farmer_location'] = [{'local_language': 'Amharic'}]
         personal = self.run_lookup((200, answer()), value=value)['farmer_personal_details'][0]
         self.assertEqual((personal['first_name_local'], personal['last_name_local'],
                           personal['local_name_from_fayda']), ('አበበ', 'አለሙ', True))

@@ -127,7 +127,7 @@ def plan(kind: str, row: Mapping[str, Any], entry: Mapping[str, Any] | None, pro
         return {"fayda_validated": False, "fayda_response": lookup.NIDP_ERROR, "enrichment_status": "FAILED",
                 "enrichment_remark": f"Fayda: no answer, to be retried ({problem[:200]})"}, None
 
-    verdict, values, photo, detail = lookup._read(entry, value, str(row.get("language_spoken") or ""), today)
+    verdict, values, photo, detail = lookup._read(entry, value, str(row.get("local_language") or ""), today)
     fan = values.get("foundational_id", "")
     if verdict == "verified" and fan != value:
         other = holder(fan)

@@ -180,12 +180,12 @@ LOCAL_NAME_LABELS = {
 def local_name_problems(record: dict) -> list[str]:
     """The farmer's own-language names without a language, or not in their
     language's script."""
-    if "language_spoken" in record and not record.get("language_spoken") and any(
+    if "local_language" in record and not record.get("local_language") and any(
         str(record.get(field) or "").strip() for field in LOCAL_NAME_LABELS
     ):
         return [("Farmer's language: the name is entered in the farmer's language, but no language is chosen. "
                  "Choose the language it is written in.")]
-    language = ETHIOPIC_SCRIPT_LANGUAGES.get(record.get("language_spoken") or "")
+    language = ETHIOPIC_SCRIPT_LANGUAGES.get(record.get("local_language") or "")
     if not language:
         return []
     return [

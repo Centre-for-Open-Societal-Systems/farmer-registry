@@ -122,17 +122,17 @@ def test_farmer_search_text_is_ids_and_names_only():
 
 
 def test_local_name_in_a_geez_language_must_be_geez():
-    assert derived.local_name_problems({"language_spoken": "Amharic", "first_name_local": "አበበ"}) == []
-    problem, = derived.local_name_problems({"language_spoken": "Tigrinya", "first_name_local": "Abebe"})
+    assert derived.local_name_problems({"local_language": "Amharic", "first_name_local": "አበበ"}) == []
+    problem, = derived.local_name_problems({"local_language": "Tigrinya", "first_name_local": "Abebe"})
     assert problem.startswith("First name (farmer's language): Tigrinya is written in Ethiopic (Ge'ez) script")
 
 
 def test_local_name_in_a_latin_language_is_kept_as_typed():
-    assert derived.local_name_problems({"language_spoken": "Afaan Oromoo", "first_name_local": "Caaltuu"}) == []
+    assert derived.local_name_problems({"local_language": "Afaan Oromoo", "first_name_local": "Caaltuu"}) == []
 
 
 def test_local_name_needs_its_language():
-    problem, = derived.local_name_problems({"language_spoken": None, "first_name_local": "Caaltuu"})
+    problem, = derived.local_name_problems({"local_language": None, "first_name_local": "Caaltuu"})
     assert problem.startswith("Farmer's language: the name is entered in the farmer's language, but no language is chosen")
 
 

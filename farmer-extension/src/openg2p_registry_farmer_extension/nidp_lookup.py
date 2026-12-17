@@ -289,7 +289,7 @@ def _check(sections: dict, fayda_id: str, store, held_by, env, transport, sleep,
         _apply(sections, {**unverified, "fayda_response": NIDP_ERROR}, None, None)
         return "FAILED", f"Fayda: no answer, to be retried ({error})"
 
-    language = str(_first(sections, PERSONAL).get("language_spoken") or "")
+    language = str(_first(sections, "farmer_location").get("local_language") or "")
     verdict, values, photo, detail = _read(entry, fayda_id, language, today)
     fan = values.get("foundational_id", "")
     if verdict == "verified" and fan != fayda_id and held_by:
