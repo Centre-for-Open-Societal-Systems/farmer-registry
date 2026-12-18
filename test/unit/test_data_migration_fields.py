@@ -263,3 +263,12 @@ def test_the_gen1_farmer_id_is_kept_for_reference():
     widget = next(w for w in _widgets(ui) if w.get("widget-id") == "legacy_farmer_id")
     assert widget["widget-readonly"] is True and widget["widget-data-path"] == f"{FARMER}.legacy_farmer_id"
     assert definitions.translations()["legacy_farmer_id"] == "Legacy Farmer Id"
+
+
+def test_a_changed_rid_clears_the_rids_validated_and_response_with_its_other_details():
+    """The trigger that resets the Fayda status on an ID change must reset every RID column the form shows."""
+    sql = (EXT / "data_migrations/67_fayda_id_changed.sql").read_text(encoding="utf-8")
+    block = sql[sql.index("IF rid_changed THEN"):sql.index("END IF;", sql.index("IF rid_changed THEN"))]
+    for column in ("rid_status", "rid_description", "rid_expiry_date", "rid_validated", "rid_response"):
+        assert f"NEW.{column} := NULL;" in block, column
+        assert f"'{column}'" in sql, column
