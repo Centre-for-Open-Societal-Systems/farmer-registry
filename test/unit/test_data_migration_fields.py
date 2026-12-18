@@ -272,3 +272,12 @@ def test_a_changed_rid_clears_the_rids_validated_and_response_with_its_other_det
     for column in ("rid_status", "rid_description", "rid_expiry_date", "rid_validated", "rid_response"):
         assert f"NEW.{column} := NULL;" in block, column
         assert f"'{column}'" in sql, column
+
+
+def test_is_orphan_is_a_read_only_column_of_the_lands_table():
+    """Shown in the Lands table, not as a separate field beside it."""
+    ui = _section("farmer_lands")[3]
+    tables = [w for w in _widgets(ui) if w["widget"] == "dialog-table"]
+    column = next(c for c in tables[0]["widget-data-columns"] if c["column-key"] == "is_orphan")
+    assert column["widget-readonly"] is True
+    assert "lands_is_orphan" not in {w.get("widget-id") for w in _widgets(ui)}
