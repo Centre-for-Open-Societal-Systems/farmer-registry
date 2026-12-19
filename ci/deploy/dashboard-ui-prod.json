@@ -1,0 +1,12 @@
+{
+  "component": "farmer-registry-dashboard-ui",
+  "sourceRepository": "https://github.com/Centre-for-Open-Societal-Systems/oan_farmerregistry_dashboard.git",
+  "sourceBranch": "main",
+  "chart": {
+    "name": "farmer-registry-dashboard",
+    "version": "0.1.2",
+    "url": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/59f9fd3136f1964732f7c35a2c74144ae41c9532/repository/farmer-registry-dashboard-0.1.2.tgz",
+    "sha256": "fcc6601971378fb166df86424c4b96b0831e7f64acf84d17af3dd544ae8f6c79"
+  },
+  "enabled": false
+}

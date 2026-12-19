@@ -9,7 +9,10 @@
 # Stops when: an archive or values file differs from its pinned sha256; the chart's source annotations differ from the
 # pin (oan_chart.py verify); lint or render fails; a web address is not <name>-oan.<baseDomain> (oan-helm's own check at
 # the pinned commit); a staging or dev host is rendered; or a Farmer Registry image is not pinned by digest under the
-# pinned chart version. Images of the OpenG2P platform subchart that are not pinned by digest are listed, not refused.
+# pinned chart version; or the dashboard API differs from ci/deploy/dashboard-api-prod.json (dashboard_api_prod.py);
+# or the dashboard UI release differs from ci/deploy/dashboard-ui-prod.json (dashboard_ui_prod.py: its chart by sha256
+# always; when enabled, its render with helm/environments/prod/farmer-dashboard.yaml, as deploy-prod-dashboard-ui.sh).
+# Images of the OpenG2P platform subchart that are not pinned by digest are listed, not refused.
 set -euo pipefail
 export DELIVERY_ENVIRONMENT=prod
 PY=${PYTHON:-python3}
@@ -45,6 +48,11 @@ for layer in farmer-location farmer-dci-signing farmer-identity; do  # the order
   flags+=(-f "helm/environments/prod/$layer.yaml")
   echo "   helm/environments/prod/$layer.yaml"
 done
+# The dashboard API layer, last, as deploy-prod.sh adds it.
+$PY ci/deploy/dashboard_api_prod.py check
+$PY ci/deploy/dashboard_api_prod.py values "$work/values/dashboard-api.yaml"
+flags+=(-f "$work/values/dashboard-api.yaml")
+echo "   ci/deploy/dashboard-api-prod.json"
 
 echo "== lint and render"
 helm lint "$chart" "${flags[@]}" > "$work/lint.txt" || { cat "$work/lint.txt" >&2; exit 1; }
@@ -62,11 +70,15 @@ if grep -noiE '[a-z0-9.-]*(oanstaging\.com|\.development\.)[a-z0-9.-]*' "$work/r
   exit 1
 fi
 
+echo "== dashboard API"
+$PY ci/deploy/dashboard_api_prod.py check-render "$work/render.yaml"
+
 echo "== images"
 grep -oE 'image: *"?[^" ]+' "$work/render.yaml" | sed -E 's/^image: *"?//' | sort -u > "$work/images.txt"
 farmer=$(grep '/eoan/farmer-registry/' "$work/images.txt" || true)
 [ -n "$farmer" ] || { echo "STOP: no Farmer Registry image rendered" >&2; exit 1; }
-bad=$(printf '%s\n' "$farmer" | grep -vE ":$version@sha256:[0-9a-f]{64}$" || true)
+# The dashboard API has its own version (promoted from dashboard-api main); check-render above held it to its pin.
+bad=$(printf '%s\n' "$farmer" | grep -v '/eoan/farmer-registry/dashboard-api@sha256:' | grep -vE ":$version@sha256:[0-9a-f]{64}$" || true)
 if [ -n "$bad" ]; then
   echo "STOP: Farmer Registry images not pinned by digest under $version:" >&2
   printf '   %s\n' $bad >&2
@@ -77,5 +89,17 @@ others=$(grep -v '/eoan/farmer-registry/' "$work/images.txt" | grep -v '@sha256:
 if [ -n "$others" ]; then
   echo "   WARNING: platform images not pinned by digest (OpenG2P subchart):"
   printf '     %s\n' $others
+fi
+echo "== dashboard UI (release farmer-registry-dashboard)"
+$PY ci/deploy/dashboard_ui_prod.py check
+read -r ui_url ui_sha ui_version < <($PY ci/deploy/dashboard_ui_prod.py chart | tr -d '\r')
+fetch "$ui_url" "$ui_sha" "$work/farmer-registry-dashboard-$ui_version.tgz"
+echo "   farmer-registry-dashboard $ui_version (sha256 ok)"
+if [ "$($PY ci/deploy/dashboard_ui_prod.py enabled | tr -d '\r')" = true ]; then
+  $PY ci/deploy/dashboard_ui_prod.py values "$work/values/dashboard-ui-image.yaml"
+  helm template farmer-registry-dashboard "$work/farmer-registry-dashboard-$ui_version.tgz" -n farmer \
+    -f helm/environments/prod/farmer-dashboard.yaml -f "$work/values/dashboard-ui-image.yaml" > "$work/render-ui.yaml"
+  sh "$work/install/hosts-check.sh" < "$work/render-ui.yaml"
+  $PY ci/deploy/dashboard_ui_prod.py check-render "$work/render-ui.yaml"
 fi
 echo "PASS: prod pin $version renders for ATI with pinned values and digest-pinned Farmer Registry images"
