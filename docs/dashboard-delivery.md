@@ -59,3 +59,11 @@ approved viewer account. The UI's header links back to that central portal.
 The dashboard UI permits its first installation explicitly. It still requires
 matching hook rehearsal evidence and the API dependency to deploy successfully;
 no existing release is adopted or replaced by another owner.
+
+## Prod
+
+Prod (ATI) takes the dashboard API image promoted from dashboard-api `main`, by digest, through the gated operator
+job: see [dashboard API on prod](operations/dashboard-api-production.md).
+
+The dashboard UI (its own release `farmer-registry-dashboard`) follows the same path from `main` of
+oan_farmerregistry_dashboard, after the API: see [dashboard UI on prod](operations/dashboard-ui-production.md).

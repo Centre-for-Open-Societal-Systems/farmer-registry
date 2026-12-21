@@ -1,0 +1,6 @@
+{
+  "component": "farmer-registry-dashboard-api",
+  "sourceRepository": "https://github.com/Centre-for-Open-Societal-Systems/farmer-registry-dashboard-api.git",
+  "sourceBranch": "main",
+  "enabled": false
+}
