@@ -13,7 +13,7 @@ from contextvars import ContextVar
 MIGRATION_FORM_ID = "2435238a-43be-4547-87a1-711206444afd"
 # Asked as on Farmer registration: required on both forms.
 UNCHANGED = frozenset({"consent_form"})
-# True while a section of the data migration form is saved (household_intake.py).
+# True while a section of the data migration form is saved or validated (household_intake.py).
 on_migration_form = ContextVar("oan_migration_form_save", default=False)
 
 

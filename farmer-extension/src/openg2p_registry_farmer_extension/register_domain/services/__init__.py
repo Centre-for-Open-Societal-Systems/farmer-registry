@@ -110,7 +110,8 @@ class WidgetRuleValidation:
             async with _reworded(messages):
                 await super().validate_domain_attributes(checked_records)
         field_rules = rules.get(registers.get(self.register_mnemonic()), {})
-        if on_migration_form.get():  # nothing is required on the data migration form (migration_form.py)
+        relaxed = on_migration_form.get()  # nothing is required on the data migration form (migration_form.py)
+        if relaxed:
             field_rules = {field: {k: v for k, v in rule.items() if k != "required"} for field, rule in field_rules.items()}
         problems: list[str] = []
         if field_rules:
@@ -123,7 +124,7 @@ class WidgetRuleValidation:
             # The coded fields against their Master Data lists; for the Farmer
             # also the location against Master Data's and a Fayda ID for
             # "Has national ID: Yes" (coded_values.py).
-            problems += await coded_value_problems(records, say, self.register_mnemonic())
+            problems += await coded_value_problems(records, say, self.register_mnemonic(), require_fayda=not relaxed)
         if not problems and type(self)._checks_fayda_id:
             # The same Fayda ID or Fayda registration ID (RID) on another
             # farmer (form_integrity.py), said by the field's label instead of

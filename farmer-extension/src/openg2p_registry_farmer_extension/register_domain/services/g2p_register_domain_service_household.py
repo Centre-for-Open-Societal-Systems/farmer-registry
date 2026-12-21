@@ -41,8 +41,7 @@ class G2PRegisterDomainServiceHousehold(G2PRegisterDomainService):
             relaxed = on_migration_form.get()  # nothing is required on the data migration form
             if not relaxed:
                 self._validate_required(record)
-            if not relaxed or not any(is_blank(record.get(field)) for field in _REQUIRED_FIELDS):
-                self._validate_household_size(record)
+            self._validate_household_size(record, relaxed=relaxed)
             await self._validate_members_against_size(record)
 
     def _validate_required(self, record: dict) -> None:
@@ -54,7 +53,7 @@ class G2PRegisterDomainServiceHousehold(G2PRegisterDomainService):
         if missing:
             validation_error(f"Required household fields missing: {', '.join(missing)}")
 
-    def _validate_household_size(self, record: dict) -> None:
+    def _validate_household_size(self, record: dict, relaxed: bool = False) -> None:
         size_of_group = as_int(record.get("size_of_group"))
         male = as_int(record.get("number_of_male_members"))
         female = as_int(record.get("number_of_female_members"))
@@ -63,25 +62,26 @@ class G2PRegisterDomainServiceHousehold(G2PRegisterDomainService):
             ("number_of_male_members", male),
             ("number_of_female_members", female),
         ):
+            if relaxed and is_blank(record.get(label)):
+                continue
             if value is None:
                 validation_error(f"{label} must be a whole number")
             if value < 0:
                 validation_error(f"{label} must not be negative")
-        if size_of_group < 1:
+        if size_of_group is not None and size_of_group < 1:
             validation_error("size_of_group must be at least 1")
         # Same rule as utils/household_roster: members whose gender is OTHERS or
         # UNKNOWN count toward the size but toward neither tally.
-        if male + female > size_of_group:
+        if None not in (size_of_group, male, female) and male + female > size_of_group:
             validation_error(
                 "number_of_male_members + number_of_female_members must not exceed size_of_group"
             )
-
         children = as_int(record.get("number_of_children"))
-        if children is not None and (children < 0 or children > size_of_group):
+        if children is not None and (children < 0 or (size_of_group is not None and children > size_of_group)):
             validation_error("number_of_children must be between 0 and size_of_group")
 
         elderly = as_int(record.get("number_of_elderly_members"))
-        if elderly is not None and (elderly < 0 or elderly > size_of_group):
+        if elderly is not None and (elderly < 0 or (size_of_group is not None and elderly > size_of_group)):
             validation_error("number_of_elderly_members must be between 0 and size_of_group")
 
     async def _validate_members_against_size(self, record: dict) -> None:

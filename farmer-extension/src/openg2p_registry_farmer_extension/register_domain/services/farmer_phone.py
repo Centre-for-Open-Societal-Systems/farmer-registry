@@ -26,12 +26,12 @@ class FarmerPhoneService(Derivations, G2PRegisterDomainService):
         await self.derive(records)
         primaries, numbers = 0, set()
         for record in records:
+            if record.get("is_primary"):
+                primaries += 1
             if is_blank(record.get("phone_number")):
                 if on_migration_form.get():  # optional on the data migration form (migration_form.py)
                     continue
                 validation_error("Phone number: a row has no number. Enter the number, or remove the row.")
-            if record.get("is_primary"):
-                primaries += 1
             if record["phone_number"] in numbers:
                 validation_error("Phone number: the same number is listed twice. Keep one row for it and remove the other.")
             numbers.add(record["phone_number"])
