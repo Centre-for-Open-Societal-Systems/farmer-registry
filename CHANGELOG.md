@@ -19,6 +19,12 @@ the git log and the pull requests.
 
 ### Changed
 
+- UI findings on the Farmer forms (both intake forms and the record): Personal Information shows the names on one
+  row and gender, birth date, age and the phone question on a second, so the labels are no longer cut off; the
+  questions read short (Marital status, Education level, Sources of income, Commodities (past 2 years), Livestock
+  owned, Knows exact birth date, Has a personal phone) and "Middle name" reads "Father's name"; numbers start at the
+  left as text does; the phone dialog shows the international number and the date collected only once they have a
+  value; National ID Information no longer prints "Farmer photo" beside the photo.
 - Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. The Ethiopian calendar fields on the
   forms fill as the date is picked, not only after saving. Stored values do not change.
 - The farmer photo is in National ID Information, below the FAN and RID, on both Farmer intake forms. The
