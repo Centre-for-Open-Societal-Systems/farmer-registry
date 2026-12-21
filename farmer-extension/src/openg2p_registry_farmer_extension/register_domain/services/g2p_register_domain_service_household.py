@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from .domain_validation_utils import as_int, fallback_record_name, is_blank, validation_error
+from .migration_form import on_migration_form
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -37,8 +38,11 @@ class G2PRegisterDomainServiceHousehold(G2PRegisterDomainService):
             # must not be asked for Size of Group.
             if not any(field in record for field in _INFO_FIELDS):
                 continue
-            self._validate_required(record)
-            self._validate_household_size(record)
+            relaxed = on_migration_form.get()  # nothing is required on the data migration form
+            if not relaxed:
+                self._validate_required(record)
+            if not relaxed or not any(is_blank(record.get(field)) for field in _REQUIRED_FIELDS):
+                self._validate_household_size(record)
             await self._validate_members_against_size(record)
 
     def _validate_required(self, record: dict) -> None:

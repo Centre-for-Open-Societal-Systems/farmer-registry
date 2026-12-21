@@ -376,6 +376,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
                 for field in dropped:
                     record.pop(field, None)
         from .intake_context import current_intake
+        from .migration_form import MIGRATION_FORM_ID, on_migration_form
 
         # Core keeps a chosen parent link when a save sends it blank (its
         # resolve_link_internal_record_id: "a blank or omitted link keeps a
@@ -388,6 +389,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
                                                       section_register_id)
         platform_save = super().save_intake_form_submission_with_session
         token = current_intake.set((session, submission_id))
+        relaxed = on_migration_form.set(str(form_id) == MIGRATION_FORM_ID)
         gate = unattended.set(worker_save)
         try:
             if not (worker_save and submission_id):
@@ -451,6 +453,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
                     return await save(kept)
         finally:
             current_intake.reset(token)
+            on_migration_form.reset(relaxed)
             unattended.reset(gate)
 
 async def _form_master_data(session, submission_id, farmer, members, say) -> tuple[bool, list[str]]:

@@ -15,6 +15,7 @@ from .g2p_register_domain_service_land import G2PRegisterDomainServiceLand
 from .g2p_register_domain_service_membership_details import G2PRegisterDomainServiceMembershipDetails
 from .g2p_register_domain_service_poverty_score import G2PRegisterDomainServicePovertyScore
 from .g2p_intake_form_data_service_farmer import G2PFarmerIntakeFormDataService
+from .migration_form import on_migration_form
 from .domain_validation_utils import (
     validation_error,
 )
@@ -109,6 +110,8 @@ class WidgetRuleValidation:
             async with _reworded(messages):
                 await super().validate_domain_attributes(checked_records)
         field_rules = rules.get(registers.get(self.register_mnemonic()), {})
+        if on_migration_form.get():  # nothing is required on the data migration form (migration_form.py)
+            field_rules = {field: {k: v for k, v in rule.items() if k != "required"} for field, rule in field_rules.items()}
         problems: list[str] = []
         if field_rules:
             for record in records:

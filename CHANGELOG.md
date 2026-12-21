@@ -19,6 +19,12 @@ the git log and the pull requests.
 
 ### Changed
 
+- The Farmer registration (data migration) form asks nothing as required except the farmer's data consent: no
+  field, table or table column is required, and no rule makes one required, on save, Next and Submit. The server's
+  own required rules are skipped for its saves too: required table columns (phone number, land ownership, crop
+  commodity, livestock type and count, member names), the household size and member counts, a phone row's number
+  and a member's relationship to the head; the household size checks run once size, male and female are all
+  given (migration_form.py's on_migration_form). Farmer registration keeps every rule.
 - UI findings on the Farmer forms (both intake forms and the record): Personal Information has three columns, not
   four (English names, then gender and birth date; Amharic names, then the Ethiopian date and age; the names in the
   farmer's language, then the phone question), so the labels are no longer cut off; the
