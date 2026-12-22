@@ -34,7 +34,8 @@ BEGIN
                    'action_label', 'search_placeholder', 'select_record_label')
     AND kv.value !~ '^[a-z]+(_[a-z]+)*_document_[1-5]$'
     AND v.txt <> 'DD/MM/YYYY'
-    AND NOT (s.section_id = 'farmer_data_migration' AND kv.key = 'widget-label'
+    -- PSUT is the Gen 1 ID type's own name (data migration fields, and the Identity section's IDs).
+    AND NOT (s.section_id IN ('farmer_data_migration', 'farmer_ids') AND kv.key = 'widget-label'
              AND kv.value = 'psut' AND v.txt = 'PSUT')
     AND (v.txt ~ '_' OR v.txt ~ '^[A-Z][A-Z0-9 /-]{3,}$');
   IF found IS NOT NULL THEN
@@ -225,7 +226,7 @@ BEGIN
   -- old wording.
   SELECT string_agg(k, ', ' ORDER BY k) INTO found
   FROM (VALUES
-    ('other_land_owner', 'Another land owner in the household'),
+    ('other_land_owner', 'Other land owner'),
     ('total_land_crop_sharing_area', 'Crop-sharing or other land (ha)'),
     ('Intake Form', 'Intake form'),
     ('skipped', 'Not needed (decided by another approver)'),

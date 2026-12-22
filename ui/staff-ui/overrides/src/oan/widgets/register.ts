@@ -4,11 +4,13 @@ import { AGE_FROM_BIRTH_DATE_WIDGET, AgeFromBirthDateWidget } from './AgeFromBir
 import { DOCUMENT_SLOT_VARIANT, DOCUMENTS_VARIANT, DocumentsWidget } from './DocumentsWidget';
 import { EnumeratorPositionWidget } from './EnumeratorPositionWidget';
 import { FAYDA_ID_WIDGET, FaydaIdWidget } from './FaydaIdWidget';
+import { EthiopianTwinWidget } from './EthiopianTwinWidget';
 import { FileCellWidget } from './FileCellWidget';
 import { FARMER_PHOTO_VARIANT, FarmerPhotoWidget } from './FarmerPhotoWidget';
 import { GeoPointWidget } from './GeoPointWidget';
 import { LAND_ACTIONS_VARIANT, LandActionsWidget } from './LandActionsWidget';
 import { LAND_CERTIFICATE_VARIANT, LandCertificateWidget } from './LandCertificateWidget';
+import { LAND_KEBELE_VARIANT, LandKebeleWidget } from './LandKebeleWidget';
 import { LocalNameWidget } from './LocalNameWidget';
 import { PARCEL_SHAPE_VARIANT, ParcelShapeWidget } from './ParcelShapeWidget';
 import { installCalendarPopupPlacement } from './calendarPopup';
@@ -44,13 +46,14 @@ function FileOrVariant(props: Props) {
 
 widgetRegistry.register({ widget: 'file', component: FileOrVariant });
 
-// Dates use upstream's date widget, set to the Ethiopian calendar in metadata
-// ("widget-data-format": {"calendar": "ethiopic"}, register-metadata/g2p_register_sections.sql).
+// Dates use upstream's date widget, set to the Gregorian calendar in metadata
+// ("widget-data-format": {"calendar": "gregory"}, register-metadata/g2p_register_sections.sql).
 
 // OAN's own widget types. A widget with an object "widget-data-path" saves
 // every field it names (sectionSnapshot.ts), so each of these saves its pair
 // or set of fields with the section. A table cell widget gets the cell value
 // and onChange from the table.
+widgetRegistry.register({ widget: 'oan-ethiopian-twin', component: EthiopianTwinWidget as never });
 widgetRegistry.register({ widget: 'oan-file-cell', component: FileCellWidget as never });
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
 widgetRegistry.register({ widget: 'oan-enumerator-position', component: EnumeratorPositionWidget as never });
@@ -59,10 +62,12 @@ widgetRegistry.register({ widget: 'oan-local-name', component: LocalNameWidget a
 // Lands table cells drawn in the table as well as in the row's dialog: the table
 // renders a cell's widget only for "select" and "parent-lookup" columns, so these
 // are parent-lookup variants. The parcel shape (View map), the certificate
-// (Preview, and the file cell in the dialog) and the Actions column (Validate).
+// (Preview, and the file cell in the dialog), the kebele (the farmer's woreda's kebeles from Master Data)
+// and the Actions column (Validate).
 const PARENT_LOOKUP_VARIANTS: Record<string, ComponentType<any>> = {
     [PARCEL_SHAPE_VARIANT]: ParcelShapeWidget,
     [LAND_CERTIFICATE_VARIANT]: LandCertificateWidget,
+    [LAND_KEBELE_VARIANT]: LandKebeleWidget,
     [LAND_ACTIONS_VARIANT]: LandActionsWidget,
 };
 
