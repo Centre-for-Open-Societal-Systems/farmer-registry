@@ -21,6 +21,14 @@ from sqlalchemy import JSON, Boolean, Date, DateTime, Float, Integer, Numeric, S
 # register mnemonic -> {field: (column type, python type)}
 OAN_FIELDS: dict[str, dict[str, tuple]] = {
     "Farmer": {
+        # Typed when the dropdown's Other is chosen (shown and required with it, section metadata).
+        "relationship_to_head_other": (String, str),
+        "gender_other": (String, str),
+        "farming_type_other": (String, str),
+        "marital_status_other": (String, str),
+        "education_level_other": (String, str),
+        "commodities_past_two_years_other": (String, str),
+        "livestock_types_owned_other": (String, str),
         # Multi-answer source questions use native JSON lists and MultiSelectWidget.
         # Legacy singular columns remain available for existing consumers.
         "income_sources": (JSON, list[str]),
@@ -199,6 +207,10 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # G2PRegisterAuthentication mixin on the Farmer model (models/).
     },
     "HouseholdMember": {
+        # Typed when the dropdown's Other is chosen (shown and required with it, section metadata).
+        "prefix_other": (String, str),
+        "relationship_to_the_head_other": (String, str),
+        "gender_other": (String, str),
         "odk_member_id": (String, str),  # the ODK Member ID, as an attribute
         # The member's Fayda FIN (12 digits): the Fayda ID (foundational_id) takes the
         # FAN only, so a FIN sent by a partner or carried over by the migration is kept
@@ -228,6 +240,9 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "other_farmer_in_household": (Boolean, bool),
     },
     "Land": {
+        # Typed when the dropdown's Other is chosen (shown and required with it, section metadata).
+        "land_ownership_type_other": (String, str),
+        "farming_type_other": (String, str),
         "land_id": (String, str),  # farmer-assigned or external parcel identifier
         "remark": (Text, str),
         "land_kebele": (String, str),
@@ -245,12 +260,23 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "nrlais_response": (Text, str),
     },
     "Crop": {
+        # Typed when the dropdown's Other is chosen (shown and required with it, section metadata).
+        "commodity_other": (String, str),
+        "season_other": (String, str),
+        "disease_type_other": (String, str),
+        "water_sources_other": (String, str),
         "water_sources": (JSON, list[str]),
         "planted_date_ec": (String, str),  # Ethiopian calendar twin of planted_date
         "is_diseased": (Boolean, bool),
         "disease_type": (JSON, list[str]),  # INFESTATION_AGENT list
     },
     "Livestock": {
+        # Typed when the dropdown's Other is chosen (shown and required with it, section metadata).
+        "livestock_type_other": (String, str),
+        "water_sources_other": (String, str),
+        "livestock_system_other": (String, str),
+        "season_other": (String, str),
+        "disease_type_other": (String, str),
         "water_sources": (JSON, list[str]),
         "gender": (String, str),  # attribute lookups
         "body_condition": (String, str),
@@ -262,6 +288,12 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "disease_type": (JSON, list[str]),
     },
     "FarmInputs": {
+        # Typed when the dropdown's Other is chosen (shown and required with it, section metadata).
+        "machinery_types_other": (String, str),
+        "finance_access_types_other": (String, str),
+        "water_sources_other": (String, str),
+        "irrigation_type_other": (String, str),
+        "livestock_water_sources_other": (String, str),
         "water_sources": (JSON, list[str]),
         "livestock_water_sources": (JSON, list[str]),
         "machinery_types": (JSON, list[str]),
@@ -278,6 +310,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "amount_improved_seed_utilized": (Numeric(12, 3), float),
     },
     "FarmerPhone": {
+        # Typed when the dropdown's Other is chosen (shown and required with it, section metadata).
+        "phone_type_other": (String, str),
         # Whether the number is the farmer's own phone (yes for a primary or
         # secondary number from ODK, no for an "other" one, someone else's).
         # The farmer's has_personal_phone follows it (derivations.py).
@@ -287,6 +321,9 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "date_collected": (Date, date),
     },
     "MembershipDetails": {
+        # Typed when the dropdown's Other is chosen (shown and required with it, section metadata).
+        "primary_commodity_other": (String, str),
+        "farmer_cluster_role_other": (String, str),
         "primary_commodity": (String, str),  # attribute lookup: the cluster's focal commodity
     },
 }

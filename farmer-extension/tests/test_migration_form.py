@@ -62,3 +62,27 @@ def test_farmer_registration_and_the_stored_schema_are_left_unchanged():
     assert m.for_form(REGISTRATION_FORM_ID, schema) is schema
     m.for_form(m.MIGRATION_FORM_ID, schema)
     assert widgets(schema)['other_land_owner']['widget'] == 'radio'
+
+
+def specify(widget_id, parent):
+    rule = {'field': parent, 'operator': 'equals', 'value': 'other'}
+    return {'widget': 'text', 'widget-id': widget_id, 'widget-required': False,
+            'widget-data-options': {'actions': [{'action': 'show', 'condition': rule},
+                                                {'action': 'require', 'condition': rule}]}}
+
+
+def test_ingested_intakes_take_the_specify_other_answers_as_optional():
+    schema = section(specify('gender_other', 'gender'), yes_no('other_land_owner'))
+    token = m.on_ingestion.set(True)
+    try:
+        w = widgets(m.for_form(REGISTRATION_FORM_ID, schema))
+    finally:
+        m.on_ingestion.reset(token)
+    assert [a['action'] for a in w['gender_other']['widget-data-options']['actions']] == ['show']
+    assert w['other_land_owner']['widget'] == 'radio' and w['other_land_owner']['widget-required'] is True
+
+
+def test_staff_on_farmer_registration_must_specify_other():
+    schema = section(specify('gender_other', 'gender'))
+    w = widgets(m.for_form(REGISTRATION_FORM_ID, schema))
+    assert [a['action'] for a in w['gender_other']['widget-data-options']['actions']] == ['show', 'require']

@@ -8,6 +8,16 @@ the git log and the pull requests.
 
 ### Added
 
+- "Please specify other …" on every dropdown of both Farmer intake forms (29 new boxes, as the language and the
+  source of income already had): shown when the dropdown's Other is chosen, and required then exactly when the
+  dropdown is required, for staff on Farmer registration. ODK, Pula and imported records take them as optional
+  (they have no such answer) and the data migration form asks nothing as required. One text column each
+  (fields.py, native_schema_compat.sql for existing databases), up to 255 characters beside a multi-select. The
+  record's Crops, Livestock and Farm inputs tables show them too. The lists without an Other value (farming type,
+  marital status, education, livestock type, FPC role, land ownership, season, water source, livestock system,
+  prefix, finance access, irrigation type) get it in Master Data (openg2p-data), in a separate change.
+- An option Master Data shows as "Other" reads "Other" (the screen text for it said "Other relative" in every
+  list, gender and commodity included).
 - Intakes entered in the staff UI get the NRLAIS and Fayda lookups the Partner API's enrichers give: the Celery
   worker looks up in NRLAIS the lands of submitted intakes with no NRLAIS answer and saves the answer on the form
   (`land_recheck.py`), and the Fayda recheck also takes submitted intakes whose Fayda ID was never checked

@@ -599,6 +599,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "prefix_other", "widget-type": "input", "widget-label": "prefix_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "prefix_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "prefix", "operator": "equals", "value": "OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "text",
          "column-key": "first_name",
@@ -772,6 +773,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-helptext": "relationship_to_the_head_helptext"
         },
+        {"widget": "text", "column-key": "relationship_to_the_head_other", "widget-type": "input", "widget-label": "relationship_to_the_head_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "relationship_to_the_head_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "relationship_to_the_head", "operator": "equals", "value": "Other"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "date",
          "column-key": "birth_date",
@@ -814,6 +816,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "gender_other", "widget-type": "input", "widget-label": "gender_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "gender_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "gender", "operator": "equals", "value": "OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "text",
          "column-key": "odk_member_id",
@@ -2096,6 +2099,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "phone_type_other", "widget-type": "input", "widget-label": "phone_type_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "phone_type_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "phone_type", "operator": "equals", "value": "other"}}, {"action": "require", "condition": {"field": "phone_type", "operator": "equals", "value": "other"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "phone",
          "column-key": "phone_number",
@@ -2482,6 +2486,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "commodity_other", "widget-type": "input", "widget-label": "commodity_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "commodity_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "commodity", "operator": "equals", "value": "CROP_OTHER"}}, {"action": "require", "condition": {"field": "commodity", "operator": "equals", "value": "CROP_OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "date",
          "column-key": "planted_date",
@@ -2510,6 +2515,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "season_other", "widget-type": "input", "widget-label": "season_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "season_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "season", "operator": "equals", "value": "SEASON_OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "select",
          "column-key": "is_diseased",
@@ -2538,6 +2544,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "is_diseased", "value": true, "operator": "equals"}}]}
         },
+        {"widget": "text", "column-key": "disease_type_other", "widget-type": "input", "widget-label": "disease_type_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "disease_type_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "disease_type", "operator": "contains", "value": "AGENT_OTHER"}}]}, "widget-data-validation": {"maxLength": 255}},
         {
          "widget": "multi-select",
          "column-key": "water_sources",
@@ -2554,7 +2561,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "labelKey": "value_display",
           "valueKey": "value_code"
          }
-        }
+        },
+        {"widget": "text", "column-key": "water_sources_other", "widget-type": "input", "widget-label": "water_sources_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "water_sources_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "water_sources", "operator": "contains", "value": "other"}}]}, "widget-data-validation": {"maxLength": 255}}
        ],
        "widget-data-add-label": "add_crop",
        "widget-data-operations": {"add": true, "edit": true, "remove": true}
@@ -2605,6 +2613,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "commodity_other", "widget-type": "input", "widget-label": "commodity_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "commodity_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "commodity", "operator": "equals", "value": "CROP_OTHER"}}, {"action": "require", "condition": {"field": "commodity", "operator": "equals", "value": "CROP_OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "date",
          "column-key": "planted_date",
@@ -2633,6 +2642,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "season_other", "widget-type": "input", "widget-label": "season_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "season_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "season", "operator": "equals", "value": "SEASON_OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "select",
          "column-key": "is_diseased",
@@ -2661,6 +2671,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "is_diseased", "value": true, "operator": "equals"}}]}
         },
+        {"widget": "text", "column-key": "disease_type_other", "widget-type": "input", "widget-label": "disease_type_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "disease_type_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "disease_type", "operator": "contains", "value": "AGENT_OTHER"}}]}, "widget-data-validation": {"maxLength": 255}},
         {
          "widget": "multi-select",
          "column-key": "water_sources",
@@ -2677,7 +2688,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "labelKey": "value_display",
           "valueKey": "value_code"
          }
-        }
+        },
+        {"widget": "text", "column-key": "water_sources_other", "widget-type": "input", "widget-label": "water_sources_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "water_sources_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "water_sources", "operator": "contains", "value": "other"}}]}, "widget-data-validation": {"maxLength": 255}}
        ],
        "widget-data-add-label": "add_crop",
        "widget-data-operations": {"add": true, "edit": true, "remove": true}
@@ -3233,40 +3245,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-validation": {"min": 0}
         },
         {
-         "widget": "multi-select",
-         "column-key": "water_sources",
-         "widget-type": "input",
-         "widget-label": "irrigation_water_source",
-         "widget-readonly": false,
-         "widget-data-path": "water_sources",
-         "widget-data-source": {
-          "type": "api",
-          "method": "POST",
-          "params": {"attribute_id": "WATER_SOURCE"},
-          "service": "attributes",
-          "endpoint": "values",
-          "labelKey": "value_display",
-          "valueKey": "value_code"
-         }
-        },
-        {
-         "widget": "select",
-         "column-key": "irrigation_type",
-         "widget-type": "input",
-         "widget-label": "irrigation_type",
-         "widget-readonly": false,
-         "widget-data-path": "irrigation_type",
-         "widget-data-source": {
-          "type": "api",
-          "method": "POST",
-          "params": {"attribute_id": "IRRIGATION_METHOD"},
-          "service": "attributes",
-          "endpoint": "values",
-          "labelKey": "value_display",
-          "valueKey": "value_code"
-         }
-        },
-        {
          "widget": "select",
          "column-key": "access_to_machinery",
          "widget-type": "input",
@@ -3292,6 +3270,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "machinery_types_other", "widget-type": "input", "widget-label": "machinery_types_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "machinery_types_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "machinery_types", "operator": "contains", "value": "other"}}]}, "widget-data-validation": {"maxLength": 255}},
         {
          "widget": "select",
          "column-key": "access_to_finance",
@@ -3299,7 +3278,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "access_to_finance",
          "widget-readonly": false,
          "widget-data-path": "access_to_finance",
-         "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
+         "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]},
+         "widget-required": false
         },
         {
          "widget": "multi-select",
@@ -3316,8 +3296,48 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "endpoint": "values",
           "labelKey": "value_display",
           "valueKey": "value_code"
+         },
+         "widget-data-options": {
+          "actions": [{"action": "require", "condition": {"field": "access_to_finance", "operator": "equals", "value": true}}]
          }
         },
+        {"widget": "text", "column-key": "finance_access_types_other", "widget-type": "input", "widget-label": "finance_access_types_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "finance_access_types_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "finance_access_types", "operator": "contains", "value": "other"}}, {"action": "require", "condition": {"field": "finance_access_types", "operator": "contains", "value": "other"}}]}, "widget-data-validation": {"maxLength": 255}},
+        {
+         "widget": "multi-select",
+         "column-key": "water_sources",
+         "widget-type": "input",
+         "widget-label": "irrigation_water_source",
+         "widget-readonly": false,
+         "widget-data-path": "water_sources",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {"attribute_id": "WATER_SOURCE"},
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
+        {"widget": "text", "column-key": "water_sources_other", "widget-type": "input", "widget-label": "water_sources_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "water_sources_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "water_sources", "operator": "contains", "value": "other"}}]}, "widget-data-validation": {"maxLength": 255}},
+        {
+         "widget": "select",
+         "column-key": "irrigation_type",
+         "widget-type": "input",
+         "widget-label": "irrigation_type",
+         "widget-readonly": false,
+         "widget-data-path": "irrigation_type",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {"attribute_id": "IRRIGATION_METHOD"},
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
+        {"widget": "text", "column-key": "irrigation_type_other", "widget-type": "input", "widget-label": "irrigation_type_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "irrigation_type_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "irrigation_type", "operator": "equals", "value": "IRM_OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "multi-select",
          "column-key": "livestock_water_sources",
@@ -3334,7 +3354,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "labelKey": "value_display",
           "valueKey": "value_code"
          }
-        }
+        },
+        {"widget": "text", "column-key": "livestock_water_sources_other", "widget-type": "input", "widget-label": "livestock_water_sources_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "livestock_water_sources_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "livestock_water_sources", "operator": "contains", "value": "other"}}]}, "widget-data-validation": {"maxLength": 255}}
        ],
        "widget-data-add-label": "add_farm_input",
        "widget-data-operations": {"add": true, "edit": true, "remove": true}
@@ -3510,6 +3531,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "machinery_types_other", "widget-type": "input", "widget-label": "machinery_types_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "machinery_types_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "machinery_types", "operator": "contains", "value": "other"}}]}, "widget-data-validation": {"maxLength": 255}},
         {
          "widget": "select",
          "column-key": "access_to_finance",
@@ -3540,6 +3562,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "actions": [{"action": "require", "condition": {"field": "access_to_finance", "operator": "equals", "value": true}}]
          }
         },
+        {"widget": "text", "column-key": "finance_access_types_other", "widget-type": "input", "widget-label": "finance_access_types_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "finance_access_types_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "finance_access_types", "operator": "contains", "value": "other"}}, {"action": "require", "condition": {"field": "finance_access_types", "operator": "contains", "value": "other"}}]}, "widget-data-validation": {"maxLength": 255}},
         {
          "widget": "multi-select",
          "column-key": "water_sources",
@@ -3557,6 +3580,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "water_sources_other", "widget-type": "input", "widget-label": "water_sources_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "water_sources_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "water_sources", "operator": "contains", "value": "other"}}]}, "widget-data-validation": {"maxLength": 255}},
         {
          "widget": "select",
          "column-key": "irrigation_type",
@@ -3574,6 +3598,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "irrigation_type_other", "widget-type": "input", "widget-label": "irrigation_type_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "irrigation_type_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "irrigation_type", "operator": "equals", "value": "IRM_OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "multi-select",
          "column-key": "livestock_water_sources",
@@ -3590,7 +3615,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "labelKey": "value_display",
           "valueKey": "value_code"
          }
-        }
+        },
+        {"widget": "text", "column-key": "livestock_water_sources_other", "widget-type": "input", "widget-label": "livestock_water_sources_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "livestock_water_sources_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "livestock_water_sources", "operator": "contains", "value": "other"}}]}, "widget-data-validation": {"maxLength": 255}}
        ],
        "widget-data-add-label": "add_farm_input",
        "widget-data-operations": {"add": true, "edit": true, "remove": true}
@@ -4664,6 +4690,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         ]
        }
       },
+      {"widget": "text", "widget-id": "relationship_to_head_other", "widget-type": "input", "widget-label": "relationship_to_head_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.relationship_to_head_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.relationship_to_head", "operator": "equals", "value": "Other"}}, {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.relationship_to_head", "operator": "equals", "value": "Other"}}]}, "widget-data-validation": {"maxLength": 100}},
       {
        "widget": "register-lookup",
        "widget-id": "household_lookup",
@@ -4999,6 +5026,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "land_ownership_type_other", "widget-type": "input", "widget-label": "land_ownership_type_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "land_ownership_type_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "land_ownership_type", "operator": "equals", "value": "other"}}, {"action": "require", "condition": {"field": "land_ownership_type", "operator": "equals", "value": "other"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "parent-lookup",
          "column-key": "land_kebele",
@@ -5135,6 +5163,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "farming_type_other", "widget-type": "input", "widget-label": "farming_type_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "farming_type_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "farming_type", "operator": "equals", "value": "other"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "date",
          "column-key": "year_of_acquisition",
@@ -5258,6 +5287,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "livestock_type_other", "widget-type": "input", "widget-label": "livestock_type_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "livestock_type_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "livestock_type", "operator": "equals", "value": "other"}}, {"action": "require", "condition": {"field": "livestock_type", "operator": "equals", "value": "other"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "number",
          "column-key": "head_count",
@@ -5286,6 +5316,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "water_sources_other", "widget-type": "input", "widget-label": "water_sources_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "water_sources_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "water_sources", "operator": "contains", "value": "other"}}]}, "widget-data-validation": {"maxLength": 255}},
         {
          "widget": "select",
          "column-key": "livestock_system",
@@ -5303,6 +5334,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "livestock_system_other", "widget-type": "input", "widget-label": "livestock_system_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "livestock_system_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "livestock_system", "operator": "equals", "value": "OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "date",
          "column-key": "collected_date",
@@ -5330,6 +5362,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "season_other", "widget-type": "input", "widget-label": "season_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "season_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "season", "operator": "equals", "value": "SEASON_OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "select",
          "column-key": "is_diseased",
@@ -5357,7 +5390,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          },
          "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "is_diseased", "value": true, "operator": "equals"}}]}
-        }
+        },
+        {"widget": "text", "column-key": "disease_type_other", "widget-type": "input", "widget-label": "disease_type_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "disease_type_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "disease_type", "operator": "contains", "value": "LIVESTOCK_DISEASE_OTHER_DISEASE"}}]}, "widget-data-validation": {"maxLength": 255}}
        ],
        "widget-data-add-label": "add_livestock_record",
        "widget-data-operations": {"add": true, "edit": true, "remove": true}
@@ -5408,6 +5442,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "livestock_type_other", "widget-type": "input", "widget-label": "livestock_type_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "livestock_type_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "livestock_type", "operator": "equals", "value": "other"}}, {"action": "require", "condition": {"field": "livestock_type", "operator": "equals", "value": "other"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "number",
          "column-key": "head_count",
@@ -5436,6 +5471,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "water_sources_other", "widget-type": "input", "widget-label": "water_sources_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "water_sources_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "water_sources", "operator": "contains", "value": "other"}}]}, "widget-data-validation": {"maxLength": 255}},
         {
          "widget": "select",
          "column-key": "livestock_system",
@@ -5453,6 +5489,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "livestock_system_other", "widget-type": "input", "widget-label": "livestock_system_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "livestock_system_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "livestock_system", "operator": "equals", "value": "OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "date",
          "column-key": "collected_date",
@@ -5480,6 +5517,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          }
         },
+        {"widget": "text", "column-key": "season_other", "widget-type": "input", "widget-label": "season_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "season_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "season", "operator": "equals", "value": "SEASON_OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
         {
          "widget": "select",
          "column-key": "is_diseased",
@@ -5507,7 +5545,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          },
          "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "is_diseased", "value": true, "operator": "equals"}}]}
-        }
+        },
+        {"widget": "text", "column-key": "disease_type_other", "widget-type": "input", "widget-label": "disease_type_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "disease_type_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "disease_type", "operator": "contains", "value": "LIVESTOCK_DISEASE_OTHER_DISEASE"}}]}, "widget-data-validation": {"maxLength": 255}}
        ],
        "widget-data-add-label": "add_livestock_record",
        "widget-data-operations": {"add": true, "edit": true, "remove": true}
@@ -6044,6 +6083,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         ]
        }
       },
+      {"widget": "text", "widget-id": "primary_commodity_other", "widget-type": "input", "widget-label": "primary_commodity_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "495f251c-83a5-4025-a307-1925712c9d0b.primary_commodity_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.primary_commodity", "operator": "equals", "value": "CROP_OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
       {
        "widget": "select",
        "widget-id": "farmer_cluster_role",
@@ -6073,7 +6113,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         ]
        }
-      }
+      },
+      {"widget": "text", "widget-id": "farmer_cluster_role_other", "widget-type": "input", "widget-label": "farmer_cluster_role_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "495f251c-83a5-4025-a307-1925712c9d0b.farmer_cluster_role_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.farmer_cluster_role", "operator": "equals", "value": "other"}}]}, "widget-data-validation": {"maxLength": 100}}
      ],
      "panel-id": "farmer_membership_col_3",
      "panel-orientation": "vertical"
@@ -6327,6 +6368,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         }
        }
       },
+      {"widget": "text", "widget-id": "gender_other", "widget-type": "input", "widget-label": "gender_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.gender_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.gender", "operator": "equals", "value": "OTHER"}}, {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.gender", "operator": "equals", "value": "OTHER"}}]}, "widget-data-validation": {"maxLength": 100}},
       {
        "widget": "radio",
        "widget-id": "knows_exact_birth_date",
@@ -6593,6 +6635,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "valueKey": "value_code"
        }
       },
+      {"widget": "text", "widget-id": "farming_type_other", "widget-type": "input", "widget-label": "farming_type_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.farming_type_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.farming_type", "operator": "equals", "value": "other"}}, {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.farming_type", "operator": "equals", "value": "other"}}]}, "widget-data-validation": {"maxLength": 100}},
       {
        "widget": "select",
        "widget-id": "marital_status",
@@ -6610,6 +6653,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "valueKey": "value_code"
        }
       },
+      {"widget": "text", "widget-id": "marital_status_other", "widget-type": "input", "widget-label": "marital_status_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.marital_status_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.marital_status", "operator": "equals", "value": "other"}}, {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.marital_status", "operator": "equals", "value": "other"}}]}, "widget-data-validation": {"maxLength": 100}},
       {
        "widget": "select",
        "widget-id": "education_level",
@@ -6626,7 +6670,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "labelKey": "value_display",
         "valueKey": "value_code"
        }
-      }
+      },
+      {"widget": "text", "widget-id": "education_level_other", "widget-type": "input", "widget-label": "education_level_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.education_level_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.education_level", "operator": "equals", "value": "other"}}, {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.education_level", "operator": "equals", "value": "other"}}]}, "widget-data-validation": {"maxLength": 100}}
        ],
      "panel-id": "farmer_socio_economic_health_col_1",
      "panel-orientation": "vertical"
@@ -6669,6 +6714,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "valueKey": "value_code"
        }
       },
+      {"widget": "text", "widget-id": "commodities_past_two_years_other", "widget-type": "input", "widget-label": "commodities_past_two_years_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.commodities_past_two_years_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.commodities_past_two_years", "operator": "contains", "value": "CROP_OTHER"}}]}, "widget-data-validation": {"maxLength": 255}},
       {
        "widget": "multi-select",
        "widget-id": "livestock_types_owned",
@@ -6688,6 +6734,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        },
        "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.farming_type", "operator": "equals", "value": "livestock_farming"}}]}
       },
+      {"widget": "text", "widget-id": "livestock_types_owned_other", "widget-type": "input", "widget-label": "livestock_types_owned_other", "widget-readonly": false, "widget-required": false, "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.livestock_types_owned_other", "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.livestock_types_owned", "operator": "contains", "value": "other"}}, {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.livestock_types_owned", "operator": "contains", "value": "other"}}]}, "widget-data-validation": {"maxLength": 255}},
       {
        "widget": "text",
        "widget-id": "source_of_income_other",

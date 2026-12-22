@@ -726,7 +726,12 @@ BEGIN
      'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic',
      'livestock_types_owned', 'certificate_storage_id', 'other_farmer_in_household',
      -- the map pin of a farmer entered on the web; an ODK or imported record holds what its source asked.
-     'farmer_latitude');
+     'farmer_latitude',
+     -- What the officer types beside a required dropdown's Other: required of staff on Farmer registration;
+     -- ODK, Pula and imported records take it as optional (register_domain/services/migration_form.py).
+     'relationship_to_head_other', 'gender_other', 'phone_type_other', 'farming_type_other',
+     'marital_status_other', 'education_level_other', 'livestock_types_owned_other', 'land_ownership_type_other',
+     'commodity_other', 'livestock_type_other', 'finance_access_types_other');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields with a "require" rule that the ODK form has no counterpart for: %', found;
   END IF;

@@ -66,6 +66,25 @@ BEGIN
                        prefix || 'lands', size, size);
       END IF;
     END LOOP;
+    -- What the officer types when a dropdown's Other is chosen (fields.py), as table.column.
+    FOREACH child IN ARRAY ARRAY[
+      'farmers.relationship_to_head_other', 'farmers.gender_other', 'farmer_phones.phone_type_other',
+      'farmers.farming_type_other', 'farmers.marital_status_other', 'farmers.education_level_other',
+      'farmers.commodities_past_two_years_other', 'farmers.livestock_types_owned_other',
+      'membership_details.primary_commodity_other', 'membership_details.farmer_cluster_role_other',
+      'lands.land_ownership_type_other', 'lands.farming_type_other', 'crops.commodity_other', 'crops.season_other',
+      'crops.disease_type_other', 'crops.water_sources_other', 'livestocks.livestock_type_other',
+      'livestocks.water_sources_other', 'livestocks.livestock_system_other', 'livestocks.season_other',
+      'livestocks.disease_type_other', 'household_members.prefix_other',
+      'household_members.relationship_to_the_head_other', 'household_members.gender_other',
+      'farm_inputs.machinery_types_other', 'farm_inputs.finance_access_types_other',
+      'farm_inputs.water_sources_other', 'farm_inputs.irrigation_type_other',
+      'farm_inputs.livestock_water_sources_other'] LOOP
+      IF to_regclass('public.' || prefix || split_part(child, '.', 1)) IS NOT NULL THEN
+        EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS %I varchar',
+                       prefix || split_part(child, '.', 1), split_part(child, '.', 2));
+      END IF;
+    END LOOP;
     FOREACH child IN ARRAY ARRAY['crops', 'livestocks'] LOOP
       IF EXISTS (SELECT 1 FROM information_schema.columns
           WHERE table_schema='public' AND table_name=prefix || child AND column_name='disease_type'

@@ -15,6 +15,18 @@ MIGRATION_FORM_ID = "2435238a-43be-4547-87a1-711206444afd"
 UNCHANGED = frozenset({"consent_form"})
 # True while a section of the data migration form is saved or validated (household_intake.py).
 on_migration_form = ContextVar("oan_migration_form_save", default=False)
+# What the officer types beside a dropdown's Other (fields.py). Required, when its dropdown is, of staff on Farmer
+# registration; ODK, Pula and imported records have no such answer, so their saves and submits take it as optional.
+SPECIFY_OTHER = frozenset({
+    "commodities_past_two_years_other", "commodity_other", "disease_type_other", "education_level_other",
+    "farmer_cluster_role_other", "farming_type_other", "finance_access_types_other", "gender_other",
+    "irrigation_type_other", "land_ownership_type_other", "livestock_system_other", "livestock_type_other",
+    "livestock_types_owned_other", "livestock_water_sources_other", "machinery_types_other",
+    "marital_status_other", "phone_type_other", "prefix_other", "primary_commodity_other",
+    "relationship_to_head_other", "relationship_to_the_head_other", "season_other", "water_sources_other",
+})
+# True while the ingestion worker saves or submits an intake (household_intake.py).
+on_ingestion = ContextVar("oan_ingested_save", default=False)
 
 
 def _relax(node):
@@ -42,12 +54,25 @@ def _relax(node):
             _relax(value)
 
 
+def _specify_optional(node):
+    if isinstance(node, list):
+        for item in node:
+            _specify_optional(item)
+    elif isinstance(node, dict):
+        options = node.get("widget-data-options")
+        if (node.get("widget-id") or node.get("column-key")) in SPECIFY_OTHER and isinstance(options, dict):
+            options["actions"] = [a for a in options.get("actions") or [] if a.get("action") != "require"]
+        for value in node.values():
+            _specify_optional(value)
+
+
 def for_form(form_id, schema):
     """The section schema as the form shows and checks it."""
-    if str(form_id) != MIGRATION_FORM_ID or not schema:
+    migration = str(form_id) == MIGRATION_FORM_ID
+    if not schema or not (migration or on_ingestion.get()):
         return schema
     schema = copy.deepcopy(schema)
-    _relax(schema)
+    (_relax if migration else _specify_optional)(schema)
     return schema
 
 

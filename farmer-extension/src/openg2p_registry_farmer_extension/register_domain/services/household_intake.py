@@ -275,7 +275,13 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
         # No user and no token: the ingestion worker (ODK, partners).
         worker = not args and kwargs.get("bearer_token") is None
         refused = held_back(submission.submission_id)
-        problems = await self.required_problems_for(submission, session)
+        from .migration_form import on_ingestion
+
+        ingested = on_ingestion.set(worker or ingest_active())  # "specify other" is optional for it
+        try:
+            problems = await self.required_problems_for(submission, session)
+        finally:
+            on_ingestion.reset(ingested)
         if worker or ingest_active():
             # Left as a draft with the reason, for staff to complete and
             # submit; failing the task would only retry the same form, and
@@ -381,7 +387,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
                 for field in dropped:
                     record.pop(field, None)
         from .intake_context import current_intake
-        from .migration_form import MIGRATION_FORM_ID, on_migration_form
+        from .migration_form import MIGRATION_FORM_ID, on_ingestion, on_migration_form
 
         # Core keeps a chosen parent link when a save sends it blank (its
         # resolve_link_internal_record_id: "a blank or omitted link keeps a
@@ -395,6 +401,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
         platform_save = super().save_intake_form_submission_with_session
         token = current_intake.set((session, submission_id))
         relaxed = on_migration_form.set(str(form_id) == MIGRATION_FORM_ID)
+        ingested = on_ingestion.set(worker_save)
         gate = unattended.set(worker_save)
         try:
             if not (worker_save and submission_id):
@@ -459,6 +466,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
         finally:
             current_intake.reset(token)
             on_migration_form.reset(relaxed)
+            on_ingestion.reset(ingested)
             unattended.reset(gate)
 
 async def _form_master_data(session, submission_id, farmer, members, say) -> tuple[bool, list[str]]:
