@@ -24,8 +24,11 @@ the git log and the pull requests.
   lists are the same.
 - "Other" answers on both Farmer intake forms, as ODK form 2.4.4 asks them (tasks 7.10 – 7.15); every box reads
   "… (Other)":
-  - Primary and local language: the boxes move to Personal Information, beside the farmer's-language names.
-  - Woreda and kebele: the boxes are always shown; the location is required until a woreda is typed.
+  - Primary and local language: the dropdowns and their boxes move to Personal Information, under the
+    farmer's-language names, so the box shows right below the "Other" it answers.
+  - Woreda and kebele: the boxes are always shown, with the hint "Only if not in the list"; the location is
+    required until a woreda is typed.
+  - Household income: "Sources of income" reads "Household income", with its box right under it.
   - Land kebele: a new box (`Land.other_land_kebele`); the kebele is required until one is typed.
   - Primary cooperative and cooperative union: picked from Master Data (they were typed), with a box for
     "Other PC" / "Other CU" (`MembershipDetails.other_primary_cooperative`, `other_coop_union`).
