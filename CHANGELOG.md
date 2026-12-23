@@ -22,6 +22,16 @@ the git log and the pull requests.
 - The staff portal shows the OAN logo, and an OAN icon on the browser tab, in place of the OpenG2P ones: db-seed
   pins openg2p-data `ab99646` (its PR #115; was `22bdfd8`). The import workbook is rebuilt at the new pin; its code
   lists are the same.
+- "Other" answers on both Farmer intake forms, as ODK form 2.4.4 asks them (tasks 7.10 – 7.15); every box reads
+  "… (Other)":
+  - Primary and local language: the boxes move to Personal Information, beside the farmer's-language names.
+  - Woreda and kebele: the boxes are always shown; the location is required until a woreda is typed.
+  - Land kebele: a new box (`Land.other_land_kebele`); the kebele is required until one is typed.
+  - Primary cooperative and cooperative union: picked from Master Data (they were typed), with a box for
+    "Other PC" / "Other CU" (`MembershipDetails.other_primary_cooperative`, `other_coop_union`).
+  - ODK sync fills these columns; the typed name no longer replaces the kebele or name.
+- Personal Information shows the names as Gen1 does: a bold capital heading over each column (English, Amharic,
+  Farmer's language; new `oan-heading` widget) and the labels First name, Father's name, Grandfather's name.
 - The Farmer record no longer shows the Fayda ID verification card (the platform's id-authentication: no
   authentication service is set up for it; its definition stays, 22_retired_rows.sql takes it off existing
   databases). PSUT is shown in the Data migration related fields, not in Identity.

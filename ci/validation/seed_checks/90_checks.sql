@@ -720,7 +720,10 @@ BEGIN
      'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic',
      'livestock_types_owned', 'certificate_storage_id', 'other_farmer_in_household',
      -- the map pin of a farmer entered on the web; an ODK or imported record holds what its source asked.
-     'farmer_latitude');
+     'farmer_latitude',
+     -- the location and a land's kebele, required until a name the list does not have is typed beside them
+     -- (ODK 2.4.4: woreda / land kebele "other" with their required other_woreda / other_land_kebele).
+     'farmer_geo_hierarchy', 'land_kebele');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields with a "require" rule that the ODK form has no counterpart for: %', found;
   END IF;
