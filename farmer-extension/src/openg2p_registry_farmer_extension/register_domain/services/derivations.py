@@ -234,14 +234,13 @@ async def check_household_heads(change_request, session) -> None:
         validation_error("; ".join(problems))
 
 
-# The first read loads every level of the geography; later ones are cached.
 GEO_READ_SECONDS = 30.0
 
 
-def _geo_client():
-    from openg2p_registry_core.helpers.master_data import MasterDataClient
+def _geo_service():
+    from openg2p_registry_core.services.g2p_geo_hierarchy_service import G2PGeoHierarchyService
 
-    return MasterDataClient.get_component() or MasterDataClient()
+    return G2PGeoHierarchyService.get_component() or G2PGeoHierarchyService()
 
 
 async def _locate(record: dict) -> None:
@@ -252,7 +251,7 @@ async def _locate(record: dict) -> None:
     if not unit_id:
         return
     try:
-        hierarchy = await asyncio.wait_for(_geo_client().get_geo_hierarchy(unit_id), GEO_READ_SECONDS)
+        hierarchy = await asyncio.wait_for(_geo_service().get_geo_hierarchy(unit_id), GEO_READ_SECONDS)
     except Exception as error:
         _logger.warning("Location names left as sent: Master Data could not be read (%s)", error or "timeout")
         return

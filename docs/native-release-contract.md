@@ -10,11 +10,13 @@ Run `python ci/validation/check_release_pins.py` for a read-only source report.
 [native-release-contract.json](../ci/validation/native-release-contract.json)
 records the four image parents, the registry platform images
 `openg2p/openg2p-registry-{staff-api,partner-api,celery,db-seed}`, at the
-central platform pin 1.2.2-rc.625, and checks their exact ARG/FROM lines and the
-immutable central archive provenance. Existing legacy RP/chart lock checks are
+platform pin 1.3.2, and checks their exact ARG/FROM lines and the immutable
+central archive provenance. The central archive (`ci/deploy/oan-chart.json`) is
+still on 1.2.2-rc.625 until a chart for 1.3.2 is published, so this check and the
+pin lockstep test fail until that pin moves. Existing legacy RP/chart lock checks are
 retained for staging. The separate UI addon pin keeps its own package contract.
 
-The platform images install registry-core and celery-worker 1.2.1; the Farmer
+The platform images install registry-core and celery-worker 1.3.2; the Farmer
 extension built here is 1.0.3+oan.1 (OpenG2P's Farmer extension 1.0.3 with the
 OAN layer). These are explicit installed package versions, not values inferred
 from RC tags. The native worker probe checks that package tuple remains

@@ -2,10 +2,10 @@
 kebele name and no invented crop end use."""
 
 import asyncio
-from unittest.mock import AsyncMock, patch
 
 from openg2p_registry_farmer_extension.odk.transform import intake_sections
 
+from definitions import master_data_places
 from test_odk_mapping import example
 
 
@@ -54,17 +54,11 @@ def test_the_gps_accuracy_is_kept_with_the_farmer():
     assert "accuracy" in G2PRegisterFarmer.__table__.columns
 
 
-_INDEX = {"140101101001": {"level_mnemonic": "kebele", "level_value_id": "140101101001",
-                           "level_value_mnemonic": "Kebele Ten", "parent_level_value_id": None}}
-
-
 def _land(kebele):
-    from openg2p_registry_core.helpers.master_data import MasterDataClient
-
     from openg2p_registry_farmer_extension.register_domain.services import derivations
 
     record = {"land_kebele": kebele}
-    with patch.object(MasterDataClient, "_load_geo_index", AsyncMock(return_value=_INDEX)):
+    with master_data_places(derivations, [("kebele", "140101101001", "Kebele Ten")]):
         asyncio.run(derivations.LandDerivations().derive([record]))
     return record["land_kebele"]
 

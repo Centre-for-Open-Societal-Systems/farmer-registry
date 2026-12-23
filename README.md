@@ -1,8 +1,8 @@
 # OAN Farmer Registry
 
 The OAN extension adds Farmer, household, land, crop, livestock, membership and
-identity workflows to the published OpenG2P Farmer 1.2 runtime. The candidate
-uses platform **1.2.2-rc.625**. Forms use section schemas, registered widgets,
+identity workflows to the published OpenG2P registry 1.3 runtime. The candidate
+uses platform **1.3.2**. Forms use section schemas, registered widgets,
 themes and language metadata; behavior uses registered extension services.
 OpenG2P framework and worker sources remain unchanged.
 

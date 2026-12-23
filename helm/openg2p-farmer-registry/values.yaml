@@ -6,8 +6,9 @@ global:
   baseDomain: development.oanstaging.com
   registryVariant: farmer-registry
   registryHostname: 'farmer-registry.{{ .Values.global.baseDomain }}'
-  minioHost: 'minio-farmer.{{ .Values.global.baseDomain }}'
-  minioSecure: true
+  # Object store: the platform default, Commons Garage at garage.<baseDomain>:443
+  # (global.s3ServiceName). The credentials stay in the Secret they are in today.
+  s3Secret: commons-minio
   postgresqlHost: commons-postgresql.commons.svc.cluster.local
   registryDB: '{{ printf "%s" .Release.Name | replace "-" "_" }}'
   registryDBPort: 5432
@@ -28,7 +29,11 @@ global:
   partnerManagementApiUrl: http://commons-services-pm-partner-api.commons.svc.cluster.local
   partnerManagementAdminApiUrl: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
   consentManagerUrl: http://commons-services-cm-partner-api.commons.svc.cluster.local
-  consentManagerStaffUrl: http://commons-services-cm-api.commons.svc.cluster.local
+  # Both are the platform defaults and what runs today, set here so that a
+  # platform upgrade cannot switch them. The signature switch also covers partner
+  # messages: our signed data models keep their own check (ingestion_pipeline).
+  partnerSignatureValidationEnabled: true
+  consentEnforcementEnabled: true
   auditManagerUrl: http://commons-services-auditmanager.commons.svc.cluster.local:80
   aweHostname: 'awe.{{ .Values.global.baseDomain }}'
   aweBaseUrl: http://commons-services-awe.commons.svc.cluster.local
@@ -59,9 +64,9 @@ registry:
       APP_URL: 'https://farmer-registry.{{ .Values.global.baseDomain }}'
       REDIRECT_URL: 'https://farmer-registry.{{ .Values.global.baseDomain }}'
       VERIFY_SERVICE_URL: 'https://farmer-registry.{{ .Values.global.baseDomain }}/v1/verify'
-      CSP_SRC_IMG: 'self blob: data: https://minio-farmer.{{ .Values.global.baseDomain }}
+      CSP_SRC_IMG: 'self blob: data: https://garage.{{ .Values.global.baseDomain }}
         https://tile.openstreetmap.org'
-      CSP_SRC_FRAME: 'self blob: https://minio-farmer.{{ .Values.global.baseDomain }}'
+      CSP_SRC_FRAME: 'self blob: https://garage.{{ .Values.global.baseDomain }}'
       CSP_SRC_OBJECT: 'self'
       MASTERDATA_BACKEND_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
       PARTNER_INGEST_URL: 'https://partner-farmer.{{ .Values.global.baseDomain }}/partner/ingest_data?data_model=dcivc'
@@ -76,7 +81,7 @@ registry:
       gateway:
         host: 'farmer-registry.{{ .Values.global.baseDomain }}'
   staffApi:
-    # Startup mirrors the base image CMD of openg2p/openg2p-registry-staff-api 1.2.2 (docker/staff-api/Dockerfile in
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-staff-api 1.3.2 (docker/staff-api/Dockerfile in
     # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
     # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
     # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
@@ -129,7 +134,7 @@ registry:
       gateway:
         host: 'staff-farmer.{{ .Values.global.baseDomain }}'
   partnerApi:
-    # Startup mirrors the base image CMD of openg2p/openg2p-registry-partner-api 1.2.2 (docker/partner-api/Dockerfile in
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-partner-api 1.3.2 (docker/partner-api/Dockerfile in
     # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
     # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
     # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
@@ -226,7 +231,6 @@ registry:
       tag: 262e0d949a99@sha256:f4afe983732edeabc4df87631c3f17006e8218fccd7a2d6fbab909dfadc91578
     loadSampleData: false
     loadImages: false
-    loadTemplates: true
     resources:
       requests:
         cpu: 50m

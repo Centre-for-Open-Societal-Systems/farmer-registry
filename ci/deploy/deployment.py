@@ -271,22 +271,22 @@ def outgestion_env(suffix, environment="dev"):
 
 
 def object_store_overlay(environment="dev"):
-    """The Commons object store's public host (global.minioHost); only environments that set it have the file."""
+    """The Commons object store's public host (global.s3ServiceName); only environments that set it have the file."""
     if environment not in OAN_ENVIRONMENTS:
         return {}
     path = Path(__file__).resolve().parents[2] / "helm/environments" / environment / "farmer-object-store.yaml"
     return load(path) if path.exists() else {}
 
 
-# The chart renders global.minioHost into these variables, one per workload.
-OBJECT_STORE_ENV = {"staff-portal-api": "REGISTRY_STAFF_PORTAL_API_MINIO_ENDPOINT",
-                    "partner-api": "REGISTRY_PARTNER_API_MINIO_ENDPOINT",
-                    "celery-worker": "REGISTRY_CELERY_WORKERS_MINIO_ENDPOINT"}
+# The chart renders global.s3ServiceName and s3Port into these variables, one per workload.
+OBJECT_STORE_ENV = {"staff-portal-api": "REGISTRY_STAFF_PORTAL_API_S3_ENDPOINT",
+                    "partner-api": "REGISTRY_PARTNER_API_S3_ENDPOINT",
+                    "celery-worker": "REGISTRY_CELERY_WORKERS_S3_ENDPOINT"}
 
 
 def object_store_env(suffix, environment="dev"):
-    host = object_store_overlay(environment).get("global", {}).get("minioHost")
-    return {OBJECT_STORE_ENV[suffix]: host} if host and suffix in OBJECT_STORE_ENV else {}
+    host = object_store_overlay(environment).get("global", {}).get("s3ServiceName")
+    return {OBJECT_STORE_ENV[suffix]: host + ":443"} if host and suffix in OBJECT_STORE_ENV else {}
 
 
 def registrant_auth_overlay(environment="dev"):
@@ -384,7 +384,7 @@ def prepare(values, before, registry, tag, migrate_identity=False, environment="
     # Sample farmers on New Dev only, as Crop and Livestock load theirs there (their samples reference these farmers);
     # staging loads them only with its LOAD_SAMPLE_DATA build option. The loader skips farmers already present and
     # never fails the upgrade.
-    config["dbSeed"].update(loadGeoData=False, loadSampleData=environment == "dev", loadImages=False, loadTemplates=True)
+    config["dbSeed"].update(loadSampleData=environment == "dev", loadImages=False)
     config["dbSeed"].setdefault("intakeSeed", {})["enabled"] = False
     # Deployment smoke only; the e2e fixture suite creates users and synthetic
     # records. Do not run those mutations on dev as a side effect of merging.
@@ -410,7 +410,7 @@ def prepare(values, before, registry, tag, migrate_identity=False, environment="
     merge(values, location_overlay(environment))
     merge(values, outgestion_overlay(environment))
     merge(values, object_store_overlay(environment))
-    # An explicit workload endpoint takes precedence over global.minioHost.
+    # An explicit workload endpoint takes precedence over global.s3ServiceName.
     for component, (_, suffix, _) in COMPONENTS.items():
         for name, value in object_store_env(suffix, environment).items():
             config[component].setdefault("envVars", {})[name] = value
@@ -449,6 +449,19 @@ def validate_notifications(new, values):
         for name in names:
             if variables.get(name) != env_entry(name, configured[name]):
                 raise ValueError(f"New Dev notification setting did not render: {suffix}/{name}")
+
+
+def renamed_by_platform(name, previous, variables):
+    """True when platform 1.3.2 stops setting `name` for a reviewed reason: a MinIO setting arrives unchanged under
+    its S3 name, and Master Data read through its API needs no database host. Remove once New Dev runs 1.3.2."""
+    if name.endswith("_MASTER_DATA_DB_HOSTNAME"):
+        return any(n.endswith("_MASTER_DATA_READ_MODE") and e.get("value") == "api" for n, e in variables.items())
+    renamed = variables.get(name.replace("_MINIO_", "_S3_"))
+    if "_MINIO_" not in name or renamed is None:
+        return False
+    if name.endswith("_ENDPOINT"):
+        previous = {"value": previous.get("value", "") + ":443"}
+    return {**previous, "name": renamed["name"]} == renamed
 
 
 def configurable_dev_env(key, container, name, previous, current, settings, workload):
@@ -501,7 +514,10 @@ def validate(before, after, registry, tag, migrate_identity=False, environment="
             for group in ('containers', 'initContainers'):
                 old_containers = {c['name']: c for c in pod(previous).get(group, [])}
                 new_containers = {c['name']: c for c in pod(current).get(group, [])}
-                if old_containers.keys() != new_containers.keys():
+                # 1.3.2 workers wait for Redis before they start.
+                added = new_containers.keys() - old_containers.keys()
+                if old_containers.keys() - new_containers.keys() or added - (
+                        {"redis-checker"} if group == "initContainers" else set()):
                     raise ValueError(f'Existing container layout changed: {key}/{group}')
                 for name, container in old_containers.items():
                     if container.get('envFrom') != new_containers[name].get('envFrom'):
@@ -512,9 +528,15 @@ def validate(before, after, registry, tag, migrate_identity=False, environment="
                 for name, value in variables.items():
                     candidate = new_env.get(container, {}).get(name)
                     if candidate != value:
-                        if environment == "dev" and values is not None and configurable_dev_env(
-                                key, container, name, value, candidate, values, current):
-                            continue
+                        if environment == "dev" and values is not None:
+                            # An init container that carries the application's setting is judged as the application.
+                            main = pod(current)["containers"][0]["name"]
+                            mirrored = (old_env.get(main, {}).get(name) == value
+                                        and new_env.get(main, {}).get(name) == candidate)
+                            judged = main if mirrored else container
+                            if (candidate is None and renamed_by_platform(name, value, new_env.get(judged, {}))
+                                    or configurable_dev_env(key, judged, name, value, candidate, values, current)):
+                                continue
                         suffix = key[1].removeprefix(RELEASE + "-")
                         approved = dict(identity_env(suffix, environment) if migrate_identity or environment == "staging" else master_data_env(suffix, environment))
                         approved.update(location_env(suffix, environment))

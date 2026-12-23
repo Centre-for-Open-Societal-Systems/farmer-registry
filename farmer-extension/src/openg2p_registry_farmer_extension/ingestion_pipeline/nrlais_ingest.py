@@ -14,7 +14,6 @@ from typing import Any, Awaitable, Callable
 
 from fastapi.responses import JSONResponse
 from openg2p_fastapi_common.context import component_registry, get_async_session_maker
-from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from openg2p_registry_core.models import (
     G2PIntakeFormSubmission,
     G2PRegisterSection,
@@ -33,7 +32,7 @@ from ..awe_change_source import marked
 from ..register_domain.derived import hectares
 from ..register_domain.services.intake_datetimes import datetime_value
 from . import NRLAIS_DATA_MODEL
-from .signed_ingest import SignedIngestService
+from .signed_ingest import SignedIngestService, _invalid
 from .form_values import InvalidFormValue, check_coded_values
 from .worker_token import service_token
 
@@ -186,23 +185,18 @@ def set_land_values(land: Any, row: dict[str, Any], columns: Any) -> None:
     land.area_in_hectare = hectares(land.land_size, land.unit)
 
 
-def _invalid(message: str) -> G2PRegistryException:
-    return G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
-
-
 class NrlaisIngestService(SignedIngestService):
-    async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
+    async def ingest_data(self, data_model_mnemonic, ingest_data, **platform):
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
             if data_model.data_model_id != NRLAIS_DATA_MODEL:
-                return await super().ingest_data(data_model_mnemonic, ingest_data,
-                                                 register_id=register_id, intake_form_id=intake_form_id)
+                return await super().ingest_data(data_model_mnemonic, ingest_data, **platform)
             try:
                 check_size(ingest_data)
             except InvalidNrlaisMessage as error:
                 raise _invalid(str(error)) from None
-            partner, _, _, key_path = await self._match_model_signature_pattern(
-                data_model.data_model_id, ingest_data, session)
+            partner, _, _, key_path = await self._sender(
+                data_model.data_model_id, ingest_data, session, **platform)
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:
                 raise _invalid("NRLAIS message: header.message_id is required")

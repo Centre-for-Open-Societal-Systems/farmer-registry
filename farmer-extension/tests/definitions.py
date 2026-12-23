@@ -2,8 +2,11 @@
 from the SQL so tests can check them without a database."""
 import json
 import re
+from contextlib import contextmanager
 from functools import cache
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 META = Path(__file__).resolve().parents[1] / "src/openg2p_registry_farmer_extension/meta_data"
 JSON_COLUMNS = {"section_ui_schema", "deduplicate_schema", "search_result_schema", "filter_schema",
@@ -70,3 +73,50 @@ def widgets(node):
     if not isinstance(node, (str, int, float, type(None))):
         for item in node:
             yield from widgets(item)
+
+
+class FakeMasterData:
+    """The two reads of the platform's Master Data client that the extension makes.
+    `lists` is {list: {code: text}}; `units` the ids of the places in use."""
+
+    def __init__(self, lists=None, units=()):
+        self.lists, self.units, self.calls = lists or {}, set(units), 0
+
+    async def list_values(self, list_code):
+        from openg2p_registry_core.helpers import MasterDataNotFound
+
+        self.calls += 1
+        if list_code not in self.lists:
+            raise MasterDataNotFound("G2P-CAT-404", f"list not found: {list_code}")
+        return SimpleNamespace(values=[{"value_code": code, "display": text}
+                                       for code, text in self.lists[list_code].items()])
+
+    async def geo_unit(self, unit_id):
+        return SimpleNamespace(active=True) if unit_id in self.units else None
+
+
+@contextmanager
+def master_data_places(derivations, places):
+    """Master Data holding one chain of places, (level, id, name) top down, read through the
+    platform's own hierarchy of a unit."""
+    from openg2p_registry_core.helpers import set_master_data_client
+    from openg2p_registry_core.services.g2p_geo_hierarchy_service import G2PGeoHierarchyService
+
+    ids = [unit for _, unit, _ in places]
+
+    class Client:
+        async def geo_unit(self, unit_id):
+            if unit_id not in ids:
+                return None
+            units = [SimpleNamespace(unit_id=unit, name=name, level_mnemonic=level)
+                     for level, unit, name in places[:ids.index(unit_id) + 1]]
+            return SimpleNamespace(active=True, units=units)
+
+    # The service's cache needs a running application; its read of the catalogue does not.
+    service = SimpleNamespace(get_geo_hierarchy=G2PGeoHierarchyService._hierarchy_from_api)
+    previous = set_master_data_client(Client())
+    try:
+        with patch.object(derivations, "_geo_service", lambda: service):
+            yield
+    finally:
+        set_master_data_client(previous)

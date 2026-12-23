@@ -15,6 +15,7 @@ import pytest
 
 pytest.importorskip("openg2p_registry_core")
 
+from definitions import FakeMasterData
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from openg2p_registry_core.schemas.intake_form import ValidateIntakeFormSubmissionData
 from openg2p_registry_farmer_extension.register_domain import services as extension
@@ -230,22 +231,12 @@ def test_member_reserved_head_relationship_still_refused_on_migration():
 def _patch_rules(monkeypatch, rules, lists=None):
     lists = lists or GENDERS
 
-    class Client:
-        async def _post(self, path, payload=None, pagination=None):
-            return {"attribute_values": [
-                {"attribute_id": a, "value_code": c, "value_display": t}
-                for a, d in lists.items() for c, t in d.items() if a == payload["attribute_id"]]}
-
-        async def _load_geo_index(self):
-            return {}
-
     async def load():
         return rules, {"Land": "reg-land", "Farmer": "reg-farmer", "Household": "reg-hh",
                        "FarmerPhone": "reg-phone", "HouseholdMember": "reg-member"}, {}
 
-    coded_values._cache.clear()
     coded_values._down_until = 0.0
-    monkeypatch.setattr(coded_values, "_client", lambda: Client())
+    monkeypatch.setattr(coded_values, "_client", lambda: FakeMasterData(lists))
     monkeypatch.setattr(extension, "_load", load)
 
 

@@ -1,9 +1,7 @@
 """Tests for the Master Data values refused on the server (coded_values.py):
 every register's coded fields against their lists, the location id, and
-"Has national ID" answered Yes with no Fayda ID. The module has no framework
-imports at load time, so these run without the registry installed:
-
-    uv run --no-project --with pytest pytest farmer-extension/tests/test_coded_values.py
+"Has national ID" answered Yes with no Fayda ID. They read a stand-in for the
+platform's Master Data client, so they need the platform installed.
 """
 
 import asyncio
@@ -11,6 +9,8 @@ import importlib.util
 from pathlib import Path
 
 import pytest
+
+from definitions import FakeMasterData
 
 _SERVICES = Path(__file__).parents[1] / "src/openg2p_registry_farmer_extension/register_domain/services"
 
@@ -35,7 +35,6 @@ LISTS = {
 
 @pytest.fixture(autouse=True)
 def _clean_cache():
-    coded_values._cache.clear()
     coded_values._down_until = 0.0
 
 
@@ -72,33 +71,29 @@ def test_a_list_that_could_not_be_read_is_not_judged():
     assert coded_values.choice_problems({"gender": "XYZ"}, SAY, {}) == []
 
 
-class _Client:
-    def __init__(self, rows=None, fail=False, geo=None):
-        self.rows, self.fail, self.geo, self.calls = rows or [], fail, geo, 0
+class _Client(FakeMasterData):
+    def __init__(self, lists=None, fail=False, units=()):
+        super().__init__(lists, units)
+        self.fail = fail
 
-    async def _post(self, path, payload=None, pagination=None):
-        self.calls += 1
+    async def list_values(self, list_code):
+        if self.fail:
+            self.calls += 1
+            raise RuntimeError("Master Data is down")
+        return await super().list_values(list_code)
+
+    async def geo_unit(self, unit_id):
         if self.fail:
             raise RuntimeError("Master Data is down")
-        return {"attribute_values": [r for r in self.rows if r["attribute_id"] == payload["attribute_id"]]}
-
-    async def _load_geo_index(self):
-        if self.fail:
-            raise RuntimeError("Master Data is down")
-        return self.geo or {}
-
-
-def _rows():
-    return [{"attribute_id": a, "value_code": c, "value_display": t} for a, d in LISTS.items() for c, t in d.items()]
+        return await super().geo_unit(unit_id)
 
 
 def test_the_lists_are_read_from_master_data_with_their_display_text(monkeypatch):
-    client = _Client(rows=_rows())
+    client = _Client(LISTS)
     monkeypatch.setattr(coded_values, "_client", lambda: client)
     problems = asyncio.run(coded_values.coded_value_problems([{"gender": "XYZ"}, {"gender": "MALE"}], SAY))
     assert problems == ["Gender: choose one of Male, Female."]
-    asyncio.run(coded_values.coded_value_problems([{"gender": "XYZ"}], SAY))
-    assert client.calls == 1  # cached
+    assert client.calls == 1  # one read of a list per check
 
 
 def test_master_data_down_does_not_block_a_save(monkeypatch, caplog):
@@ -186,7 +181,7 @@ def test_the_location_is_not_judged_when_master_data_has_no_list():
 
 
 def test_the_unknown_kebele_is_refused_end_to_end(monkeypatch):
-    monkeypatch.setattr(coded_values, "_client", lambda: _Client(geo={"ET04010101": {}}))
+    monkeypatch.setattr(coded_values, "_client", lambda: _Client(units={"ET04010101"}))
     problems = asyncio.run(coded_values.coded_value_problems(
         [{"geo_lowest_level_value_id": "ET04010101"}, {"geo_lowest_level_value_id": "ET99999999"}], SAY))
     assert len(problems) == 1 and problems[0].startswith("Location:")
@@ -207,11 +202,11 @@ def test_the_first_failure_stops_the_other_reads_and_is_remembered(monkeypatch):
 
 def test_a_read_that_takes_too_long_is_given_up(monkeypatch):
     class Slow(_Client):
-        async def _post(self, *args, **kwargs):
+        async def list_values(self, list_code):
             self.calls += 1
             await asyncio.sleep(5)
 
-        async def _load_geo_index(self):
+        async def geo_unit(self, unit_id):
             await asyncio.sleep(5)
 
     client = Slow()
@@ -223,7 +218,7 @@ def test_a_read_that_takes_too_long_is_given_up(monkeypatch):
 
 
 def test_master_data_is_read_again_once_the_failure_has_aged(monkeypatch):
-    client = _Client(rows=_rows())
+    client = _Client(LISTS)
     monkeypatch.setattr(coded_values, "_client", lambda: client)
     coded_values._down_until = 1e12
     assert asyncio.run(coded_values.coded_value_problems([{"gender": "XYZ"}], SAY)) == []
@@ -244,7 +239,7 @@ def test_values_count_as_unchecked_when_a_list_cannot_be_read(monkeypatch):
     async def lists(attributes):
         return {"GENDER": LISTS["GENDER"]}
 
-    async def locations():
+    async def locations(unit_ids):
         return {"ET01"}
 
     monkeypatch.setattr(coded_values, "master_data_lists", lists)
@@ -254,7 +249,7 @@ def test_values_count_as_unchecked_when_a_list_cannot_be_read(monkeypatch):
 
 
 def test_a_location_counts_as_unchecked_when_the_geography_cannot_be_read(monkeypatch):
-    async def locations():
+    async def locations(unit_ids):
         return None
 
     monkeypatch.setattr(coded_values, "known_location_ids", locations)
@@ -269,8 +264,7 @@ LAND = {"LAND_SIZE_UNIT": {"HECTARE": "Hectare", "ACRE": "Acre"},
 
 
 def test_a_register_s_fields_are_checked_against_their_own_lists(monkeypatch):
-    rows = [{"attribute_id": a, "value_code": c, "value_display": t} for a, d in LAND.items() for c, t in d.items()]
-    client = _Client(rows=rows)
+    client = _Client(LAND)
     monkeypatch.setattr(coded_values, "_client", lambda: client)
     record = {"unit": "FURLONG", "farming_type": "crop_farming"}
     assert asyncio.run(coded_values.coded_value_problems([record], SAY, "Land")) == [
@@ -279,9 +273,8 @@ def test_a_register_s_fields_are_checked_against_their_own_lists(monkeypatch):
 
 
 def test_current_land_use_is_not_checked_so_wording_from_gen_1_is_kept(monkeypatch):
-    rows = [{"attribute_id": "CURRENT_LAND_USE", "value_code": "AGRICULTURAL", "value_display": "Agricultural"},
-            {"attribute_id": "LAND_SIZE_UNIT", "value_code": "HECTARE", "value_display": "Hectare"}]
-    monkeypatch.setattr(coded_values, "_client", lambda: _Client(rows=rows))
+    lists = {"CURRENT_LAND_USE": {"AGRICULTURAL": "Agricultural"}, "LAND_SIZE_UNIT": {"HECTARE": "Hectare"}}
+    monkeypatch.setattr(coded_values, "_client", lambda: _Client(lists))
     # a value Gen 1 production holds that the list does not have
     assert asyncio.run(coded_values.coded_value_problems(
         [{"current_land_use": "Rain fed annual crops", "unit": "HECTARE"}], SAY, "Land")) == []
@@ -293,13 +286,13 @@ def test_current_land_use_is_not_checked_so_wording_from_gen_1_is_kept(monkeypat
 
 
 def test_a_code_master_data_adds_is_accepted_without_a_code_change(monkeypatch):
-    rows = [{"attribute_id": "EDUCATION_LEVEL", "value_code": c, "value_display": c} for c in ("basic", "phd")]
-    monkeypatch.setattr(coded_values, "_client", lambda: _Client(rows=rows))
+    client = _Client({"EDUCATION_LEVEL": {"basic": "basic", "phd": "phd"}})
+    monkeypatch.setattr(coded_values, "_client", lambda: client)
     assert asyncio.run(coded_values.coded_value_problems([{"education_level": "phd"}], SAY)) == []
 
 
 def test_only_the_farmer_is_asked_for_a_location_and_a_fayda_id(monkeypatch):
-    client = _Client(geo={"ET01": {}})
+    client = _Client(units={"ET01"})
     monkeypatch.setattr(coded_values, "_client", lambda: client)
     record = {"geo_lowest_level_value_id": "ET99", "has_national_id": True, "foundational_id": ""}
     assert asyncio.run(coded_values.coded_value_problems([record], SAY, "Land")) == []
@@ -322,54 +315,27 @@ def test_a_member_s_relationship_counts_as_unchecked_when_its_list_cannot_be_rea
     assert asyncio.run(coded_values.master_data_unchecked([record], "Farmer")) is False
 
 
-# --- an empty or malformed answer from Master Data is not a list to check against --------
+# --- a list or a place Master Data does not have -----------------------------------------
 
 
-class _Answer(_Client):
-    def __init__(self, answer, geo=None):
-        super().__init__(geo=geo)
-        self.answer = answer
-
-    async def _post(self, path, payload=None, pagination=None):
-        self.calls += 1
-        return self.answer
-
-
-FULL_PAGE = {"attribute_values": [{"value_code": f"C{n}"} for n in range(1000)]}
-
-
-@pytest.mark.parametrize("answer", [{"attribute_values": []}, {}, None, "error", {"attribute_values": "x"},
-                                    {"attribute_values": [{"value_display": "No code"}, 7]},
-                                    # mixed validity: one good row does not make the list usable
-                                    {"attribute_values": [{"value_code": "MALE"}, {"value_display": "No code"}]},
-                                    {"attribute_values": [{"value_code": "MALE"}, 7]},
-                                    {"attribute_values": [{"value_code": "MALE"}, {"value_code": " "}]},
-                                    # a full page may continue on the next one
-                                    FULL_PAGE])
-def test_an_empty_or_malformed_list_is_unchecked_and_not_cached(monkeypatch, answer):
-    client = _Answer(answer, geo={"ET01": {}})
+@pytest.mark.parametrize("lists", [{}, {"GENDER": {}}])
+def test_a_missing_or_empty_list_is_unchecked_and_the_others_are_read(monkeypatch, lists):
+    client = _Client({**lists, "MARITAL_STATUS": LISTS["MARITAL_STATUS"]})
     monkeypatch.setattr(coded_values, "_client", lambda: client)
-    record = {"gender": "XYZ"}
-    assert asyncio.run(coded_values.coded_value_problems([record], SAY)) == []  # a save is not blocked
-    assert asyncio.run(coded_values.master_data_unchecked([record])) is True    # Submit waits
-    assert "GENDER" not in coded_values._cache
+    record = {"gender": "XYZ", "marital_status": "??"}
+    problems, unchecked = asyncio.run(coded_values.stored_value_check([record], SAY))
+    assert problems == ["Marital status: choose one of Single, Married."]  # a save is judged on what was read
+    assert unchecked is True                                              # Submit waits
+    assert coded_values._down_until == 0.0
 
 
-@pytest.mark.parametrize("geo", [{}, [], None, "error",
-                                 # malformed, though not empty
-                                 ["ET01", "ET02"], {"ET01": {}, "": {}}, {"ET01": {}, 5: {}}, {"ET01": "unit"},
-                                 {"ET01", "ET02"}])
-def test_an_empty_or_malformed_geography_is_unchecked(monkeypatch, geo):
-    client = _Answer({"attribute_values": []}, geo=geo)
-    client.geo = geo
-    monkeypatch.setattr(coded_values, "_client", lambda: client)
+def test_a_retired_place_is_not_one_in_use(monkeypatch):
+    class Retired(_Client):
+        async def geo_unit(self, unit_id):
+            return type("Chain", (), {"active": False})()
 
-    async def index():
-        return geo
-
-    client._load_geo_index = index
-    assert asyncio.run(coded_values.known_location_ids()) is None
-    assert asyncio.run(coded_values.master_data_unchecked([{"geo_lowest_level_value_id": "ET01"}])) is True
+    monkeypatch.setattr(coded_values, "_client", lambda: Retired())
+    assert asyncio.run(coded_values.known_location_ids(["ET01"])) == set()
 
 
 def test_stored_values_are_checked_again_after_an_outage(monkeypatch):
@@ -377,7 +343,7 @@ def test_stored_values_are_checked_again_after_an_outage(monkeypatch):
     monkeypatch.setattr(coded_values, "_client", lambda: _Client(fail=True))
     assert asyncio.run(coded_values.stored_value_problems([record], SAY)) == []   # outage: skipped
     coded_values._down_until = 0.0
-    monkeypatch.setattr(coded_values, "_client", lambda: _Client(rows=_rows(), geo={"ET01": {}}))
+    monkeypatch.setattr(coded_values, "_client", lambda: _Client(LISTS, units={"ET01"}))
     problems = asyncio.run(coded_values.stored_value_problems([record], SAY))      # recovered
     assert problems[0] == "Gender: choose one of Male, Female." and len(problems) == 2
 
@@ -387,11 +353,11 @@ def test_one_read_decides_both_what_is_wrong_and_what_is_unchecked(monkeypatch):
     """An empty first answer then a good one: the single read says unchecked, judges
     nothing, and Master Data is not read a second time within the check."""
     class Recovering(_Client):
-        async def _post(self, path, payload=None, pagination=None):
-            self.calls += 1
-            return {"attribute_values": [] if self.calls == 1 else [{"value_code": "MALE"}]}
+        async def list_values(self, list_code):
+            self.lists = {} if not self.calls else {"GENDER": {"MALE": "Male"}}
+            return await super().list_values(list_code)
 
-    client = Recovering(geo={"ET01": {}})
+    client = Recovering(units={"ET01"})
     monkeypatch.setattr(coded_values, "_client", lambda: client)
     record = {"gender": "XYZ", "geo_lowest_level_value_id": "ET99"}
     problems, unchecked = asyncio.run(coded_values.stored_value_check([record], SAY))
@@ -401,7 +367,7 @@ def test_one_read_decides_both_what_is_wrong_and_what_is_unchecked(monkeypatch):
 
 
 def test_a_complete_read_judges_and_is_not_unchecked(monkeypatch):
-    monkeypatch.setattr(coded_values, "_client", lambda: _Client(rows=_rows(), geo={"ET01": {}}))
+    monkeypatch.setattr(coded_values, "_client", lambda: _Client(LISTS, units={"ET01"}))
     problems, unchecked = asyncio.run(coded_values.stored_value_check(
         [{"gender": "XYZ", "geo_lowest_level_value_id": "ET01"}], SAY))
     assert unchecked is False and problems == ["Gender: choose one of Male, Female."]

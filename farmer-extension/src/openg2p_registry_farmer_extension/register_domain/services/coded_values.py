@@ -10,15 +10,14 @@ and later showed as a raw code. These checks run for every channel from each
 register's `validate_domain_attributes` (web save, change request, validate,
 submit), and say which field, what is wrong and what to do.
 
-Master Data is read through core's own client. When it cannot be read the
+Master Data is read through core's own client, which caches by published
+version. When it cannot be read the
 check is skipped with a warning, so an outage never blocks a save; Submit
 (finalize) does not skip it: `stored_value_check` checks every stored value
 again (a section saved during an outage was never checked) and says, from the
 same single read, whether any value could not be checked, which makes the form
-wait, as a draft with the reason. An answer from Master Data that is empty,
-malformed or possibly cut off counts as not read, whole: a list with one bad
-row, or a geography that is not a map of location ids, is never checked
-against in part.
+wait, as a draft with the reason. A list Master Data does not have, or one
+with no values, counts as not read.
 
 This module has no framework imports at load time, so it can be tested alone.
 """
@@ -66,9 +65,7 @@ CHOICES_BY_REGISTER = {
 }
 CHOICES = CHOICES_BY_REGISTER["Farmer"]
 
-_TTL_SECONDS = 300
 MAX_LISTED = 10
-_cache: dict = {}
 
 
 def _blank(value) -> bool:
@@ -130,11 +127,11 @@ def fin_problem(record: dict, say) -> str | None:
 def location_problem(record: dict, say, known: set[str] | None) -> str | None:
     """The kebele id (the lowest level the form picked) that Master Data does not know.
 
-    `known` is the set of Master Data location ids, or None when it could not
-    be read.
+    `known` holds those of the records' ids that are in use in Master Data, or
+    is None when it could not be read.
     """
     value = record.get("geo_lowest_level_value_id")
-    if _blank(value) or not known:
+    if _blank(value) or known is None:
         return None
     if str(value).strip() in known:
         return None
@@ -142,9 +139,9 @@ def location_problem(record: dict, say, known: set[str] | None) -> str | None:
 
 
 def _client():
-    from openg2p_registry_core.helpers.master_data import MasterDataClient
+    from openg2p_registry_core.helpers import get_master_data_client
 
-    return MasterDataClient.get_component() or MasterDataClient()
+    return get_master_data_client()
 
 
 # Master Data is read for a person who is waiting. A read is given a few
@@ -165,71 +162,46 @@ def _mark_down(what: str, error) -> None:
     _logger.warning("%s skipped: Master Data could not be read in time (%s)", what, error or "timeout")
 
 
-PAGE_SIZE = 1000
+async def _fetch_lists(attributes, found: dict) -> None:
+    from openg2p_registry_core.helpers import MasterDataNotFound
 
-
-def _list_values(rows) -> dict[str, str] | None:
-    """{code: text shown} of a Master Data answer, or None unless every row is a value
-    with a code and the answer is not a full page (which may continue on the next)."""
-    if not isinstance(rows, list) or not rows or len(rows) >= PAGE_SIZE:
-        return None
-    found = {}
-    for row in rows:
-        code = row.get("value_code") if isinstance(row, dict) else None
-        if not isinstance(code, str) or not code.strip():
-            return None
-        found[code] = row.get("value_display") or code
-    return found
-
-
-async def _fetch_lists(attributes, now) -> None:
     for attribute in attributes:
-        hit = _cache.get(attribute)
-        if hit and now < hit[0]:
-            continue
-        payload = await _client()._post(
-            "/attributes/get_attribute_values", payload={"attribute_id": attribute},
-            pagination={"current_page": 1, "page_size": PAGE_SIZE})
-        rows = payload.get("attribute_values") if isinstance(payload, dict) else payload
-        found = _list_values(rows)
-        if found is None:
-            # No list is empty on purpose, and a list with a bad row or a full page
-            # may be missing values: not a list to check against. Left out, the list
-            # stays unchecked (not cached).
-            _logger.warning("Choice check: Master Data gave no complete list for %s; left unchecked", attribute)
-            continue
-        _cache[attribute] = (now + _TTL_SECONDS, found)
+        try:
+            values = (await _client().list_values(attribute)).values
+        except MasterDataNotFound:
+            values = ()
+        if values:
+            found[attribute] = {row["value_code"]: row.get("display") or row["value_code"] for row in values}
+        else:
+            _logger.warning("Choice check: Master Data gave no list for %s; left unchecked", attribute)
 
 
 async def master_data_lists(attributes) -> dict[str, dict[str, str]]:
-    """{list: {code: text shown}} for the lists, from Master Data (cached five
-    minutes). Lists that cannot be read are left out."""
-    now = time.monotonic()
+    """{list: {code: text shown}} for the lists' active values. Lists that
+    cannot be read are left out."""
+    found: dict = {}
     if not _is_down():
         try:
-            await asyncio.wait_for(_fetch_lists(attributes, now), READ_SECONDS)
+            await asyncio.wait_for(_fetch_lists(attributes, found), READ_SECONDS)
         except Exception as error:  # includes the timeout
             _mark_down("Choice check", error)
-    return {a: _cache[a][1] for a in attributes if a in _cache and now < _cache[a][0]}
+    return found
 
 
-async def known_location_ids() -> set[str] | None:
-    """Every location id Master Data holds, or None when it cannot be read."""
+async def known_location_ids(unit_ids) -> set[str] | None:
+    """Those of `unit_ids` that are in use in Master Data, or None when it cannot be read."""
     if _is_down():
         return None
+
+    async def read():
+        return {unit for unit in unit_ids
+                if (chain := await _client().geo_unit(unit)) is not None and chain.active}
+
     try:
-        index = await asyncio.wait_for(_client()._load_geo_index(), READ_SECONDS)
+        return await asyncio.wait_for(read(), READ_SECONDS)
     except Exception as error:
         _mark_down("Location check", error)
         return None
-    # Core's index maps each location id to its unit. Anything else, empty, or with
-    # one entry that is not an id and a unit, is not a geography to check against.
-    if (not isinstance(index, dict) or not index
-            or not all(isinstance(unit, str) and unit.strip() and isinstance(entry, dict)
-                       for unit, entry in index.items())):
-        _logger.warning("Location check: Master Data gave no usable geography; left unchecked")
-        return None
-    return set(index)
 
 
 def _wanted(records: list[dict], choices: dict) -> set[str]:
@@ -241,8 +213,10 @@ async def _read_master_data(records: list[dict], register: str):
     the location is checked, the location ids, and whether anything could not be read."""
     wanted = _wanted(records, CHOICES_BY_REGISTER.get(register, {}))
     lists = await master_data_lists(sorted(wanted)) if wanted else {}
-    locate = register == "Farmer" and any(not _blank(record.get("geo_lowest_level_value_id")) for record in records)
-    known = await known_location_ids() if locate else None
+    units = {str(record["geo_lowest_level_value_id"]).strip() for record in records
+             if register == "Farmer" and not _blank(record.get("geo_lowest_level_value_id"))}
+    locate = bool(units)
+    known = await known_location_ids(sorted(units)) if locate else None
     unchecked = any(name not in lists for name in wanted) or (locate and known is None)
     return lists, locate, known, unchecked
 
