@@ -233,8 +233,8 @@ validate/submit, supporting-docs hidden).
 
 **Widget catalog — verify against the pinned ref, not just the docs site.**
 The public docs (`docs.openg2p.org`) list 22 built-ins, but this repo pins
-`registry-platform` branch **`1.2`** (`ui/staff-ui/deps.json`), which matches
-the backend image tag `1.2.2-rc.625` (`docker/celery/Dockerfile`'s
+`registry-platform` at the commit of release **`1.3.2`** (`ui/staff-ui/deps.json`),
+which matches the backend image tag `1.3.2` (`docker/celery/Dockerfile`'s
 `BASE_IMAGE_VERSION`). Confirmed by reading that branch's actual source
 (`ui/ui-widgets/src/registry/defaultWidgets.ts` — the widget package lives at
 `ui/ui-widgets` inside `registry-platform`, not a separately-named
@@ -377,12 +377,10 @@ but can never add a widget their role's permissions don't allow.
 
 **UI extendability — this repo's actual mechanism:** `ui/staff-ui` and
 `ui/agent-ui` are thin wrappers, not forks. `deps.json` pins the upstream
-`registry-platform` repo + branch/tag + path (this repo's actual
+`registry-platform` repo + commit + path (this repo's actual
 `ui/staff-ui/deps.json`: `{"repo":
-"https://github.com/OpenG2P/registry-platform.git", "ref": "1.2", "path":
-"ui/staff-ui"}` — `ref` is a *branch* because platform release candidates
-aren't tagged, so this repo's UI stays pinned to the same platform revision
-its backend is built from). `npm install`/`npm run dev` materializes the
+"https://github.com/OpenG2P/registry-platform.git", "ref": "18c49c01f2c376c17375cbccff38b06a8e0d65cc",
+"path": "ui/staff-ui"}` — `ref` is the commit of the release the backend is built from). `npm install`/`npm run dev` materializes the
 pinned app into a gitignored `.app/`, then copies every file under
 `overrides/<same relative path as .app/src/...>` on top of it — a whole-file
 replace, never a line patch. `npm run reset` wipes and rematerializes

@@ -21,6 +21,19 @@ INSERT INTO "public"."g2p_registry_awe_policy_configurations" (
 ON CONFLICT ("awe_policy_config_id") DO UPDATE SET
     policy_key=EXCLUDED.policy_key, context_field_names=NULL;
 
+-- The approval task list shows only the policy keys named in this table. These rows name the earlier
+-- policies, whose open tasks would otherwise be hidden. No section is called earlier-policy, so no
+-- submission is ever bound to them.
+INSERT INTO "public"."g2p_registry_awe_policy_configurations" (
+    "awe_policy_config_id", "policy_scope", "register_id", "intake_form_id", "section_id",
+    "policy_type", "policy_key", "context_field_names"
+) VALUES
+    ('44e75ae5-8884-5d68-9607-2644d75ba7bd', 'SECTION', 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd', '', 'earlier-policy', 'registry.change_request', 'registry.change_request.farmer.default', 'null'),
+    ('10333ff7-ace7-5fa0-a3aa-e46f431ed1c3', 'SECTION', 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd', '', 'earlier-policy', 'registry.intake_form', 'registry.intake_form.farmer.default', 'null'),
+    ('e1347320-362c-5003-a095-30eb46777847', 'SECTION', '9055ab43-c85d-4833-bd00-ca657bb72644', '', 'earlier-policy', 'registry.change_request', 'registry.change_request.household.default', 'null'),
+    ('ee038ce7-e405-5c0c-9da8-5151970848d4', 'SECTION', '9055ab43-c85d-4833-bd00-ca657bb72644', '', 'earlier-policy', 'registry.intake_form', 'registry.intake_form.household.default', 'null')
+ON CONFLICT ("awe_policy_config_id") DO NOTHING;
+
 -- The Pula approver rule reads import_source: add it to the policies' context
 -- fields, keeping any other field already listed. A no-op once it is there.
 UPDATE "public"."g2p_registry_awe_policy_configurations"

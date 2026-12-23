@@ -133,16 +133,16 @@ def install_search_image_urls():
         )
     except ImportError:
         return None
-    search = getattr(G2PDciService, "_run_search", None)
+    search = getattr(G2PDciService, "_register_search", None)
     if search is None:
         _logger.warning("DCI search step not found; the farmer photo is not sent")
         return None
     if getattr(search, "resolves_record_image_urls", False):
         return G2PDciService
 
-    async def _run_search(self, searches, allowed_columns):
-        pages = await search(self, searches, allowed_columns)
-        records = records_missing_image_url(pages)
+    async def _register_search(self, search_criteria):
+        page = await search(self, search_criteria)
+        records = records_missing_image_url([page])
         if records:
             try:
                 async with get_async_session_maker()() as session:
@@ -152,10 +152,10 @@ def install_search_image_urls():
                 _logger.warning("Farmer photo URLs could not be resolved for the DCI search")
                 urls = {}
             add_record_image_urls(records, urls)
-        return pages
+        return page
 
-    _run_search.resolves_record_image_urls = True
-    G2PDciService._run_search = _run_search
+    _register_search.resolves_record_image_urls = True
+    G2PDciService._register_search = _register_search
     return G2PDciService
 
 

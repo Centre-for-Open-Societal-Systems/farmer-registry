@@ -30,48 +30,49 @@ _logger = logging.getLogger("g2p-partner-service")
 _matched = contextvars.ContextVar("oan_signed_ingest_matched", default=None)
 
 
+def _invalid(message: str) -> G2PRegistryException:
+    return G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
+
+
 class SignedIngestService(G2PIngestService):
-    async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
+    async def ingest_data(self, data_model_mnemonic, ingest_data, **platform):
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
             if data_model.data_model_id not in SIGNED_DATA_MODELS:
                 if _has_sections(ingest_data):
-                    raise G2PRegistryException(
-                        code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
-                        message="Partner message: sections are taken only from a signed data model",
-                    )
-                return await super().ingest_data(data_model_mnemonic, ingest_data,
-                                                 register_id=register_id, intake_form_id=intake_form_id)
-            matched = await self._match_model_signature_pattern(data_model.data_model_id, ingest_data, session)
+                    raise _invalid("Partner message: sections are taken only from a signed data model")
+                return await super().ingest_data(data_model_mnemonic, ingest_data, **platform)
+            # Our own check of this signature (below) replaces the platform's: our senders sign a
+            # full token, which the platform's detached-signature check would refuse.
+            platform = {**platform, "verify_signature": False}
+            matched = await self._sender(data_model.data_model_id, ingest_data, session, **platform)
             partner, _, _, key_path = matched
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:
-                raise G2PRegistryException(
-                    code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
-                    message="Partner message: header.message_id is required; the sender sets one per message",
-                )
+                raise _invalid("Partner message: header.message_id is required; the sender sets one per message")
             odk = data_model.data_model_id == ODK_DATA_MODEL
             if odk and claims_to_be_additional(_message(ingest_data)):
-                raise G2PRegistryException(
-                    code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
-                    message="ODK message: the instance id may not contain '#farmer-'",
-                )
+                raise _invalid("ODK message: the instance id may not contain '#farmer-'")
             token = _matched.set(matched)
             try:
                 result = await self._ingest_once(session, partner.partner_id, data_model, message_id,
-                                                 ingest_data, register_id, intake_form_id)
+                                                 ingest_data, platform)
                 # After the signed message, and again on a retry, so a farmer
                 # left out by a failure is still ingested.
                 for envelope in member_envelopes(ingest_data) if odk else []:
                     await self._ingest_once(session, partner.partner_id, data_model,
-                                            envelope["body"]["header"]["message_id"], envelope,
-                                            register_id, intake_form_id)
+                                            envelope["body"]["header"]["message_id"], envelope, platform)
                 return result
             finally:
                 _matched.reset(token)
 
-    async def _ingest_once(self, session, partner_id, data_model, message_id, ingest_data,
-                           register_id, intake_form_id):
+    async def _sender(self, data_model_id, ingest_data, session, *, on_partner=None, **_platform):
+        matched = await self._match_model_signature_pattern(data_model_id, ingest_data, session)
+        if on_partner is not None:
+            on_partner(matched[0].partner_id)
+        return matched
+
+    async def _ingest_once(self, session, partner_id, data_model, message_id, ingest_data, platform):
         # Session lock across the platform's transaction; key name kept from earlier releases.
         lock = (func.hashtext("farmer-odk:" + partner_id), func.hashtext(message_id))
         await session.execute(select(func.pg_advisory_lock(*lock)))
@@ -80,25 +81,24 @@ class SignedIngestService(G2PIngestService):
             if first is not None:
                 stored = await session.get(IncomingRawDataPayload, first.ingest_id)
                 if _message(stored.raw_data_json) != _message(ingest_data):
-                    raise G2PRegistryException(
-                        code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
-                        message=(f"Message {message_id} was already received with different data. "
-                                 "Send a changed message with a new message id"),
-                    )
+                    raise _invalid(f"Message {message_id} was already received with different data. "
+                                   "Send a changed message with a new message id")
                 _logger.info("Message %s from %s already ingested; returning its correlation id",
                              message_id, partner_id)
                 return first.ingest_correlation_id, await self._response_store_id(session, data_model)
-            return await super().ingest_data(data_model.data_model_mnemonic, ingest_data,
-                                             register_id=register_id, intake_form_id=intake_form_id)
+            return await super().ingest_data(data_model.data_model_mnemonic, ingest_data, **platform)
         finally:
             await session.execute(select(func.pg_advisory_unlock(*lock)))
 
-    async def _match_model_signature_pattern(self, data_model_id, ingest_data, session):
+    async def _match_model_signature_pattern(self, data_model_id, ingest_data, session, require_signature=True):
         cached = _matched.get()
         if cached is not None:
             return cached
-        matched = await super()._match_model_signature_pattern(data_model_id, ingest_data, session)
-        if data_model_id in SIGNED_DATA_MODELS:
+        # A signed data model needs its signature here whatever the platform's switch says.
+        signed = data_model_id in SIGNED_DATA_MODELS
+        matched = await super()._match_model_signature_pattern(data_model_id, ingest_data, session,
+                                                               require_signature=signed or require_signature)
+        if signed:
             partner, signature, signature_payload, _ = matched
             try:
                 await verify_partner_signature(partner.partner_id, signature, signature_payload, ingest_data,

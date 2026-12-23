@@ -68,3 +68,9 @@ def test_registry_bindings_join_the_awe_policies():
     problems += [("rule", "no such stage", key, order) for key, order in rules if (key, order) not in stages]
     problems += [("stage", "no approver rule", key, order) for key, order in stages if (key, order) not in rules]
     assert not problems, problems
+
+
+def test_every_seeded_policy_is_in_the_platform_s_task_list():
+    seeded = set(re.findall(rf"\({ID},'(registry\.[a-z_]+\.[^']+)',1,", (AWE / "10_approval_policy.sql").read_text()))
+    listed = {key for *_, key in bindings().values()}
+    assert seeded and {key for _, key in seeded} <= listed

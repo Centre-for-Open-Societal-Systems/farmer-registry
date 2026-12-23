@@ -1,14 +1,10 @@
 """The Fayda verification is core's registrant authentication on the record:
-OAN only carries core's outcome columns and the pinned platform's missing name."""
+OAN only carries core's outcome columns."""
 from datetime import datetime
 
 from openg2p_registry_core.models import G2PRegisterAuthentication
-from openg2p_registry_core.services import g2p_registrant_authentication_service as core_service
 from openg2p_registry_farmer_extension.register_domain import models as oan
 from openg2p_registry_farmer_extension.register_domain import schemas
-from openg2p_registry_farmer_extension.register_domain.services.registrant_auth_compat import (
-    install_registrant_auth_compat,
-)
 
 STAMPS = ("last_authentication_status", "last_authenticated_at", "authentication_expiry_at", "last_authentication_id")
 
@@ -32,15 +28,6 @@ def test_register_schema_exposes_the_outcome_but_not_the_token():
     assert fields["last_authenticated_at"].annotation == (datetime | None)
     assert "authentication_token" not in fields
     assert "last_authenticated_at" not in schemas.G2PIntakeFormSchemaFarmer.model_fields
-
-
-def test_compat_gives_core_the_session_maker_name_once():
-    install_registrant_auth_compat()
-    from openg2p_fastapi_common.context import get_async_session_maker
-
-    assert core_service.get_async_session_maker is get_async_session_maker
-    install_registrant_auth_compat()
-    assert core_service.get_async_session_maker is get_async_session_maker
 
 
 def test_add_oan_columns_ddl_gives_existing_rows_a_default():

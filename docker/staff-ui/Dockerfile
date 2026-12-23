@@ -4,34 +4,21 @@
 # difference. Build from the repository root:
 #   docker build -f docker/staff-ui/Dockerfile .
 # BASE_IMAGE_VERSION is the org.opencontainers.image.revision label of
-# openg2p/openg2p-registry-staff-ui:1.2.2-rc.625.
+# openg2p/openg2p-registry-staff-ui:1.3.2.
 FROM node:20-alpine AS base
 WORKDIR /app
 
 FROM base AS source
-ARG BASE_IMAGE_VERSION=29d2a2397ef9fa09308561e15ae9aa444a4fcd7c
-# Upstream's lock file takes @openg2p/notification from the develop branch of
-# OpenG2P/notifications (raw/refs/heads/develop/client/openg2p-notification-0.1.0.tgz).
-# That file was removed from develop on 17 Nov 2026 (a97bb2f), so npm ci answered
-# 404. The same tarball is read from the last commit that holds it; its sha512 is
-# the one the lock file already records, so npm ci still verifies it.
-ARG NOTIFICATION_CLIENT_COMMIT=01c678abac3d4d8ede40e00645f1ba73246f741b
+ARG BASE_IMAGE_VERSION=18c49c01f2c376c17375cbccff38b06a8e0d65cc
 RUN apk add --no-cache git \
  && git init -q /src && cd /src \
  && git remote add origin https://github.com/OpenG2P/registry-platform.git \
  && git fetch -q --depth 1 --filter=blob:none origin "$BASE_IMAGE_VERSION" \
  && git sparse-checkout set ui/staff-ui \
- && git checkout -q FETCH_HEAD \
- && sed -i "s#notifications/raw/refs/heads/develop/client/#notifications/raw/$NOTIFICATION_CLIENT_COMMIT/client/#" \
-      ui/staff-ui/package.json ui/staff-ui/package-lock.json \
- && grep -q "notifications/raw/$NOTIFICATION_CLIENT_COMMIT/client/" ui/staff-ui/package-lock.json \
- && ! grep -q "notifications/raw/refs/heads/" ui/staff-ui/package.json ui/staff-ui/package-lock.json
+ && git checkout -q FETCH_HEAD
 
 FROM base AS builder
 COPY --from=source /src/ui/staff-ui/package.json /src/ui/staff-ui/package-lock.json ./
-# Pin notifications package to a commit that still hosts the locked tarball.
-RUN sed -i 's#OpenG2P/notifications/raw/refs/heads/develop/#OpenG2P/notifications/raw/01c678abac3d4d8ede40e00645f1ba73246f741b/#g' \
-      package.json package-lock.json
 RUN npm ci --no-audit --no-fund --loglevel=error
 # The library prints a multi-select's codes in table cells; see the script.
 COPY ui/staff-ui/scripts/patch-registry-widgets.mjs /tmp/

@@ -47,10 +47,10 @@ class SignedIngestTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def ingest(self, data, session, first=None):
+    def ingest(self, data, session, first=None, **partner_api):
         with patch.object(signed_ingest, 'get_async_session_maker', lambda: lambda: session), \
                 patch.object(signed_ingest.SignedIngestService, '_first_ingest', AsyncMock(return_value=first)):
-            return asyncio.run(self.service.ingest_data('PULA_TO_FARMER_INTAKE', data))
+            return asyncio.run(self.service.ingest_data('PULA_TO_FARMER_INTAKE', data, **partner_api))
 
     @staticmethod
     def locks(session):
@@ -63,6 +63,23 @@ class SignedIngestTests(unittest.TestCase):
         taken, released = self.locks(session)
         self.assertIn('pg_advisory_lock', taken)
         self.assertIn('pg_advisory_unlock', released)
+
+    def partner_api(self):
+        return {'register_id': None, 'intake_form_id': None, 'on_partner': MagicMock(),
+                'verify_signature': True, 'signature_verifier': AsyncMock()}
+
+    def test_our_check_replaces_the_platform_s_for_a_signed_data_model(self):
+        given = self.partner_api()
+        self.ingest(envelope(), Session(), **given)
+        given['signature_verifier'].assert_not_awaited()
+        given['on_partner'].assert_called_once_with('pula-partner')
+        self.assertEqual(self.platform.await_args.kwargs, {**given, 'verify_signature': False})
+
+    def test_another_data_model_keeps_the_platform_s_check(self):
+        self.data_model.data_model_id = 'file_import_to_farmer_intake'
+        given = self.partner_api()
+        self.ingest(envelope(), Session(), **given)
+        self.assertEqual(self.platform.await_args.kwargs, given)
 
     def test_a_retry_gets_the_first_correlation_id_back(self):
         session = Session(stored=envelope())
@@ -147,6 +164,18 @@ class SignatureCheckTests(unittest.TestCase):
             self.check(PULA_DATA_MODEL, AsyncMock(side_effect=InvalidPartnerSignature('Invalid Farmer partner '
                                                                                       'message signature')))
         self.assertEqual(refused.exception.status_code, 401)
+
+    def test_a_signed_data_model_needs_its_signature_with_the_platform_s_check_off(self):
+        service = signed_ingest.SignedIngestService.__new__(signed_ingest.SignedIngestService)
+        core = AsyncMock(return_value=(PARTNER, 'signature', {}, KEY_PATH))
+        with patch.object(G2PIngestService, '_match_model_signature_pattern', core), \
+                patch.object(signed_ingest, 'verify_partner_signature', AsyncMock()), \
+                patch.object(signed_ingest, 'get_partner_mgmt_settings',
+                             lambda: SimpleNamespace(partner_mgmt_api_url='http://pm.test')):
+            for model, needed in ((PULA_DATA_MODEL, True), ('farmer_file_import', False)):
+                asyncio.run(service._match_model_signature_pattern(model, envelope(), MagicMock(),
+                                                                   require_signature=False))
+                self.assertIs(core.await_args.kwargs['require_signature'], needed)
 
     def test_an_unsigned_data_model_is_not_verified(self):
         verify = AsyncMock()

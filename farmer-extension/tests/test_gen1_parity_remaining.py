@@ -5,10 +5,11 @@ draft was held."""
 import asyncio
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 from openg2p_registry_farmer_extension.odk.transform import intake_sections
 
+from definitions import master_data_places
 from test_odk_mapping import example
 
 
@@ -30,18 +31,12 @@ def test_an_empty_member_entry_is_not_a_member():
 
 _UNITS = (("COUNTRY", "ET", "Ethiopia"), ("REGION", "ET14", "Addis Ababa"), ("ZONE", "ET1401", "Gulele Subcity"),
           ("WOREDA", "140101", "Wereda 01"), ("KEBELE", "140101101001", "1"))
-_INDEX = {unit: {"level_mnemonic": level, "level_value_id": unit, "level_value_mnemonic": name,
-                 "parent_level_value_id": _UNITS[position - 1][1] if position else None}
-          for position, (level, unit, name) in enumerate(_UNITS)}
 
 
 def _derive(record):
-    """Through the platform's own Master Data client; only its read is replaced."""
-    from openg2p_registry_core.helpers.master_data import MasterDataClient
-
     from openg2p_registry_farmer_extension.register_domain.services import derivations
 
-    with patch.object(MasterDataClient, "_load_geo_index", AsyncMock(return_value=_INDEX)):
+    with master_data_places(derivations, _UNITS):
         asyncio.run(derivations.FarmerDerivations().derive([record]))
     return record
 

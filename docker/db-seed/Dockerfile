@@ -1,12 +1,12 @@
 # The registry platform's db-seed image with the Farmer extension's seed, as
 # OpenG2P's registry repositories build theirs. The platform image brings the
-# entrypoint and the generic machinery (load_geo_data.py, sync_geo_widgets.py,
-# upload_templates.py); this image adds the extension's metadata, approval
+# entrypoint and the generic machinery (upload_templates.py,
+# create_sample_staff_users.py); this image adds the extension's metadata, approval
 # policy, templates and reporting views, and the Farmer sample loader (run only
 # with LOAD_SAMPLE_DATA=true: on every New Dev deploy (ci/deploy/deployment.py) and on staging only
 # when the staging build's LOAD_SAMPLE_DATA option is on).
 # Build from the repository root:  docker build -f docker/db-seed/Dockerfile .
-ARG BASE_IMAGE_VERSION=1.2.2-rc.625
+ARG BASE_IMAGE_VERSION=1.3.2
 FROM openg2p/openg2p-registry-db-seed:${BASE_IMAGE_VERSION}
 
 # The platform image ships the reference registry's seed; only Farmer's is applied.
@@ -14,10 +14,13 @@ RUN rm -rf /seed/meta_data/* /seed/awe_meta_data/* /seed/templates/* /seed/seed-
 
 # The platform runs SQL in path order. The AWE directory holds the approval policy and
 # the callback secret template, which the platform handles separately.
+# The platform loads the policies only with sample data unless this is set, and
+# the chart has no value for it: without it a fresh install has no policy.
+ENV LOAD_AWE_POLICIES=true
 COPY farmer-extension/src/openg2p_registry_farmer_extension/meta_data/     /seed/meta_data/
 COPY farmer-extension/src/openg2p_registry_farmer_extension/awe_meta_data/ /seed/awe_meta_data/
 
-# Templates are uploaded with LOAD_TEMPLATES=true under their file names.
+# Templates are uploaded on every seed run under their file names.
 COPY farmer-extension/src/openg2p_registry_farmer_extension/templates/ /seed/templates/
 
 COPY docker/db-seed/sync_geo_levels.py /seed/oan-reporting/sync_geo_levels.py
@@ -40,8 +43,8 @@ RUN rm -rf /openg2p-data && mkdir -p /openg2p-data && cd /openg2p-data \
 
 # mds_client.py is the registry platform's Master Data client
 # (OpenG2P/registry-platform docker/db-seed/mds_client.py at e7e6e269), unchanged.
-# Platform images after rc.557 ship it as /seed/mds_client.py; drop this copy
-# when the platform pin moves past it.
+# The 1.3.2 image ships the same file as /seed/mds_client.py; this copy is what
+# the repository's loader tests import.
 COPY --chmod=755 docker/db-seed/mds_client.py /seed/
 COPY --chmod=755 docker/db-seed/load_sample_data.py /seed/
 

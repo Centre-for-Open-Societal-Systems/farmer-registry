@@ -35,4 +35,8 @@ models = importlib.import_module("openg2p_registry_extensions.register_domain.mo
 for cls in ("G2PRegisterFarmer", "G2PIntakeFormFarmer", "G2PRegisterFarmerPhone"):
     assert getattr(models, cls).__module__.startswith(PACKAGE + ".register_domain.models"), cls
 assert importlib.util.find_spec("openg2p_registry_oan_farmer_extension") is None
+if role == "partner-api":
+    # The farmer photo of a partner search hooks a private step of the platform, which a new version may rename.
+    dci = importlib.import_module("openg2p_registry_partner_api.search.dci.services.g2p_dci_service")
+    assert getattr(dci.G2PDciService._register_search, "resolves_record_image_urls", False), "farmer photo hook"
 print(json.dumps({"image_boot": "PASS", "role": role, "extension": PACKAGE, "version": alias.__version__}))

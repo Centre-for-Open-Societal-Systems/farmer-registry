@@ -76,11 +76,11 @@ def test_dev_staff_ui_allows_the_location_map_hosts():
 def test_dev_object_store_host_is_garage_and_csp_allows_it(release):  # noqa: F811
     host = "garage.development.oanstaging.com"
     values = {"global": {"registryHostname": "farmer-registry.development.oanstaging.com",
-                         "minioHost": "minio-farmer.development.oanstaging.com"}}
+                         "s3ServiceName": "minio-farmer.development.oanstaging.com"}}
     prepared = deployment.prepare(values, release[0], ECR, TAG)
-    assert prepared["global"]["minioHost"] == host
+    assert prepared["global"]["s3ServiceName"] == host
     assert "https://" + host in deployment.location_env("staff-portal-ui")["CSP_SRC_IMG"].split()
-    assert deployment.object_store_env("staff-portal-api") == {"REGISTRY_STAFF_PORTAL_API_MINIO_ENDPOINT": host}
+    assert deployment.object_store_env("staff-portal-api") == {"REGISTRY_STAFF_PORTAL_API_S3_ENDPOINT": host + ":443"}
     assert deployment.object_store_env("staff-portal-ui") == {}
     assert deployment.object_store_overlay("staging-legacy") == {}
 
@@ -88,24 +88,38 @@ def test_dev_object_store_host_is_garage_and_csp_allows_it(release):  # noqa: F8
 def test_saved_per_workload_endpoint_is_replaced_by_the_garage_host(release):  # noqa: F811
     host = "garage.development.oanstaging.com"
     values = {"global": {"registryHostname": "farmer-registry.development.oanstaging.com"},
-              "registry": {"staffApi": {"envVars": {"REGISTRY_STAFF_PORTAL_API_MINIO_ENDPOINT": "minio-farmer.development.oanstaging.com"}},
-                           "celeryWorker": {"envVarsFrom": {"REGISTRY_CELERY_WORKERS_MINIO_ENDPOINT": None}}}}
+              "registry": {"staffApi": {"envVars": {"REGISTRY_STAFF_PORTAL_API_S3_ENDPOINT": "minio-farmer.development.oanstaging.com"}},
+                           "celeryWorker": {"envVarsFrom": {"REGISTRY_CELERY_WORKERS_S3_ENDPOINT": None}}}}
     prepared = deployment.prepare(values, release[0], ECR, TAG)
-    assert prepared["registry"]["staffApi"]["envVars"]["REGISTRY_STAFF_PORTAL_API_MINIO_ENDPOINT"] == host
-    assert prepared["registry"]["partnerApi"]["envVars"]["REGISTRY_PARTNER_API_MINIO_ENDPOINT"] == host
-    assert prepared["registry"]["celeryWorker"]["envVars"]["REGISTRY_CELERY_WORKERS_MINIO_ENDPOINT"] == host
-    assert "REGISTRY_CELERY_WORKERS_MINIO_ENDPOINT" not in prepared["registry"]["celeryWorker"]["envVarsFrom"]
+    assert prepared["registry"]["staffApi"]["envVars"]["REGISTRY_STAFF_PORTAL_API_S3_ENDPOINT"] == host + ":443"
+    assert prepared["registry"]["partnerApi"]["envVars"]["REGISTRY_PARTNER_API_S3_ENDPOINT"] == host + ":443"
+    assert prepared["registry"]["celeryWorker"]["envVars"]["REGISTRY_CELERY_WORKERS_S3_ENDPOINT"] == host + ":443"
+    assert "REGISTRY_CELERY_WORKERS_S3_ENDPOINT" not in prepared["registry"]["celeryWorker"]["envVarsFrom"]
 
 
 def test_guard_allows_only_the_reviewed_object_store_host(release):  # noqa: F811
     before, after = release
-    name = "REGISTRY_STAFF_PORTAL_API_MINIO_ENDPOINT"
+    name = "REGISTRY_STAFF_PORTAL_API_S3_ENDPOINT"
     staff_before = next(d for d in before if d["kind"] == "Deployment" and d["metadata"]["name"].endswith("-staff-portal-api"))
     staff_after = next(d for d in after if d["kind"] == "Deployment" and d["metadata"]["name"].endswith("-staff-portal-api"))
     deployment.pod(staff_before)["containers"][0]["env"].append({"name": name, "value": "minio-farmer.development.oanstaging.com"})
     env = deployment.pod(staff_after)["containers"][0]["env"]
-    env[:] = [e for e in env if e["name"] != name] + [{"name": name, "value": "garage.development.oanstaging.com"}]
+    env[:] = [e for e in env if e["name"] != name] + [{"name": name, "value": "garage.development.oanstaging.com:443"}]
     deployment.validate(before, after, ECR, TAG)
     env[-1]["value"] = "unreviewed.example.org"
     with pytest.raises(ValueError):
         deployment.validate(before, after, ECR, TAG)
+
+
+@pytest.mark.parametrize("name, previous, new, allowed", [
+    ("X_MINIO_ENDPOINT", {"value": "garage.example.org"}, {"X_S3_ENDPOINT": {"value": "garage.example.org:443"}}, True),
+    ("X_MINIO_ENDPOINT", {"value": "garage.example.org"}, {"X_S3_ENDPOINT": {"value": "other.example.org:443"}}, False),
+    ("X_MINIO_SECRET_KEY", {"valueFrom": "a"}, {"X_S3_SECRET_KEY": {"valueFrom": "a"}}, True),
+    ("X_MINIO_SECRET_KEY", {"valueFrom": "a"}, {"X_S3_SECRET_KEY": {"valueFrom": "b"}}, False),
+    ("X_MINIO_SECRET_KEY", {"valueFrom": "a"}, {}, False),
+    ("X_MASTER_DATA_DB_HOSTNAME", {"value": "db"}, {"X_MASTER_DATA_READ_MODE": {"value": "api"}}, True),
+    ("X_MASTER_DATA_DB_HOSTNAME", {"value": "db"}, {"X_MASTER_DATA_READ_MODE": {"value": "db"}}, False),
+])
+def test_only_the_platform_s_reviewed_renames_leave_an_installed_setting(name, previous, new, allowed):
+    new = {key: {"name": key, **entry} for key, entry in new.items()}
+    assert deployment.renamed_by_platform(name, {"name": name, **previous}, new) is allowed

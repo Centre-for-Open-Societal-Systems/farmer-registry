@@ -31,7 +31,7 @@ def test_release_contract_rejects_unreviewed_pin_drift(source, kind):
     if kind.startswith("parent"):
         path = source / "docker/celery/Dockerfile"
         content = path.read_text()
-        content = content.replace("1.2.2-rc.625", "unreviewed") if kind == "parent-tag" else content.replace("openg2p/openg2p-registry-celery", "example/other")
+        content = content.replace("1.3.2", "unreviewed") if kind == "parent-tag" else content.replace("openg2p/openg2p-registry-celery", "example/other")
         path.write_text(content)
     else:
         path = source / "ci/deploy/oan-chart.json"
@@ -43,7 +43,7 @@ def test_release_contract_rejects_unreviewed_pin_drift(source, kind):
 
 
 def test_the_reviewed_files_pass(source):
-    assert pins.check(source)["platform"] == "1.2.2-rc.625"
+    assert pins.check(source)["platform"] == "1.3.2"
 
 
 @pytest.mark.skipif(not BASH, reason="Bash required")
