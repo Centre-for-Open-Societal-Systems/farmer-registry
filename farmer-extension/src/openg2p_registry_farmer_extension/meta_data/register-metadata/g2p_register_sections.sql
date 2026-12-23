@@ -6648,6 +6648,28 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        }
       },
       {
+       "widget": "text",
+       "widget-id": "source_of_income_other",
+       "widget-type": "input",
+       "widget-label": "source_of_income_other",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.source_of_income_other",
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "show",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.income_sources", "value": "other", "operator": "contains"}
+         },
+         {
+          "action": "require",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.income_sources", "operator": "contains", "value": "other"}
+         }
+        ]
+       },
+       "widget-data-validation": {"maxLength": 100}
+      },
+      {
        "widget": "multi-select",
        "widget-id": "commodities_past_two_years",
        "widget-type": "input",
@@ -6683,28 +6705,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "valueKey": "value_code"
        },
        "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.farming_type", "operator": "equals", "value": "livestock_farming"}}]}
-      },
-      {
-       "widget": "text",
-       "widget-id": "source_of_income_other",
-       "widget-type": "input",
-       "widget-label": "source_of_income_other",
-       "widget-readonly": false,
-       "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.source_of_income_other",
-       "widget-data-options": {
-        "actions": [
-         {
-          "action": "show",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.income_sources", "value": "other", "operator": "contains"}
-         },
-         {
-          "action": "require",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.income_sources", "operator": "contains", "value": "other"}
-         }
-        ]
-       },
-       "widget-data-validation": {"maxLength": 100}
       },
       {
        "widget": "select",
