@@ -149,11 +149,11 @@ def test_the_farmer_sections_carry_the_person_and_their_farm(loader):
     assert s["farmer_location"][0]["geo_code_hierarchy_json"]["hierarchy"][-1]["level_value_id"] == "ET01010102"
     assert all(r["link_internal_record_id"] == farmer_id and "land_ref" not in r for r in s["farmer_lands"])
     assert [r.get("area_in_hectare") for r in s["farmer_lands"]] == [0.5, None]
-    # Crop, livestock and farm-input rows belong to the farmer, as the intake form requires.
-    for section in ("farmer_crops_intake", "farmer_livestock_intake", "farmer_farm_inputs_intake"):
+    # Crop and livestock rows belong to the farmer, as the intake form requires.
+    for section in ("farmer_crops_intake", "farmer_livestock_intake"):
         assert s[section] and all(r["link_internal_record_id"] == farmer_id and "land_ref" not in r for r in s[section])
     assert s["farmer_membership"][0]["link_internal_record_id"] == farmer_id
-    assert s["farmer_documents"] == [{"internal_record_id": farmer_id, "identity_document_type": "FAYDA"}]
+    assert "farmer_documents" not in s
     child = plan(loader)[1]["sections"]
     assert "farmer_lands" not in child and "farmer_membership" not in child
 
@@ -449,6 +449,15 @@ def test_every_pack_sample_person_has_a_photo(loader):
         pytest.skip("the openg2p-data pack is not checked out here")
     people = json.loads((pack / "individuals.json").read_text(encoding="utf-8"))
     assert [p["individual_id"] for p in people if loader.photo_path(p["individual_id"]) is None] == []
+
+
+def test_a_lands_year_of_acquisition_is_sent_as_a_date(loader):
+    """The pack gives the year a land was acquired; the registry keeps a date (models/land.py), so the year
+    becomes 1 January of that year and a land with none sends none."""
+    farm = {"lands": [{"land_ref": "L1", "year_of_acquisition": 2003}, {"land_ref": "L2"}]}
+    ids = (f"id-{n}" for n in itertools.count(1))
+    lands = loader.farm_sections({"individual_id": "ETH-IND-0001"}, farm, "farmer-1", lambda: next(ids))["farmer_lands"]
+    assert [land.get("year_of_acquisition") for land in lands] == ["2003-01-01", None]
 
 
 def test_names_in_the_farmers_script_are_passed_and_empty_ones_skipped(loader):
