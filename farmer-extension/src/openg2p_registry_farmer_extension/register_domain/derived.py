@@ -201,7 +201,6 @@ def local_name_problems(record: dict) -> list[str]:
 # the farmer_email section's widget-data-validation (register-metadata/g2p_register_sections.sql).
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+$")
 EMAIL_MAX_LENGTH = 254
-EMAIL_MESSAGE = "Email: enter an address like name@example.org"
 
 
 def primary_phone_of(phone_numbers) -> str | None:
@@ -234,22 +233,20 @@ def ingested_email(value) -> str | None:
     return address if valid_email(address) else None
 
 
-def sync_email(record: dict) -> list[str]:
+def sync_email(record: dict) -> None:
     """Keep email and emails in step; the typed email wins when both are given.
 
-    Returns the problems with a typed address. A record that carries only the
-    emails list (the ODK transform, older rows) gets its email filled in."""
+    A typed address is checked by its widget's rule (widget_rules.py). A record
+    that carries only the emails list (the ODK transform, older rows) gets its
+    email filled in."""
     if "email" in record:
         # Stored in lower case: the part after @ is case-insensitive, and
         # every mail system treats the part before it so too.
         address = str(record["email"] or "").strip().lower()
         record["email"] = address or None
         record["emails"] = [{"address": address, "is_primary": True}] if address else None
-        if address and not valid_email(address):
-            return [EMAIL_MESSAGE]
     elif "emails" in record:
         record["email"] = email_of(record["emails"])
-    return []
 
 
 # What a user types to find a farmer: the ids, and the names in each language

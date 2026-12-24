@@ -9,14 +9,7 @@ import pytest
 
 pytest.importorskip("openg2p_registry_core")
 
-from openg2p_registry_core.errors import G2PRegistryException
 from openg2p_registry_farmer_extension.register_domain.services import derivations
-
-
-def test_a_bad_typed_email_refuses_the_farmer_record():
-    with pytest.raises(G2PRegistryException) as error:
-        derivations._farmer_record({"email": "name@"})
-    assert "Email: enter an address like name@example.org" in error.value.message
 
 
 def test_a_typed_email_fills_the_emails_list_on_save():
