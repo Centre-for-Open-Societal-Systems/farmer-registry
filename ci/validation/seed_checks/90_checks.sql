@@ -235,16 +235,27 @@ BEGIN
     RAISE EXCEPTION 'OAN form layout names upstream widgets that do not exist: %', missing;
   END IF;
 
+  -- The farmer record page shows location, personal and socio-economic data through *_record copies of the form
+  -- sections without the typed "Other" answers, which it shows once, in farmer_additional_fields.
   SELECT string_agg(section_id, ', ') INTO missing
-   FROM (VALUES ('farmer_identity'), ('farmer_personal_details'),
-                ('farmer_socio_economic_health'),
+   FROM (VALUES ('farmer_identity'), ('farmer_personal_details_record'),
+                ('farmer_socio_economic_health_record'), ('farmer_additional_fields'),
                ('farmer_membership'), ('farmer_lands'), ('farmer_livestock'),
                ('farmer_farm_inputs'), ('farmer_household_lookup'), ('household_information'),
-               ('farmer_location'), ('farmer_crops'), ('farmer_phones'),
+               ('farmer_location_record'), ('farmer_crops'), ('farmer_phones'),
                ('farmer_land_summary'), ('farmer_enumerator')) e(section_id)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t WHERE t.section_id = e.section_id);
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'OAN sections not on any register tab: %', missing;
+  END IF;
+
+  -- A typed "Other" answer shows once on the farmer record page: in farmer_additional_fields, not in the copies.
+  SELECT string_agg(s.section_id || '.' || (w->>'widget-id'), ', ') INTO missing
+  FROM "public"."g2p_register_sections" s, jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
+  WHERE s.section_id IN ('farmer_location_record', 'farmer_personal_details_record', 'farmer_socio_economic_health_record')
+    AND w->>'widget-id' IN ('other_woreda', 'other_kebele', 'other_language', 'other_local_language', 'source_of_income_other');
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Typed "Other" answers shown twice on the farmer record page: %', missing;
   END IF;
 
   SELECT string_agg(section_id, ', ') INTO missing
@@ -314,7 +325,7 @@ BEGIN
   SELECT string_agg(tab_id || ':' || section_id, ', ') INTO missing
   FROM (VALUES
     ('farmer_farmer_tab', 'farmer_identity'),
-    ('farmer_farmer_tab', 'farmer_personal_details')
+    ('farmer_farmer_tab', 'farmer_personal_details_record')
   ) e(tab_id, section_id)
   WHERE NOT EXISTS (
     SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t
