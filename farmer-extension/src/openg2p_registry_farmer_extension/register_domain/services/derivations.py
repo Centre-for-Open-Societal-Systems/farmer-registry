@@ -112,8 +112,7 @@ def _farmer_record(record: dict) -> None:
         record.update(geo_names(_json(record.get("geo_code_hierarchy_json"))))
     if "is_household_head" in record:
         record["is_household_head"] = as_bool(record.get("is_household_head"))
-    sync_email(record)
-    if problems := name_problems(record) + local_name_problems(record):
+    if problems := name_problems(record) + local_name_problems(record) + sync_email(record):
         validation_error("; ".join(problems))
 
 
