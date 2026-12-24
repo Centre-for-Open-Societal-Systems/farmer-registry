@@ -258,6 +258,26 @@ BEGIN
     RAISE EXCEPTION 'Typed "Other" answers shown twice on the farmer record page: %', missing;
   END IF;
 
+  -- Each record page copy is its form section without those answers, and nothing else: a change to the form
+  -- section (a field added, a rule or label changed) must be made in its copy too.
+  WITH pair(form_id, copy_id) AS (VALUES ('farmer_location', 'farmer_location_record'),
+         ('farmer_personal_details', 'farmer_personal_details_record'),
+         ('farmer_socio_economic_health', 'farmer_socio_economic_health_record')),
+  shape AS (
+    SELECT p.form_id, p.copy_id, s.section_id,
+           (SELECT jsonb_agg(w ORDER BY n) FROM jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]')
+                   WITH ORDINALITY AS x(w, n)
+             WHERE w->>'widget-id' NOT IN ('other_woreda', 'other_kebele', 'other_language',
+                                           'other_local_language', 'source_of_income_other')) AS widgets,
+           s.section_ui_schema - 'panels' - 'section-id' AS settings
+    FROM pair p JOIN "public"."g2p_register_sections" s ON s.section_id IN (p.form_id, p.copy_id))
+  SELECT string_agg(f.copy_id, ', ') INTO missing
+  FROM shape f JOIN shape c ON c.copy_id = f.copy_id AND f.section_id = f.form_id AND c.section_id = c.copy_id
+  WHERE f.widgets IS DISTINCT FROM c.widgets OR f.settings IS DISTINCT FROM c.settings;
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Farmer record page copies differ from their form sections (apart from the typed "Other" answers): %', missing;
+  END IF;
+
   SELECT string_agg(section_id, ', ') INTO missing
    FROM (VALUES ('farmer_identity'), ('farmer_personal_details'),
                 ('farmer_socio_economic_health'),
