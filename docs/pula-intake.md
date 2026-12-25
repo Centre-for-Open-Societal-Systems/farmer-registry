@@ -8,7 +8,10 @@ same endpoint and is done at once (`pula_ingest.py`). A farmer still on a draft 
 `functional_record_id`) gets one change request of the section's rows, created by Pula
 Integration and approved as the section's approval policy says. Its id is the answer's
 correlation id. A phone or land the farmer already has (matched by phone number or land id) is
-changed, and any other is added.
+changed, and any other is added; on a draft or pending form a land is added to the form and looked
+up in NRLAIS as a new farmer's lands are, while a phone the form does not have is refused. A phone
+without a phone number or a land without a land id is always refused: nothing could match it again,
+so each update would add it once more.
 
 | | |
 |---|---|
@@ -165,10 +168,9 @@ The integration reads this by partner and message id.
    * and stores the files.
 3. `pula_to_farmer_intake.j2` hands the sections to the worker, which saves the intake with "Pula Integration"
    as its creator (`ingestion_pipeline/actor.py`).
-4. The worker submits the intake with its client-credentials token (`ingestion_pipeline/worker_token.py`).
-   An intake the form's rules refuse stays a **draft**, with the reasons in its remarks, for staff to complete
-   and submit.
-5. A submitted intake goes for approval. The approver rule in `awe_meta_data/60_pula_approver.sql` names
+4. The worker never submits a Pula intake: it stays a **draft** (`household_intake.py`) for staff to check
+   and submit. An intake the form's rules refuse has the reasons in its remarks.
+5. Once staff submit it, the intake goes for approval. The approver rule in `awe_meta_data/60_pula_approver.sql` names
    `service-account-pula-approver` when `import_source` is `PULA`. Once the intake is approved, the farmer is
    written to the register.
 
