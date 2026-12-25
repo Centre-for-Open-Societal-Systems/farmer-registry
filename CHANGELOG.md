@@ -24,6 +24,8 @@ the git log and the pull requests.
 
 ### Changed
 
+- The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `d5dc819`). The import workbook is rebuilt at the new pin; its code
+  lists are the same.
 - Woreda (Other) and Kebele (Other) show, under the location, as soon as "Other" is picked at that level of the
   location, and are required on Farmer registration (optional on data migration). A text widget variant,
   `oan-location-other`, reads the level from the path the location widget saves at every step (the platform holds
