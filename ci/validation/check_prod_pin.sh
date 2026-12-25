@@ -9,7 +9,8 @@
 # Stops when: an archive or values file differs from its pinned sha256; the chart's source annotations differ from the
 # pin (oan_chart.py verify); lint or render fails; a web address is not <name>-oan.<baseDomain> (oan-helm's own check at
 # the pinned commit); a staging or dev host is rendered; or a Farmer Registry image is not pinned by digest under the
-# pinned chart version. Images of the OpenG2P platform subchart that are not pinned by digest are listed, not refused.
+# pinned chart version; or the dashboard API differs from ci/deploy/dashboard-api-prod.json (dashboard_api_prod.py).
+# Images of the OpenG2P platform subchart that are not pinned by digest are listed, not refused.
 set -euo pipefail
 export DELIVERY_ENVIRONMENT=prod
 PY=${PYTHON:-python3}
@@ -45,6 +46,11 @@ for layer in farmer-location farmer-dci-signing farmer-identity; do  # the order
   flags+=(-f "helm/environments/prod/$layer.yaml")
   echo "   helm/environments/prod/$layer.yaml"
 done
+# The dashboard API layer, last, as deploy-prod.sh adds it.
+$PY ci/deploy/dashboard_api_prod.py check
+$PY ci/deploy/dashboard_api_prod.py values "$work/values/dashboard-api.yaml"
+flags+=(-f "$work/values/dashboard-api.yaml")
+echo "   ci/deploy/dashboard-api-prod.json"
 
 echo "== lint and render"
 helm lint "$chart" "${flags[@]}" > "$work/lint.txt" || { cat "$work/lint.txt" >&2; exit 1; }
@@ -62,11 +68,15 @@ if grep -noiE '[a-z0-9.-]*(oanstaging\.com|\.development\.)[a-z0-9.-]*' "$work/r
   exit 1
 fi
 
+echo "== dashboard API"
+$PY ci/deploy/dashboard_api_prod.py check-render "$work/render.yaml"
+
 echo "== images"
 grep -oE 'image: *"?[^" ]+' "$work/render.yaml" | sed -E 's/^image: *"?//' | sort -u > "$work/images.txt"
 farmer=$(grep '/eoan/farmer-registry/' "$work/images.txt" || true)
 [ -n "$farmer" ] || { echo "STOP: no Farmer Registry image rendered" >&2; exit 1; }
-bad=$(printf '%s\n' "$farmer" | grep -vE ":$version@sha256:[0-9a-f]{64}$" || true)
+# The dashboard API has its own version (promoted from dashboard-api main); check-render above held it to its pin.
+bad=$(printf '%s\n' "$farmer" | grep -v '/eoan/farmer-registry/dashboard-api@sha256:' | grep -vE ":$version@sha256:[0-9a-f]{64}$" || true)
 if [ -n "$bad" ]; then
   echo "STOP: Farmer Registry images not pinned by digest under $version:" >&2
   printf '   %s\n' $bad >&2
