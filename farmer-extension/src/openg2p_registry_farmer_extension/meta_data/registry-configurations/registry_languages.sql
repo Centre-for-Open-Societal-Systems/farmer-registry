@@ -1026,6 +1026,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "middle_name": "Father''s name",
  "postal_code": "Postal code",
  "record_name": "Record name",
+ "record_status": "Status",
  "region_name": "Region",
  "rule_choice": "{label}: choose one of {choices}.",
  "search_land": "Search land...",
