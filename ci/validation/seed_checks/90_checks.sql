@@ -875,7 +875,7 @@ BEGIN
   ) expected(section_id, field)
   WHERE NOT EXISTS (
     SELECT 1 FROM public.g2p_register_sections s
-    WHERE s.section_id = expected.section_id
+    WHERE s.section_ui_schema->>'section-id' = expected.section_id
       AND (s.section_ui_schema::text LIKE ('%"widget-id": "' || expected.field || '"%')
         OR s.section_ui_schema::text LIKE ('%"column-key": "' || expected.field || '"%'))
       AND s.section_ui_schema::text ~ '"exclude_values"[[:space:]]*:[[:space:]]*\[[[:space:]]*"SELF"[[:space:]]*,[[:space:]]*"Head"[[:space:]]*\]'
