@@ -57,7 +57,7 @@ describe('Farmer Yes/No dropdowns', () => {
             expect(select.value).toBe(expectedSelection);
             expect(store.getState().widget.values[registerId][field]).toBe(value);
             if (value === false) {
-                if (field === 'consent_form') expect(select.className).toMatch(/red/i);
+                if (field === 'consent_form') expect(select.className).toMatch(/error/i);
                 else expect(select.className).not.toMatch(/red/i);
             }
             cleanup();
