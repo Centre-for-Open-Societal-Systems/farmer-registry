@@ -875,10 +875,9 @@ BEGIN
   ) expected(section_id, field)
   WHERE NOT EXISTS (
     SELECT 1 FROM public.g2p_register_sections s,
-      jsonb_path_query(s.section_ui_schema,
-        'lax $.** ? (@."widget-id" == "relationship_to_head" || @."column-key" == "relationship_to_the_head")') w
+      jsonb_path_query(s.section_ui_schema, 'lax $.**') w
     WHERE s.section_id = expected.section_id
-      AND COALESCE(w->>'widget-id', w->>'column-key') = expected.field
+      AND (w->>'widget-id' = expected.field OR w->>'column-key' = expected.field)
       AND w->'widget-data-source'->'params'->'exclude_values' @> '["SELF", "Head"]'::jsonb
   );
   IF found IS NOT NULL THEN

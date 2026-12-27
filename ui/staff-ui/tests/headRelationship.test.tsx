@@ -34,9 +34,12 @@ afterEach(cleanup);
 it('does not offer Head or SELF in either editable relationship list', async () => {
     const farmer = widget('farmer_household_lookup', 'relationship_to_head');
     const membersTable = widget('farmer_household_members', 'members_table');
+    const householdMembersTable = widget('household_members', 'members_table');
     const members = membersTable['widget-data-columns'].find((column: any) => column['column-key'] === 'relationship_to_the_head');
+    const householdMembers = householdMembersTable['widget-data-columns'].find((column: any) => column['column-key'] === 'relationship_to_the_head');
     expect(farmer['widget-data-source'].params.exclude_values).toEqual(['SELF', 'Head']);
     expect(members['widget-data-source'].params.exclude_values).toEqual(['SELF', 'Head']);
+    expect(householdMembers['widget-data-source'].params.exclude_values).toEqual(['SELF', 'Head']);
     const filtered = await withExcludedValues(async () => values)('attributes', 'values', 'POST', {
         attribute_id: 'RELATIONSHIP_TO_HEAD', exclude_values: ['Head', 'SELF'],
     });
