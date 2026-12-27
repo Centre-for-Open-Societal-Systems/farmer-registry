@@ -1428,7 +1428,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "land_certificate_attached": "Attached",
  "number_of_elderly_members": "Number of elderly members",
  "other_farmer_in_household": "Is there any other farmer in the household who has separate land?",
- "relationship_with_household_head": "What is your relationship with your household head?",
+ "relationship_with_household_head": "What is your relationship with your household head? (Needed if you select or add a household.)",
  "farmer_age": "Age",
  "farmer_pinned_latitude": "Latitude (from the map pin)",
  "representative_document_1": "Representative document 1",

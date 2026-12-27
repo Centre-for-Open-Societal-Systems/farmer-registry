@@ -1099,7 +1099,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       }
      ],
-       "panel-id": "household_information_col_3",
+     "panel-id": "household_information_col_3",
      "panel-orientation": "vertical"
     }
    ],

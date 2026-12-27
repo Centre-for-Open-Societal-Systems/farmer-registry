@@ -883,7 +883,7 @@ BEGIN
     ('foundational_id', 'rid', 'birth_date', 'estimated_age',
      'source_of_income_other', 'finance_access_types', 'land_id', 'land_size', 'relationship_to_head',
      'other_language', 'other_local_language',
-     -- These seven Yes/No questions use a never-matching sentinel condition so the dropdown can render false
+     -- These seven Yes/No questions use an always-true self-sentinel condition so the dropdown can render false
      -- without the widget package's truthiness-based required border, while UI and intake still require them.
      'has_national_id', 'is_household_head', 'is_psnp_user',
      'knows_exact_birth_date', 'has_personal_phone', 'other_land_owner',

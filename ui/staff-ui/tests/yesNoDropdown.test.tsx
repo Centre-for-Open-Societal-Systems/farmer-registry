@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { WidgetProvider, WidgetRenderer, createWidgetStore, setValues } from '@openg2p/registry-widgets';
-import { widget } from './definitions';
+import { seededEnglishTranslation, seededSectionIsShared, widget } from './definitions';
 
 const FIELD_CASES = [
     ['farmer_consent', 'consent_form', ['consent_agree']],
@@ -21,6 +21,7 @@ const translate = (key: string) => ({
     NO: 'No',
     consent_agree: 'I agree',
     false: 'No',
+    relationship_with_household_head: seededEnglishTranslation('relationship_with_household_head'),
 }[key] ?? key);
 
 function mount(sectionId: string, field: string, value: boolean | null, readonly: boolean) {
@@ -69,6 +70,45 @@ describe('Farmer Yes/No dropdowns', () => {
         for (const [value, expected] of [[false, 'No'], [true, yes], [null, '-']] as const) {
             mount(sectionId, field, value, true);
             expect(screen.getByText(expected)).toBeTruthy();
+            cleanup();
+        }
+    });
+
+    it('shows the seeded household relationship label only for No and remains optional without a household', () => {
+        const field = 'relationship_to_head';
+        const config = widget('farmer_household_lookup', field);
+        const label = seededEnglishTranslation('relationship_with_household_head');
+        const registerId = String(config['widget-data-path']).split('.')[0];
+        expect(seededSectionIsShared('farmer_household_lookup')).toBe(true);
+        expect(config['widget-required']).toBe(false);
+        expect(config['widget-data-options']?.actions).toContainEqual({
+            action: 'show',
+            condition: { field: `${registerId}.is_household_head`, value: false, operator: 'equals' },
+        });
+        expect(config['widget-data-options']?.actions).toContainEqual({
+            action: 'require',
+            condition: { field: `${registerId}.link_internal_record_id`, operator: 'notEmpty' },
+        });
+
+        for (const isHead of [false, true, null] as const) {
+            const schemaData = {
+                [registerId]: { is_household_head: isHead, relationship_to_head: null, link_internal_record_id: null },
+            };
+            const store = createWidgetStore();
+            store.dispatch(setValues(schemaData as never));
+            render(createElement(
+                WidgetProvider as never,
+                { store, schemaData, t: translate },
+                createElement(WidgetRenderer as never, { config }),
+            ));
+            if (isHead === false) {
+                const text = screen.getByText(label);
+                expect(text.textContent).toBe(label);
+                expect(text.closest('label')?.getAttribute('title')).toBe(label);
+                expect(text.closest('label')?.querySelector('.owt-field-required')).toBeNull();
+            } else {
+                expect(screen.queryByText(label)).toBeNull();
+            }
             cleanup();
         }
     });
