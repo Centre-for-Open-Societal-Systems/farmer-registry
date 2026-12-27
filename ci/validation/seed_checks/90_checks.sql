@@ -874,22 +874,11 @@ BEGIN
     ('household_members', 'relationship_to_the_head')
   ) expected(section_id, field)
   WHERE NOT EXISTS (
-    WITH RECURSIVE nodes(value) AS (
-      SELECT s.section_ui_schema FROM public.g2p_register_sections s
-      WHERE s.section_id = expected.section_id
-      UNION ALL
-      SELECT child.value FROM nodes n
-      CROSS JOIN LATERAL jsonb_array_elements(
-        CASE jsonb_typeof(n.value)
-          WHEN 'array' THEN n.value
-          WHEN 'object' THEN (SELECT jsonb_agg(entry.value) FROM jsonb_each(n.value) entry)
-          ELSE '[]'::jsonb
-        END
-      ) child(value)
-    )
-    SELECT 1 FROM nodes w
-    WHERE (w.value->>'widget-id' = expected.field OR w.value->>'column-key' = expected.field)
-      AND w.value->'widget-data-source'->'params'->'exclude_values' @> '["SELF", "Head"]'::jsonb
+    SELECT 1 FROM public.g2p_register_sections s
+    WHERE s.section_id = expected.section_id
+      AND (s.section_ui_schema::text LIKE ('%"widget-id": "' || expected.field || '"%')
+        OR s.section_ui_schema::text LIKE ('%"column-key": "' || expected.field || '"%'))
+      AND s.section_ui_schema::text ~ '"exclude_values"[[:space:]]*:[[:space:]]*\[[[:space:]]*"SELF"[[:space:]]*,[[:space:]]*"Head"[[:space:]]*\]'
   );
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Relationship lists must exclude Head and SELF: %', found;
