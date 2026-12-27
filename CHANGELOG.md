@@ -8,11 +8,9 @@ the git log and the pull requests.
 
 ### Added
 
-- Farmer record page: an "Additional fields" section above Phone numbers with every typed "Other" answer
-  (primary and local language, household income, woreda, kebele), always shown and edited there, with the
-  forms' require rules. Location, Personal Information and Socio Economic Data on the record page are
-  `*_record` copies of the form sections without those answers, so each shows once. The registration and data
-  migration forms are unchanged; a land's typed kebele stays in the Land dialog.
+- Farmer record page: partner and Fayda changes use the original sections again. Typed language and income answers stay
+  in those sections. Location names typed before "Other" units existed appear in Additional fields; each location
+  name shows once.
 - Intakes entered in the staff UI get the NRLAIS and Fayda lookups the Partner API's enrichers give: the Celery
   worker looks up in NRLAIS the lands of submitted intakes with no NRLAIS answer and saves the answer on the form
   (`land_recheck.py`), and the Fayda recheck also takes submitted intakes whose Fayda ID was never checked
@@ -26,6 +24,8 @@ the git log and the pull requests.
 
 - The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `d5dc819`). The import workbook is rebuilt at the new pin; its code
   lists are the same.
+- Farmer list API results include record status after the existing columns (`ACTIVE`, `INACTIVE`, or `ARCHIVED`);
+  the first six columns and which farmers are found are unchanged.
 - Woreda (Other) and Kebele (Other) show, under the location, as soon as "Other" is picked at that level of the
   location, and are required on Farmer registration (optional on data migration). A text widget variant,
   `oan-location-other`, reads the level from the path the location widget saves at every step (the platform holds
