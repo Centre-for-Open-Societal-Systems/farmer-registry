@@ -27,7 +27,8 @@ export function widget(sectionId: string, widgetId: string): Record<string, any>
         return Object.values(node).map(search).find(Boolean);
     };
     // Two registers can each have a section of this id: the widget is in one of them.
-    const found = sections().filter((schema) => schema['section-id'] === sectionId).map(search).find(Boolean);
-    if (!found) throw new Error(`no widget "${widgetId}" in section "${sectionId}"`);
-    return found;
+    const found = sections().filter((schema) => schema['section-id'] === sectionId).map(search).filter(Boolean);
+    if (!found.length) throw new Error(`no widget "${widgetId}" in section "${sectionId}"`);
+    // A retired section copy can share its UI section-id with the current record-page row.
+    return found.find((candidate) => candidate.widget === 'select') ?? found[0];
 }

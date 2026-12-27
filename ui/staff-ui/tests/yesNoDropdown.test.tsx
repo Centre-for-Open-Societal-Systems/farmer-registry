@@ -5,7 +5,7 @@ import { WidgetProvider, WidgetRenderer, createWidgetStore, setValues } from '@o
 import { widget } from './definitions';
 
 const FIELD_CASES = [
-    ['farmer_consent', 'consent_form', ['YES']],
+    ['farmer_consent', 'consent_form', ['consent_agree']],
     ['farmer_identity', 'has_national_id', ['YES', 'NO']],
     ['farmer_household_lookup', 'is_household_head', ['YES', 'NO']],
     ['farmer_household_lookup', 'is_psnp_user', ['YES', 'NO']],
@@ -19,6 +19,7 @@ const translate = (key: string) => ({
     'common.select': 'Select',
     YES: 'Yes',
     NO: 'No',
+    consent_agree: 'I agree',
     false: 'No',
 }[key] ?? key);
 
@@ -33,6 +34,7 @@ function mount(sectionId: string, field: string, value: boolean | null, readonly
         { store, schemaData, t: translate },
         createElement(WidgetRenderer as never, { config }),
     ));
+    return { store, registerId };
 }
 
 afterEach(cleanup);
@@ -42,21 +44,29 @@ describe('Farmer Yes/No dropdowns', () => {
         const config = widget(sectionId, field);
         expect(config.widget).toBe('select');
         expect(config['widget-data-source']?.options?.map((option: any) => option.label)).toEqual(labels);
+        expect(config['widget-data-source']?.options?.map((option: any) => option.value)).toEqual(
+            field === 'consent_form' ? [true] : [true, false],
+        );
 
         for (const value of [false, true, null] as const) {
-            mount(sectionId, field, value, false);
+            const { store, registerId } = mount(sectionId, field, value, false);
             const select = screen.getByRole('combobox') as HTMLSelectElement;
             // Consent intentionally has only a Yes option, so a stored false
             // remains in the store while the select displays its empty choice.
             const expectedSelection = value === null || (field === 'consent_form' && value === false) ? '' : String(value);
             expect(select.value).toBe(expectedSelection);
-            if (value === false) expect(select.className).not.toMatch(/red/i);
+            expect(store.getState().widget.values[registerId][field]).toBe(value);
+            if (value === false) {
+                if (field === 'consent_form') expect(select.className).toMatch(/red/i);
+                else expect(select.className).not.toMatch(/red/i);
+            }
             cleanup();
         }
     });
 
     it.each(FIELD_CASES)('%s.%s shows translated Yes/No or the record-view dash', (sectionId, field) => {
-        for (const [value, expected] of [[false, 'No'], [true, 'Yes'], [null, '-']] as const) {
+        const yes = field === 'consent_form' ? 'I agree' : 'Yes';
+        for (const [value, expected] of [[false, 'No'], [true, yes], [null, '-']] as const) {
             mount(sectionId, field, value, true);
             expect(screen.getByText(expected)).toBeTruthy();
             cleanup();

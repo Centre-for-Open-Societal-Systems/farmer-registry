@@ -109,10 +109,8 @@ BEGIN
   END IF;
 END $$;
 
--- The boolean questions below are selects so a stored false has an unambiguous
--- selected option in both copies of a record page section. Their required rule
--- is expressed as a never-matching sentinel comparison: unlike widget-required,
--- it does not give a false answer the select widget's red required border.
+-- The seven required Yes/No questions are selects so false has an unambiguous
+-- option. Consent keeps its required flag and original agreement wording.
 DO $$
 DECLARE
   found text;
@@ -130,23 +128,21 @@ BEGIN
     RAISE EXCEPTION 'Farmer Yes/No dropdown definitions are missing: %', found;
   END IF;
 
-  WITH expected(widget_id, occurrences) AS (VALUES
+  SELECT string_agg(expected.widget_id || ': ' || actual.occurrences || '/' || expected.occurrences, ', ')
+  INTO found
+  FROM (VALUES
     ('consent_form', 1), ('has_national_id', 1), ('is_household_head', 1), ('is_psnp_user', 1),
-    ('knows_exact_birth_date', 1), ('has_personal_phone', 1), ('other_land_owner', 3),
+    ('knows_exact_birth_date', 1), ('has_personal_phone', 1), ('other_land_owner', 1),
     ('other_farmer_in_household', 1)
-  ), actual AS (
-    SELECT w->>'widget-id' AS widget_id, count(*) AS occurrences
+  ) AS expected(widget_id, occurrences)
+  CROSS JOIN LATERAL (
+    SELECT count(DISTINCT s.section_id) AS occurrences
     FROM public.g2p_register_sections s,
       jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-id" != null)') w
-    WHERE w->>'widget-id' IN (
-      'consent_form', 'has_national_id', 'is_household_head', 'is_psnp_user',
-      'knows_exact_birth_date', 'has_personal_phone', 'other_land_owner', 'other_farmer_in_household')
-    GROUP BY w->>'widget-id'
-  )
-  SELECT string_agg(expected.widget_id || ': ' || COALESCE(actual.occurrences, 0) || '/' || expected.occurrences, ', ')
-  INTO found
-  FROM expected LEFT JOIN actual USING (widget_id)
-  WHERE COALESCE(actual.occurrences, 0) <> expected.occurrences;
+    WHERE w->>'widget-id' = expected.widget_id
+      AND (expected.widget_id <> 'other_land_owner' OR s.section_id = 'household_information')
+  ) AS actual
+  WHERE actual.occurrences <> expected.occurrences;
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Farmer Yes/No dropdown copies changed unexpectedly: %', found;
   END IF;
@@ -157,6 +153,7 @@ BEGIN
   WHERE w->>'widget-id' IN (
     'consent_form', 'has_national_id', 'is_household_head', 'is_psnp_user',
     'knows_exact_birth_date', 'has_personal_phone', 'other_land_owner', 'other_farmer_in_household')
+    AND (w->>'widget-id' <> 'other_land_owner' OR s.section_id = 'household_information')
     AND (w->>'widget' <> 'select'
       OR w ? 'widget-data-format' AND (
         w->'widget-data-format' ? 'layout' OR w->'widget-data-format' ? 'booleanControlType'));
@@ -170,8 +167,9 @@ BEGIN
   WHERE w->>'widget-id' IN (
     'consent_form', 'has_national_id', 'is_household_head', 'is_psnp_user',
     'knows_exact_birth_date', 'has_personal_phone', 'other_land_owner', 'other_farmer_in_household')
+    AND (w->>'widget-id' <> 'other_land_owner' OR s.section_id = 'household_information')
     AND NOT CASE WHEN w->>'widget-id' = 'consent_form' THEN
-      w#>'{widget-data-source,options}' = '[{"label":"YES","value":true}]'::jsonb
+      w#>'{widget-data-source,options}' = '[{"label":"consent_agree","value":true}]'::jsonb
     ELSE
       w#>'{widget-data-source,options}' = '[{"label":"YES","value":true},{"label":"NO","value":false}]'::jsonb
     END;
@@ -183,12 +181,12 @@ BEGIN
   FROM public.g2p_register_sections s,
     jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-id" != null)') w
   WHERE w->>'widget-id' IN (
-    'consent_form', 'has_national_id', 'is_household_head', 'is_psnp_user',
+    'has_national_id', 'is_household_head', 'is_psnp_user',
     'knows_exact_birth_date', 'has_personal_phone', 'other_land_owner', 'other_farmer_in_household')
     AND w->>'widget-id' <> 'other_land_owner'
     AND (w->>'widget-required' IS DISTINCT FROM 'false' OR NOT (w->'widget-data-options'->'actions' @>
       jsonb_build_array(jsonb_build_object('action', 'require', 'condition', jsonb_build_object(
-        'field', w->>'widget-data-path', 'operator', 'notEquals', 'value', '__required__'))));
+        'field', w->>'widget-data-path', 'operator', 'notEquals', 'value', '__required__')))));
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Required Farmer Yes/No dropdowns lost their required rule: %', found;
   END IF;
@@ -206,7 +204,16 @@ BEGIN
     RAISE EXCEPTION 'The required household record question other_land_owner lost its required rule';
   END IF;
 
-  SELECT string_agg(DISTINCT s.section_id || '.' || w->>'widget-id', ', ') INTO found
+  SELECT string_agg(DISTINCT s.section_id || '.' || (w->>'widget-id'), ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-id" == "consent_form")') w
+  WHERE w->>'widget-required' IS DISTINCT FROM 'true'
+     OR COALESCE(w->'widget-data-options'->'actions' @> '[{"action":"require"}]'::jsonb, false);
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Farmer consent must keep its required flag and no additional require rule: %', found;
+  END IF;
+
+  SELECT string_agg(DISTINCT s.section_id || '.' || (w->>'widget-id'), ', ') INTO found
   FROM public.g2p_register_sections s,
     jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@.widget == "radio")') w
   WHERE s.section_ui_schema->>'section-editable' = 'true' AND NOT s.is_list;
@@ -216,8 +223,8 @@ BEGIN
 
   SELECT string_agg(language_code, ', ') INTO found
   FROM public.registry_languages
-  WHERE (core_translation::jsonb->>'false') IS DISTINCT FROM (core_translation::jsonb->>'NO')
-     OR core_translation::jsonb->>'YES' IS NULL
+  WHERE (core_translation::jsonb->>'false') IS DISTINCT FROM (domain_translation::jsonb->>'NO')
+     OR domain_translation::jsonb->>'YES' IS NULL
      OR core_translation::jsonb->>'common.select' IS NULL;
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Languages need matching false/NO, YES, and empty-select labels: %', found;
@@ -876,9 +883,9 @@ BEGIN
     ('foundational_id', 'rid', 'birth_date', 'estimated_age',
      'source_of_income_other', 'finance_access_types', 'land_id', 'land_size', 'relationship_to_head',
      'other_language', 'other_local_language',
-     -- These Yes/No questions use a never-matching sentinel condition so the dropdown can render false
+     -- These seven Yes/No questions use a never-matching sentinel condition so the dropdown can render false
      -- without the widget package's truthiness-based required border, while UI and intake still require them.
-     'consent_form', 'has_national_id', 'is_household_head', 'is_psnp_user',
+     'has_national_id', 'is_household_head', 'is_psnp_user',
      'knows_exact_birth_date', 'has_personal_phone', 'other_land_owner',
      -- ODK 2.4.4: the Amharic names when the Local Language is Amharic, the
      -- livestock types for livestock farming (the commodities are not required: the form hides an other
