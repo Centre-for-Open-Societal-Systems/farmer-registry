@@ -1068,14 +1068,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
     {
      "widgets": [
       {
-       "widget": "radio",
+       "widget": "select",
        "widget-id": "other_land_owner",
        "widget-type": "input",
        "widget-label": "other_land_owner",
        "widget-readonly": false,
-       "widget-required": true,
+       "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.other_land_owner",
-       "widget-data-format": {"layout": "horizontal"},
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "9055ab43-c85d-4833-bd00-ca657bb72644.other_land_owner", "operator": "notEquals", "value": "__required__"}}]},
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       },
       {
@@ -1120,14 +1120,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
     {
      "widgets": [
       {
-       "widget": "radio",
+       "widget": "select",
        "widget-id": "other_farmer_in_household",
        "widget-type": "input",
        "widget-label": "other_farmer_in_household",
        "widget-readonly": false,
-       "widget-required": true,
+       "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.other_farmer_in_household",
-       "widget-data-format": {"layout": "horizontal"},
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "9055ab43-c85d-4833-bd00-ca657bb72644.other_farmer_in_household", "operator": "notEquals", "value": "__required__"}}]},
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       }
      ],
@@ -1430,14 +1430,13 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
     {
      "widgets": [
       {
-       "widget": "radio",
+       "widget": "select",
        "widget-id": "consent_form",
        "widget-type": "input",
        "widget-label": "consent_form",
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.consent_form",
-       "widget-data-format": {"layout": "horizontal"},
        "widget-data-source": {"type": "static", "options": [{"label": "consent_agree", "value": true}]}
       }
      ],
@@ -4615,25 +4614,25 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
     {
      "widgets": [
       {
-       "widget": "radio",
+       "widget": "select",
        "widget-id": "is_household_head",
        "widget-type": "input",
        "widget-label": "is_household_head",
        "widget-readonly": false,
-       "widget-required": true,
+       "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_household_head",
-       "widget-data-format": {"layout": "horizontal"},
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_household_head", "operator": "notEquals", "value": "__required__"}}]},
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       },
       {
-       "widget": "radio",
+       "widget": "select",
        "widget-id": "is_psnp_user",
        "widget-type": "input",
        "widget-label": "is_psnp_user",
        "widget-readonly": false,
-       "widget-required": true,
+       "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_psnp_user",
-       "widget-data-format": {"layout": "horizontal"},
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_psnp_user", "operator": "notEquals", "value": "__required__"}}]},
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       },
       {
@@ -4758,14 +4757,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
       {
        "widgets": [
         {
-         "widget": "radio",
+         "widget": "select",
          "widget-id": "has_national_id",
          "widget-type": "input",
          "widget-label": "has_national_id",
          "widget-readonly": false,
-         "widget-required": true,
+         "widget-required": false,
          "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_national_id",
-         "widget-data-format": {"layout": "horizontal"},
+         "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_national_id", "operator": "notEquals", "value": "__required__"}}]},
          "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
         },
         {
@@ -6259,14 +6258,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        }
       },
       {
-       "widget": "radio",
+       "widget": "select",
        "widget-id": "knows_exact_birth_date",
        "widget-type": "input",
        "widget-label": "knows_exact_birth_date",
        "widget-readonly": false,
-       "widget-required": true,
+       "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.knows_exact_birth_date",
-       "widget-data-format": {"layout": "horizontal"},
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.knows_exact_birth_date", "operator": "notEquals", "value": "__required__"}}]},
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       },
       {
@@ -6552,14 +6551,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-validation": {"maxLength": 100}
       },
       {
-       "widget": "radio",
+       "widget": "select",
        "widget-id": "has_personal_phone",
        "widget-type": "input",
        "widget-label": "personal_phone_question",
        "widget-readonly": false,
-       "widget-required": true,
+       "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_personal_phone",
-       "widget-data-format": {"layout": "horizontal"},
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_personal_phone", "operator": "notEquals", "value": "__required__"}}]},
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       }
      ],
