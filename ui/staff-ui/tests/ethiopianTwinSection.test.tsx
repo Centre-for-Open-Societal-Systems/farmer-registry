@@ -105,9 +105,9 @@ it('uses the seeded date widget to enter, change, toggle to No, and clear agreei
     fireEvent.change(birthDate, { target: { value: '1990-01-03' } });
     await waitFor(() => expect((store.getState().widget.values as any)[FARMER]?.birth_date_ec).toBe('1982-04-25'));
 
-    const noBirthDate = document.querySelector('[data-widget-id="knows_exact_birth_date"] input[type="radio"][value="false"]');
+    const noBirthDate = document.querySelector('[data-widget-id="knows_exact_birth_date"] select');
     expect(noBirthDate).not.toBeNull();
-    fireEvent.click(noBirthDate as HTMLInputElement);
+    fireEvent.change(noBirthDate as HTMLSelectElement, { target: { value: 'false' } });
     expect((store.getState().widget.values as any)[FARMER]?.birth_date).toBe('1990-01-03');
     expect((store.getState().widget.values as any)[FARMER]?.birth_date_ec).toBe('1982-04-25');
 
