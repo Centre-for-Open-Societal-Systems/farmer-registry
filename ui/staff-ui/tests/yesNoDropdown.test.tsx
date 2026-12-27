@@ -1,0 +1,65 @@
+import { createElement } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { WidgetProvider, WidgetRenderer, createWidgetStore, setValues } from '@openg2p/registry-widgets';
+import { widget } from './definitions';
+
+const FIELD_CASES = [
+    ['farmer_consent', 'consent_form', ['YES']],
+    ['farmer_identity', 'has_national_id', ['YES', 'NO']],
+    ['farmer_household_lookup', 'is_household_head', ['YES', 'NO']],
+    ['farmer_household_lookup', 'is_psnp_user', ['YES', 'NO']],
+    ['farmer_personal_details', 'knows_exact_birth_date', ['YES', 'NO']],
+    ['farmer_personal_details', 'has_personal_phone', ['YES', 'NO']],
+    ['household_information', 'other_land_owner', ['YES', 'NO']],
+    ['household_other_farmers', 'other_farmer_in_household', ['YES', 'NO']],
+] as const;
+
+const translate = (key: string) => ({
+    'common.select': 'Select',
+    YES: 'Yes',
+    NO: 'No',
+    false: 'No',
+}[key] ?? key);
+
+function mount(sectionId: string, field: string, value: boolean | null, readonly: boolean) {
+    const config = { ...widget(sectionId, field), 'widget-readonly': readonly };
+    const registerId = String(config['widget-data-path']).split('.')[0];
+    const schemaData = { [registerId]: { [field]: value } };
+    const store = createWidgetStore();
+    store.dispatch(setValues(schemaData as never));
+    render(createElement(
+        WidgetProvider as never,
+        { store, schemaData, t: translate },
+        createElement(WidgetRenderer as never, { config }),
+    ));
+}
+
+afterEach(cleanup);
+
+describe('Farmer Yes/No dropdowns', () => {
+    it.each(FIELD_CASES)('%s.%s keeps boolean choices in the edit control', (sectionId, field, labels) => {
+        const config = widget(sectionId, field);
+        expect(config.widget).toBe('select');
+        expect(config['widget-data-source']?.options?.map((option: any) => option.label)).toEqual(labels);
+
+        for (const value of [false, true, null] as const) {
+            mount(sectionId, field, value, false);
+            const select = screen.getByRole('combobox') as HTMLSelectElement;
+            // Consent intentionally has only a Yes option, so a stored false
+            // remains in the store while the select displays its empty choice.
+            const expectedSelection = value === null || (field === 'consent_form' && value === false) ? '' : String(value);
+            expect(select.value).toBe(expectedSelection);
+            if (value === false) expect(select.className).not.toMatch(/red/i);
+            cleanup();
+        }
+    });
+
+    it.each(FIELD_CASES)('%s.%s shows translated Yes/No or the record-view dash', (sectionId, field) => {
+        for (const [value, expected] of [[false, 'No'], [true, 'Yes'], [null, '-']] as const) {
+            mount(sectionId, field, value, true);
+            expect(screen.getByText(expected)).toBeTruthy();
+            cleanup();
+        }
+    });
+});

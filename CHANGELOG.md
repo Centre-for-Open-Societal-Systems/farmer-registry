@@ -22,6 +22,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- The eight Yes/No questions on record pages and intake forms use dropdowns, with their boolean values and required answers preserved.
 - Farmer list API results include record status after the existing columns (`ACTIVE`, `INACTIVE`, or `ARCHIVED`);
   the first six columns and which farmers are found are unchanged.
 - Woreda (Other) and Kebele (Other) show, under the location, as soon as "Other" is picked at that level of the

@@ -28,7 +28,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "arrow": "Arrow",
  "close": "Close",
  "error": "Error",
- "false": "False",
+ "false": "No",
  "field": "Field",
  "group": "Group",
  "items": "Items",
