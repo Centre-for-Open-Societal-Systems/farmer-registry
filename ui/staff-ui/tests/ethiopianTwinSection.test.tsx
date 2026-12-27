@@ -12,7 +12,7 @@ import {
     type WidgetStore,
 } from '@openg2p/registry-widgets';
 import '../overrides/src/oan/widgets/register';
-import { section } from './definitions';
+import { allSections, section } from './definitions';
 
 const FARMER = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';
 const translate = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
@@ -131,4 +131,44 @@ it('leaves an old age-only Farmer record unchanged with an empty twin on the pag
     expect((store.getState().widget.values as any)[FARMER]).not.toHaveProperty('birth_date_ec');
     expect(dirty).not.toContain(true);
     expect(changes).toEqual([]);
+});
+
+it('uses the seeded crop date widget in a Farmer crop row window', async () => {
+    const CROP = '5fa096f8-ffdc-4b0a-ab16-9ca386c23310';
+    const sectionSchema = allSections().find((schema) => schema['section-id'] === 'farmer_crops');
+    expect(sectionSchema).toBeDefined();
+    const store = createWidgetStore();
+    const data = { [CROP]: { records: [{ internal_record_id: 'synthetic-crop', commodity: 'CROP_TEFF', planted_date: null }] } };
+    store.dispatch(setValues(data as never));
+    const view = render(createElement(
+        Provider as never,
+        { store },
+        createElement(
+            WidgetProvider as never,
+            { store, t: translate, schemaData: data },
+            createElement(SectionRenderer as never, {
+                section: sectionSchema,
+                mode: 'RegistryView',
+                isDraft: true,
+                isAccessible: true,
+                sectionRegisterId: CROP,
+                schemaData: data,
+            }),
+        ),
+    ));
+
+    fireEvent.click(view.getByRole('button', { name: /edit/i }));
+    await waitFor(() => expect(view.container.querySelector('[data-edit-mode="true"]')).not.toBeNull());
+    const addRecord = [...document.querySelectorAll('button')].find((button) => button.textContent?.includes('addRecord'));
+    expect(addRecord).toBeDefined();
+    fireEvent.click(addRecord!);
+    await waitFor(() => expect(document.querySelector('input[type="date"]')).not.toBeNull());
+    const plantedDate = document.querySelector('input[type="date"]') as HTMLInputElement;
+
+    fireEvent.change(plantedDate, { target: { value: '2023-09-12' } });
+    await waitFor(() => expect(Object.entries(store.getState().widget.values).find(([key]) => key.includes('planted_date_ec'))?.[1]).toBe('2016-01-01'));
+    fireEvent.change(plantedDate, { target: { value: '2023-09-11' } });
+    await waitFor(() => expect(Object.entries(store.getState().widget.values).find(([key]) => key.includes('planted_date_ec'))?.[1]).toBe('2015-13-06'));
+    fireEvent.change(plantedDate, { target: { value: '' } });
+    await waitFor(() => expect(Object.entries(store.getState().widget.values).find(([key]) => key.includes('planted_date_ec'))?.[1]).toBeNull());
 });
