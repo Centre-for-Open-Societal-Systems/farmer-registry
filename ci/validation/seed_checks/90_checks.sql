@@ -223,11 +223,23 @@ BEGIN
 
   SELECT string_agg(language_code, ', ') INTO found
   FROM public.registry_languages
-  WHERE (core_translation::jsonb->>'false') IS DISTINCT FROM (domain_translation::jsonb->>'NO')
+  WHERE (core_translation::jsonb->>'true') IS DISTINCT FROM (domain_translation::jsonb->>'YES')
+     OR (core_translation::jsonb->>'false') IS DISTINCT FROM (domain_translation::jsonb->>'NO')
      OR domain_translation::jsonb->>'YES' IS NULL
+     OR domain_translation::jsonb->>'NO' IS NULL
      OR core_translation::jsonb->>'common.select' IS NULL;
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'Languages need matching false/NO, YES, and empty-select labels: %', found;
+    RAISE EXCEPTION 'Languages need matching true/YES, false/NO, and empty-select labels: %', found;
+  END IF;
+
+  -- Keep this at 50 characters or fewer: the single-line question label must not squeeze the dropdown.
+  IF NOT EXISTS (
+    SELECT 1 FROM public.registry_languages
+    WHERE language_code = 'en'
+      AND domain_translation::jsonb->>'relationship_with_household_head' = 'Relationship to the head (needed with a household)'
+      AND char_length(domain_translation::jsonb->>'relationship_with_household_head') <= 50
+  ) THEN
+    RAISE EXCEPTION 'The English household relationship label must be the short single-line wording';
   END IF;
 END $$;
 

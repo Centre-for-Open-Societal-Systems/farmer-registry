@@ -15,14 +15,13 @@ const FIELD_CASES = [
     ['household_other_farmers', 'other_farmer_in_household', ['YES', 'NO']],
 ] as const;
 
-const translate = (key: string) => ({
-    'common.select': 'Select',
-    YES: 'Yes',
-    NO: 'No',
-    consent_agree: 'I agree',
-    false: 'No',
-    relationship_with_household_head: seededEnglishTranslation('relationship_with_household_head'),
-}[key] ?? key);
+const translate = (key: string) => {
+    try {
+        return seededEnglishTranslation(key);
+    } catch {
+        return key;
+    }
+};
 
 function mount(sectionId: string, field: string, value: boolean | null, readonly: boolean) {
     const config = { ...widget(sectionId, field), 'widget-readonly': readonly };
@@ -41,6 +40,11 @@ function mount(sectionId: string, field: string, value: boolean | null, readonly
 afterEach(cleanup);
 
 describe('Farmer Yes/No dropdowns', () => {
+    it('uses the seeded English Yes and No labels for plain boolean values', () => {
+        expect(seededEnglishTranslation('true')).toBe(seededEnglishTranslation('YES'));
+        expect(seededEnglishTranslation('false')).toBe(seededEnglishTranslation('NO'));
+    });
+
     it.each(FIELD_CASES)('%s.%s keeps boolean choices in the edit control', (sectionId, field, labels) => {
         const config = widget(sectionId, field);
         expect(config.widget).toBe('select');
@@ -66,8 +70,9 @@ describe('Farmer Yes/No dropdowns', () => {
     });
 
     it.each(FIELD_CASES)('%s.%s shows translated Yes/No or the record-view dash', (sectionId, field) => {
-        const yes = field === 'consent_form' ? 'I agree' : 'Yes';
-        for (const [value, expected] of [[false, 'No'], [true, yes], [null, '-']] as const) {
+        const yes = seededEnglishTranslation(field === 'consent_form' ? 'consent_agree' : 'YES');
+        const no = seededEnglishTranslation('false');
+        for (const [value, expected] of [[false, no], [true, yes], [null, '-']] as const) {
             mount(sectionId, field, value, true);
             expect(screen.getByText(expected)).toBeTruthy();
             cleanup();
