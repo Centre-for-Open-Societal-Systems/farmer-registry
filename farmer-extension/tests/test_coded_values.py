@@ -253,7 +253,7 @@ def test_values_count_as_unchecked_when_a_list_cannot_be_read(monkeypatch):
     async def lists(attributes):
         return {"GENDER": LISTS["GENDER"]}
 
-    async def locations(unit_ids):
+    async def locations():
         return {"ET01"}
 
     monkeypatch.setattr(coded_values, "master_data_lists", lists)
@@ -263,7 +263,7 @@ def test_values_count_as_unchecked_when_a_list_cannot_be_read(monkeypatch):
 
 
 def test_a_location_counts_as_unchecked_when_the_geography_cannot_be_read(monkeypatch):
-    async def locations(unit_ids):
+    async def locations():
         return None
 
     monkeypatch.setattr(coded_values, "known_location_ids", locations)
@@ -345,11 +345,11 @@ def test_a_missing_or_empty_list_is_unchecked_and_the_others_are_read(monkeypatc
 
 def test_a_retired_place_is_not_one_in_use(monkeypatch):
     class Retired(_Client):
-        async def geo_unit(self, unit_id):
-            return type("Chain", (), {"active": False})()
+        async def _load_geo_index(self):
+            return {"ET02": {"level": "kebele"}}
 
     monkeypatch.setattr(coded_values, "_client", lambda: Retired())
-    assert asyncio.run(coded_values.known_location_ids(["ET01"])) == set()
+    assert asyncio.run(coded_values.known_location_ids()) == {"ET02"}
 
 
 def test_stored_values_are_checked_again_after_an_outage(monkeypatch):

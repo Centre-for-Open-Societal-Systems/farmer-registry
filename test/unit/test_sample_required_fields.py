@@ -41,8 +41,21 @@ def load(name, path, package=None):
 
 @pytest.fixture(scope="module")
 def loader():
-    saved = {name: sys.modules.get(name) for name in ("psycopg2", "sample_loader")}
-    sys.modules["psycopg2"] = types.ModuleType("psycopg2")
+    client = types.ModuleType("mds_client")
+
+    class MdsError(Exception):
+        pass
+
+    class MdsClient:
+        @classmethod
+        def from_env(cls, **_):
+            raise AssertionError("Master Data client should be stubbed in this test")
+
+    client.MdsError = MdsError
+    client.MdsClient = MdsClient
+    stubs = {"psycopg2": types.ModuleType("psycopg2"), "mds_client": client}
+    saved = {name: sys.modules.get(name) for name in stubs | {"sample_loader": None}}
+    sys.modules.update(stubs)
     try:
         with pytest.MonkeyPatch.context() as env:
             env.syspath_prepend(str(SEED))
