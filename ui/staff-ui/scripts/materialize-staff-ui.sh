@@ -112,7 +112,7 @@ fetch_staff_ui() {
         cat "$log" >&2
         rm -f "$log"
         fail "git sparse-checkout failed"
-    fi    fi
+    fi
     if ! git -C "$clone_dir" checkout -q FETCH_HEAD >"$log" 2>&1; then
         cat "$log" >&2
         rm -f "$log"
