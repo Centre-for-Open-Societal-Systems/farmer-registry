@@ -95,8 +95,8 @@ class SignedIngestService(G2PIngestService):
                 _logger.info("Message %s from %s already ingested; returning its correlation id",
                              message_id, partner_id)
                 return first.ingest_correlation_id, await self._response_store_id(session, data_model)
-            # Without the platform's options: the signature is already checked, and it is not in
-            # the detached form the platform's own verifier reads.
+            # The platform's own check is off for this call: the signature is already checked, and it is not in
+            # the detached form that check reads.
             return await super().ingest_data(data_model.data_model_mnemonic, ingest_data,
                                              register_id=register_id, intake_form_id=intake_form_id,
                                              **platform_options)
