@@ -97,7 +97,10 @@ def new_pin(commit, version=None, fetch=get):
     pin["repository"] = base + "repository/"
     pin["version"] = version
     pin["sha256"] = digest
-    pin["platformVersion"] = platform
+    if pin.get("archivePlatformVersion"):
+        pin["archivePlatformVersion"] = platform
+    else:
+        pin["platformVersion"] = platform
     return pin
 
 
@@ -148,6 +151,7 @@ def describe(old, new):
     """Old -> new lines for the console and the pull request."""
     rows = [("version", old.get("version"), new["version"]), ("sha256", old.get("sha256"), new["sha256"]),
             ("platformVersion", old.get("platformVersion"), new["platformVersion"]),
+            ("archivePlatformVersion", old.get("archivePlatformVersion"), new.get("archivePlatformVersion")),
             ("commit", commit_of(old), commit_of(new))]
     return ["%-16s %s -> %s" % row for row in rows]
 

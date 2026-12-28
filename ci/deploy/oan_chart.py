@@ -35,14 +35,15 @@ def verify(path, pin=None):
         def read(name):
             return yaml.safe_load(archive.extractfile(pin['name'] + '/' + name))
         chart = read('Chart.yaml')
+        archive_platform = pin.get('archivePlatformVersion') or pin['platformVersion']
         dependency = {'alias': 'registry', 'name': 'openg2p-registry',
                       'repository': 'https://openg2p.github.io/openg2p-helm',
-                      'version': pin['platformVersion']}
+                      'version': archive_platform}
         if (chart['name'], chart['version'], chart['appVersion'], chart['dependencies']) != (
-                pin['name'], pin['version'], pin['platformVersion'], [dependency]):
+                pin['name'], pin['version'], archive_platform, [dependency]):
             raise ValueError('Incompatible OAN chart/platform pin')
         child = read('charts/openg2p-registry/Chart.yaml')
-        if child['name'] != dependency['name'] or child['version'] != pin['platformVersion']:
+        if child['name'] != dependency['name'] or child['version'] != archive_platform:
             raise ValueError('Incompatible packaged Registry dependency')
         # A pin that names the source it was built from must match what the archive itself records, so the
         # deployed chart traces to one farmer-registry commit and, for a staging rc, to the develop build it promoted.
@@ -61,6 +62,9 @@ def require_deployable(environment):
     pin = profile(environment)
     if pin.get('environment') != environment:
         raise ValueError('Deployment blocked: the pinned OAN chart is for another environment')
+    if pin.get('archivePlatformVersion'):
+        raise ValueError('Deployment blocked: the pinned OAN chart archive still packages platform %s'
+                         % pin['archivePlatformVersion'])
 
 
 def _semver(version):

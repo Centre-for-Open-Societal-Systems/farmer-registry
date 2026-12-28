@@ -18,10 +18,11 @@ import deployment
 
 def archive(path, version=None, annotations=None):
     pin = oan_chart.profile()
-    version = version or pin['platformVersion']
-    chart = {'name': pin['name'], 'version': pin['version'], 'appVersion': pin['platformVersion'],
+    archive_platform = pin.get('archivePlatformVersion') or pin['platformVersion']
+    version = version or archive_platform
+    chart = {'name': pin['name'], 'version': pin['version'], 'appVersion': archive_platform,
              'dependencies': [{'alias': 'registry', 'name': 'openg2p-registry',
-                               'version': pin['platformVersion'], 'repository': 'https://openg2p.github.io/openg2p-helm'}]}
+                               'version': archive_platform, 'repository': 'https://openg2p.github.io/openg2p-helm'}]}
     if annotations is not None:
         chart['annotations'] = annotations
     with tarfile.open(path, 'w:gz') as target:
@@ -99,12 +100,16 @@ def test_pin_is_the_deployed_dev_chart_without_promotion_flags():
     assert (pin['environment'], pin['namespace'], pin['release']) == ('dev', 'farmer', 'farmer-registry')
     # The version moves with reviewed pin pull requests (ci/deploy/bump_pin.py); the platform only with the images.
     assert re.fullmatch(r'1\.0\.0-dev\.\d+', pin['version'])
-    assert pin['platformVersion'] in oan_compat.REVIEWED_PLATFORMS
+    assert pin['platformVersion'] == '1.3.2'
+    assert pin['archivePlatformVersion'] == '1.2.2-rc.625'
     assert 'promotionReady' not in pin and 'freshDatabaseEpoch' not in pin
 
 
 def test_deployment_requires_the_dev_pin_for_dev(monkeypatch):
     original = oan_chart.profile('dev')
+    with pytest.raises(ValueError, match='archive still packages platform 1.2.2-rc.625'):
+        oan_chart.require_deployable('dev')
+    monkeypatch.setattr(oan_chart, 'profile', lambda environment=None: {**original, 'archivePlatformVersion': None})
     oan_chart.require_deployable('dev')
     monkeypatch.setattr(oan_chart, 'profile', lambda environment=None: {**original, 'environment': 'staging'})
     with pytest.raises(ValueError, match='Deployment blocked'):
@@ -133,7 +138,8 @@ def test_staging_pin_is_the_dev_chart_made_for_staging():
 
 
 def test_staging_is_accepted_and_every_other_environment_rejected():
-    oan_chart.require_deployable('dev')
+    with pytest.raises(ValueError, match='archive still packages platform 1.2.2-rc.625'):
+        oan_chart.require_deployable('dev')
     oan_chart.require_deployable('staging')
     oan_chart.require_deployable('prod')
     for other in ('staging-legacy', 'production', '', 'Staging', 'Prod'):
