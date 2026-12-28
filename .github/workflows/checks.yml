@@ -59,7 +59,7 @@ jobs:
       - name: Platform AWE settings tests
         run: |
           docker build -f ci/refactor/profile-tests.Dockerfile -t farmer-registry-profile-tests .
-          docker run --rm --network none -v "$PWD:/repo:ro" -w /repo/farmer-extension -e PYTHONPATH=/repo/farmer-extension/src farmer-registry-profile-tests -m pytest -q -p no:cacheprovider tests/test_awe_process_settings.py
+          docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" -w /repo/farmer-extension -e PYTHONPATH=/repo/farmer-extension/src farmer-registry-profile-tests -m pytest -q -p no:cacheprovider tests/test_awe_process_settings.py
 
 
   chart:
