@@ -167,6 +167,9 @@ registry:
       REGISTRY_PARTNER_API_AWE_DEFAULT_CALLBACK_URL: '{{ tpl .Values.global.aweDefaultCallbackUrl $ }}'
       REGISTRY_PARTNER_API_AWE_CALLBACK_SECRET_ID: '{{ tpl .Values.global.aweCallbackSecretId $ }}'
       REGISTRY_PARTNER_API_AWE_HTTP_TIMEOUT_SECONDS: '{{ .Values.global.aweHttpTimeoutSeconds }}'
+      REGISTRY_PARTNER_API_AWE_CLIENT_ID: '{{ tpl .Values.global.authClientId $ }}'
+      REGISTRY_PARTNER_API_AWE_TOKEN_ISSUER_BASE_URL: '{{ tpl .Values.global.keycloakBaseUrl $ }}'
+      REGISTRY_PARTNER_API_AWE_TOKEN_URL: '{{ tpl .Values.global.masterDataTokenUrl $ }}'
       COMMON_DB_HOSTNAME: commons-postgresql
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
@@ -184,6 +187,11 @@ registry:
       # platform defaults, so an image upgrade cannot change them.
       REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS: '{"FID": "functional_record_id", "FARMER_ID": "functional_record_id", "UIN": "foundational_id", "FAN": "foundational_id", "FIN": "foundational_id", "RID": "rid"}'
       REGISTRY_PARTNER_API_DCI_ALLOWED_SEARCH_FIELDS: '["functional_record_id", "foundational_id", "rid", "first_name", "middle_name", "last_name", "given_name", "gender", "birth_date", "record_name", "record_status", "search_text"]'
+    envVarsFrom:
+      REGISTRY_PARTNER_API_AWE_CLIENT_SECRET:
+        secretKeyRef:
+          name: '{{ tpl .Values.global.authClientSecret $ }}'
+          key: '{{ tpl .Values.global.authClientSecretKey $ }}'
     hostname: 'partner-farmer.{{ .Values.global.baseDomain }}'
     istio:
       virtualservice:
