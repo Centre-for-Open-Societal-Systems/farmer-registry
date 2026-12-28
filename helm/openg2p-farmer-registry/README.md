@@ -59,8 +59,9 @@ or Git. The public key is printed in the hook log and published in ConfigMap
 AWE is enabled for registry change requests. Before approving changes on a fresh
 installation, an administrator must provision the Keycloak client named by
 `global.authClientId`, keep its `client_secret` in the Secret named by
-`global.authClientSecret`, and ensure that Partner API and the worker have the
-expected client credentials and token endpoint. The chart's db-seed job loads the approval
+`global.authClientSecret`. Partner API uses the Master Data client's configured
+credentials and token endpoint; the worker uses its own AWE-prefixed client
+settings. The chart's db-seed job loads the approval
 policies, but it does not create approver accounts. An administrator must create
 `alex.carter` and `nina.patel` in the `staff` realm, assign the required AWE
 roles and policy tasks, and arrange secure credentials for each user. The chart

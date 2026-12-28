@@ -32,7 +32,7 @@ See the service onboarding and enablement guide in `docs/service-onboarding.md`.
 AWE policy data is loaded by db-seed on every installation. A fresh install does
 not create the approvers `alex.carter` and `nina.patel`; an administrator must
 create them in the `staff` realm, grant the needed AWE roles and policy tasks,
-and issue secure credentials. Partner API and the Celery worker need the
-Keycloak client credentials in the Secret referenced by `global.authClientSecret`
-and a working token endpoint. The chart leaves demo-user passwords empty and does not supply
+and issue secure credentials. Partner API uses the Master Data client
+credentials and token endpoint; the Celery worker uses its own AWE-prefixed
+client settings. The chart leaves demo-user passwords empty and does not supply
 credentials for the approver accounts.

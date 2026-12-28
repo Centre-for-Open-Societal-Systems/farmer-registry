@@ -129,6 +129,14 @@ registry:
       gateway:
         host: 'staff-farmer.{{ .Values.global.baseDomain }}'
   partnerApi:
+    extraVolumes:
+      - name: dci-signing
+        secret:
+          secretName: farmer-registry-dci-signing
+    extraVolumeMounts:
+      - name: dci-signing
+        mountPath: /etc/dci-signing
+        readOnly: true
     # Startup mirrors the base image CMD of openg2p/openg2p-registry-partner-api 1.3.2 (docker/partner-api/Dockerfile in
     # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
     # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
@@ -167,9 +175,6 @@ registry:
       REGISTRY_PARTNER_API_AWE_DEFAULT_CALLBACK_URL: '{{ tpl .Values.global.aweDefaultCallbackUrl $ }}'
       REGISTRY_PARTNER_API_AWE_CALLBACK_SECRET_ID: '{{ tpl .Values.global.aweCallbackSecretId $ }}'
       REGISTRY_PARTNER_API_AWE_HTTP_TIMEOUT_SECONDS: '{{ .Values.global.aweHttpTimeoutSeconds }}'
-      REGISTRY_PARTNER_API_AWE_CLIENT_ID: '{{ tpl .Values.global.authClientId $ }}'
-      REGISTRY_PARTNER_API_AWE_TOKEN_ISSUER_BASE_URL: '{{ tpl .Values.global.keycloakBaseUrl $ }}'
-      REGISTRY_PARTNER_API_AWE_TOKEN_URL: '{{ tpl .Values.global.masterDataTokenUrl $ }}'
       COMMON_DB_HOSTNAME: commons-postgresql
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
@@ -187,11 +192,13 @@ registry:
       # platform defaults, so an image upgrade cannot change them.
       REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS: '{"FID": "functional_record_id", "FARMER_ID": "functional_record_id", "UIN": "foundational_id", "FAN": "foundational_id", "FIN": "foundational_id", "RID": "rid"}'
       REGISTRY_PARTNER_API_DCI_ALLOWED_SEARCH_FIELDS: '["functional_record_id", "foundational_id", "rid", "first_name", "middle_name", "last_name", "given_name", "gender", "birth_date", "record_name", "record_status", "search_text"]'
+      REGISTRY_PARTNER_API_CRYPTO_SIGNING_KEY_PATH: /etc/dci-signing/signing.p12
+      REGISTRY_PARTNER_API_CRYPTO_SIGNING_KEY_KID: farmer-registry-dci-rsa
     envVarsFrom:
-      REGISTRY_PARTNER_API_AWE_CLIENT_SECRET:
+      REGISTRY_PARTNER_API_CRYPTO_SIGNING_KEY_PASSWORD:
         secretKeyRef:
-          name: '{{ tpl .Values.global.authClientSecret $ }}'
-          key: '{{ tpl .Values.global.authClientSecretKey $ }}'
+          name: farmer-registry-dci-signing
+          key: password
     hostname: 'partner-farmer.{{ .Values.global.baseDomain }}'
     istio:
       virtualservice:
@@ -507,9 +514,9 @@ staffAccess:
 # bundle, password, public key, kid) and publishes the public key in ConfigMap
 # <release>-dci-signing-public. Mount the Secret on the partner API and set
 # REGISTRY_PARTNER_API_CRYPTO_SIGNING_KEY_PATH / _PASSWORD / _KID per
-# environment; see README "DCI response signing".
+# chart defaults; see README "DCI response signing".
 dciSigning:
-  enabled: false
+  enabled: true
   kid: farmer-registry-dci-rsa
   keySecret:
     name: farmer-registry-dci-signing

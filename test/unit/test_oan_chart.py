@@ -31,9 +31,9 @@ def test_rendered_partner_and_worker_have_awe_configuration():
         'farmer-registry-partner-api': {
             'REGISTRY_PARTNER_API_AWE_ENABLED', 'REGISTRY_PARTNER_API_AWE_BASE_URL',
             'REGISTRY_PARTNER_API_AWE_DEFAULT_CALLBACK_URL', 'REGISTRY_PARTNER_API_AWE_CALLBACK_SECRET_ID',
-            'REGISTRY_PARTNER_API_AWE_HTTP_TIMEOUT_SECONDS', 'REGISTRY_PARTNER_API_AWE_CLIENT_ID',
-            'REGISTRY_PARTNER_API_AWE_TOKEN_URL', 'REGISTRY_PARTNER_API_AWE_TOKEN_ISSUER_BASE_URL',
-            'REGISTRY_PARTNER_API_AWE_CLIENT_SECRET', 'REGISTRY_PARTNER_API_VALIDATE_ATTRIBUTE_VALUES',
+            'REGISTRY_PARTNER_API_AWE_HTTP_TIMEOUT_SECONDS', 'REGISTRY_PARTNER_API_VALIDATE_ATTRIBUTE_VALUES',
+            'REGISTRY_PARTNER_API_MASTER_DATA_CLIENT_ID', 'REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL',
+            'REGISTRY_PARTNER_API_MASTER_DATA_CLIENT_SECRET',
         },
         'farmer-registry-celery-worker': {
             'REGISTRY_CELERY_WORKERS_AWE_ENABLED', 'REGISTRY_CELERY_WORKERS_AWE_BASE_URL',
@@ -47,10 +47,20 @@ def test_rendered_partner_and_worker_have_awe_configuration():
     for name, expected in required.items():
         env = workloads[name]['spec']['template']['spec']['containers'][0]['env']
         assert expected <= {entry['name'] for entry in env}
-        prefix = 'REGISTRY_CELERY_WORKERS' if name.endswith('celery-worker') else 'REGISTRY_PARTNER_API'
-        secret = next(entry for entry in env if entry['name'] == prefix + '_AWE_CLIENT_SECRET')
+        if name.endswith('celery-worker'):
+            secret_name = 'REGISTRY_CELERY_WORKERS_AWE_CLIENT_SECRET'
+        else:
+            secret_name = 'REGISTRY_PARTNER_API_MASTER_DATA_CLIENT_SECRET'
+        secret = next(entry for entry in env if entry['name'] == secret_name)
         assert secret['valueFrom']['secretKeyRef'] == {
             'name': 'farmer-registry-staff-portal', 'key': 'client_secret'}
+    partner_env = {entry['name']: entry for entry in workloads['farmer-registry-partner-api']
+                   ['spec']['template']['spec']['containers'][0]['env']}
+    assert partner_env['REGISTRY_PARTNER_API_MASTER_DATA_CLIENT_ID']['value'] == 'farmer-registry-staff-portal'
+    assert partner_env['REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL']['value'] == (
+        'https://keycloak.example.org/realms/staff/protocol/openid-connect/token')
+    assert not any(name.startswith('REGISTRY_PARTNER_API_AWE_') and name.rsplit('_', 1)[-1] in {
+        'CLIENT_ID', 'CLIENT_SECRET', 'TOKEN_URL', 'TOKEN_ISSUER_BASE_URL'} for name in partner_env)
 
 
 def test_process_settings_prefixes_reach_awe_helper():
