@@ -1,5 +1,6 @@
 """A message signed as the Pula integration signs it, verified offline through the seeded key paths."""
 import asyncio
+from copy import deepcopy
 import hashlib
 import json
 from pathlib import Path
@@ -45,7 +46,7 @@ def key_paths():
 def pula_envelope(record, message_id='pula:ET-1:head:0:abc:1', sender=SENDER, key=KEY, expired=False):
     """What the Pula integration posts, wrapped in {"body": ...} as the Partner API stores it."""
     message = {'search_response': [{'data': {
-        'reg_type': 'Farmer', 'reg_record_type': 'Farmer', 'reg_records': [record]}}]}
+        'reg_type': 'Farmer', 'reg_record_type': 'Farmer', 'reg_records': [deepcopy(record)]}}]}
     canonical = json.dumps(message, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
     now = int(time.time())
     signature = jwt.encode({'iss': sender, 'iat': now, 'exp': now - 1 if expired else now + 300,
