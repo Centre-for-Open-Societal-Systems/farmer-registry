@@ -33,7 +33,7 @@ from ..awe_change_source import marked
 from ..register_domain.derived import hectares
 from ..register_domain.services.intake_datetimes import datetime_value
 from . import NRLAIS_DATA_MODEL
-from .signed_ingest import SignedIngestService, report_partner
+from .signed_ingest import SignedIngestService
 from .form_values import InvalidFormValue, check_coded_values
 from .worker_token import service_token
 
@@ -205,7 +205,6 @@ class NrlaisIngestService(SignedIngestService):
                 raise _invalid(str(error)) from None
             partner, _, _, key_path = await self._match_model_signature_pattern(
                 data_model.data_model_id, ingest_data, session, **platform_options)
-            report_partner(platform_options, partner.partner_id)
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:
                 raise _invalid("NRLAIS message: header.message_id is required")

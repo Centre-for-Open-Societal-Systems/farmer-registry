@@ -57,8 +57,11 @@ def test_the_service_ingests_each_farmer_once_and_again_after_a_failure(monkeypa
     async def data_model(self, data, mnemonic, session):
         return model
 
-    async def matched(self, data_model_id, data, session):
+    async def matched(self, data_model_id, data, session, **_options):
         return SimpleNamespace(partner_id="connector"), "s", "p", None
+
+    async def verify(*_args):
+        return None
 
     async def first(session, partner_id, data_model_id, message_id):
         if message_id in stored:
@@ -74,6 +77,9 @@ def test_the_service_ingests_each_farmer_once_and_again_after_a_failure(monkeypa
     monkeypatch.setattr(ingest, "get_async_session_maker", lambda: Session)
     monkeypatch.setattr(ingest.SignedIngestService, "_get_data_model", data_model)
     monkeypatch.setattr(ingest.SignedIngestService, "_match_model_signature_pattern", matched)
+    monkeypatch.setattr(ingest, "verify_partner_signature", verify)
+    monkeypatch.setattr(ingest, "get_partner_mgmt_settings",
+                        lambda: SimpleNamespace(partner_mgmt_api_url="http://pm.test"))
     monkeypatch.setattr(ingest.SignedIngestService, "_match_message_id_pattern",
                         lambda self, data, key: data["body"]["header"]["message_id"])
     monkeypatch.setattr(ingest.SignedIngestService, "_first_ingest", staticmethod(first))

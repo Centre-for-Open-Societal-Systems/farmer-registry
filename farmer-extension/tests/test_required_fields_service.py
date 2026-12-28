@@ -719,6 +719,7 @@ def test_submit_waits_when_the_first_read_fails_and_the_next_would_succeed(monke
     monkeypatch.setattr(form_integrity, "check_fayda_id_unique", unique)
     monkeypatch.setattr(form_integrity, "check_rid_unique", unique)
     monkeypatch.setattr(coded_values, "_down_until", 0.0)
+    coded_values._cache.clear()
 
     class Recovering(FakeMasterData):
         async def list_values(self, list_code):

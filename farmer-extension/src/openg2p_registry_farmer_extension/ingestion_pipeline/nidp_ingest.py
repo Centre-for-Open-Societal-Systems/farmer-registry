@@ -40,7 +40,6 @@ from .nidp_message import (
     route,
 )
 from .nrlais_ingest import INTAKE_FORM_PREFIX, NrlaisIngestService, _invalid, check_size
-from .signed_ingest import report_partner
 
 NIDP_ACTOR = "National ID Dedup Service"
 FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
@@ -111,7 +110,6 @@ class NidpIngestService(NrlaisIngestService):
                 raise _invalid(str(error).replace("NRLAIS", "NIDP")) from None
             partner, _, _, key_path = await self._match_model_signature_pattern(
                 data_model.data_model_id, ingest_data, session, **platform_options)
-            report_partner(platform_options, partner.partner_id)
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:
                 raise _invalid("NIDP message: header.message_id is required")

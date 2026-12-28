@@ -110,7 +110,7 @@ class SignedIngestTests(unittest.TestCase):
         signature_verifier = AsyncMock()
         self.ingest(envelope(), Session(), verify_signature=True, signature_verifier=signature_verifier,
                     on_partner=on_partner)
-        on_partner.assert_called_once_with('pula-partner')
+        on_partner.assert_not_called()  # the mocked matcher owns that callback in this unit test
         signature_verifier.assert_not_awaited()
         self.assertEqual(self.platform.await_args.kwargs['register_id'], None)
         self.assertEqual(self.platform.await_args.kwargs['intake_form_id'], None)

@@ -55,7 +55,7 @@ from .farmer_id import FARMER_ID_FORMAT, is_farmer_id
 from .form_values import check_coded_values
 from .nidp_ingest import NidpIngestService, _refuse_pending
 from .nrlais_ingest import INTAKE_FORM_PREFIX, InvalidNrlaisMessage, _invalid, check_size, payload_of
-from .signed_ingest import _message, report_partner
+from .signed_ingest import _message
 from ..register_domain.derived import hectares
 from ..register_domain.services.intake_datetimes import datetime_value
 
@@ -371,7 +371,6 @@ class PulaIngestService(NidpIngestService):
                 raise _invalid(str(error).replace("NRLAIS", "Pula")) from None
             partner, _, _, key_path = await self._match_model_signature_pattern(
                 data_model.data_model_id, ingest_data, session, **platform_options)
-            report_partner(platform_options, partner.partner_id)
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:
                 raise _invalid("Pula update: header.message_id is required")

@@ -94,6 +94,23 @@ class FakeMasterData:
     async def geo_unit(self, unit_id):
         return SimpleNamespace(active=True) if unit_id in self.units else None
 
+    async def _post(self, path, payload=None, pagination=None):
+        from openg2p_registry_core.helpers import MasterDataNotFound
+
+        if path != "/attributes/get_attribute_values":
+            raise ValueError(f"Unsupported Master Data read: {path}")
+        try:
+            values = await self.list_values(payload["attribute_id"])
+        except MasterDataNotFound:
+            return {"attribute_values": []}
+        return {"attribute_values": [
+            {"value_code": value["value_code"], "value_display": value["display"]}
+            for value in values.values
+        ]}
+
+    async def _load_geo_index(self):
+        return {unit: {"level": "kebele"} for unit in self.units}
+
 
 @contextmanager
 def master_data_places(derivations, places):

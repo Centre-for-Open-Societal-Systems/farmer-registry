@@ -51,7 +51,6 @@ class SignedIngestService(G2PIngestService):
             matched = await self._match_model_signature_pattern(data_model.data_model_id, ingest_data, session,
                                                                 **platform_options)
             partner, _, _, key_path = matched
-            report_partner(platform_options, partner.partner_id)
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:
                 raise G2PRegistryException(
@@ -148,13 +147,6 @@ class SignedIngestService(G2PIngestService):
 
         return await G2PTemplateService.get_component().resolve_template_store_id(
             session, data_model.response_template_document_id)
-
-
-def report_partner(platform_options, partner_id):
-    """Give the partner API the verified sender for its audit log, as the platform's own ingest does."""
-    on_partner = platform_options.get("on_partner")
-    if on_partner is not None:
-        on_partner(partner_id)
 
 
 def _has_sections(value):
