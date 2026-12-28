@@ -68,8 +68,7 @@ def test_dev_promotion_requires_approved_service_binding(release, failure):  # n
 def test_dev_staff_ui_allows_the_location_map_hosts():
     env = deployment.location_env("staff-portal-ui")
     assert "https://tile.openstreetmap.org" in env["CSP_SRC_IMG"].split()
-    assert "https://garage.development.oanstaging.com" in env["CSP_SRC_IMG"].split()
-    assert "https://minio-farmer.development.oanstaging.com" in env["CSP_SRC_IMG"].split()
+    assert "https://garage.{{ .Values.global.baseDomain }}:443" in env["CSP_SRC_IMG"]
     assert "https://api.open-meteo.com" in env["CSP_SRC_CONNECT"].split()
 
 
@@ -79,8 +78,9 @@ def test_dev_object_store_host_is_garage_and_csp_allows_it(release):  # noqa: F8
                          "registryHostname": "farmer-registry.development.oanstaging.com",
                          "s3ServiceName": "garage.development.oanstaging.com"}}
     prepared = deployment.prepare(values, release[0], ECR, TAG)
-    assert prepared["global"]["s3ServiceName"] == host
-    assert "https://" + host in deployment.location_env("staff-portal-ui")["CSP_SRC_IMG"].split()
+    assert prepared["global"]["s3ServiceName"] == "garage.{{ .Values.global.baseDomain }}"
+    assert "https://garage.{{ .Values.global.baseDomain }}:443" in \
+        deployment.location_env("staff-portal-ui")["CSP_SRC_IMG"]
     assert deployment.object_store_env("staff-portal-api", base_domain="development.oanstaging.com") == {
         "REGISTRY_STAFF_PORTAL_API_S3_ENDPOINT": host + ":443"}
     assert deployment.object_store_env("staff-portal-ui") == {}
@@ -100,7 +100,8 @@ def test_saved_per_workload_endpoint_is_replaced_by_the_garage_host(release):  #
     assert "REGISTRY_CELERY_WORKERS_S3_ENDPOINT" not in prepared["registry"]["celeryWorker"]["envVarsFrom"]
 
 
-def test_guard_allows_only_the_reviewed_object_store_host(release):  # noqa: F811
+def test_guard_allows_only_the_reviewed_object_store_host(release, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(deployment, "validate_notifications", lambda new, values: None)
     before, after = release
     name = "REGISTRY_STAFF_PORTAL_API_S3_ENDPOINT"
     staff_before = next(d for d in before if d["kind"] == "Deployment" and d["metadata"]["name"].endswith("-staff-portal-api"))
@@ -108,7 +109,21 @@ def test_guard_allows_only_the_reviewed_object_store_host(release):  # noqa: F81
     deployment.pod(staff_before)["containers"][0]["env"].append({"name": name, "value": "legacy-object-store.example.org"})
     env = deployment.pod(staff_after)["containers"][0]["env"]
     env[:] = [e for e in env if e["name"] != name] + [{"name": name, "value": "garage.development.oanstaging.com:443"}]
-    deployment.validate(before, after, ECR, TAG)
+    for suffix, endpoint_name in (("partner-api", "REGISTRY_PARTNER_API_S3_ENDPOINT"),
+                                  ("celery-worker", "REGISTRY_CELERY_WORKERS_S3_ENDPOINT")):
+        workload = next(d for d in after if d["kind"] == "Deployment" and d["metadata"]["name"].endswith("-" + suffix))
+        endpoint_env = deployment.pod(workload)["containers"][0]["env"]
+        endpoint_env[:] = [e for e in endpoint_env if e["name"] != endpoint_name]
+        endpoint_env.append({"name": endpoint_name, "value": "garage.development.oanstaging.com:443"})
+    notification_values = {
+        "staffUi": {"NOTIFICATION_BACKEND_URL": "", "NOTIFICATION_WEBSOCKET_URL": ""},
+        **{component: {"NOTIFICATION_ENABLED": False, "NOTIFICATION_PROVIDER_URL": ""}
+           for component in ("staffApi", "partnerApi", "celeryWorker", "celeryBeat")},
+    }
+    values = {"global": {"baseDomain": "development.oanstaging.com"},
+              "registry": {component: {"envVars": configured}
+                           for component, configured in notification_values.items()}}
+    deployment.validate(before, after, ECR, TAG, values=values)
     env[-1]["value"] = "unreviewed.example.org"
     with pytest.raises(ValueError):
         deployment.validate(before, after, ECR, TAG)

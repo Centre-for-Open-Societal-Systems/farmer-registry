@@ -110,7 +110,7 @@ class NidpIngestService(NrlaisIngestService):
             except (InvalidNidpMessage, ValueError) as error:
                 raise _invalid(str(error).replace("NRLAIS", "NIDP")) from None
             partner, _, _, key_path = await self._match_model_signature_pattern(
-                data_model.data_model_id, ingest_data, session)
+                data_model.data_model_id, ingest_data, session, **platform_options)
             report_partner(platform_options, partner.partner_id)
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:

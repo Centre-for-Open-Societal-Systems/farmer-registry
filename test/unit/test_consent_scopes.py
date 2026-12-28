@@ -51,3 +51,9 @@ def test_consent_scope_ids_are_releasable():
     invalid = {(where, scope) for where, scope in named if scope not in releasable}
     assert invalid == KNOWN_INVALID, {"new": sorted(invalid - KNOWN_INVALID),
                                       "fixed, remove from KNOWN_INVALID": sorted(KNOWN_INVALID - invalid)}
+
+
+def test_partner_signature_and_consent_enforcement_stay_enabled():
+    global_values = yaml.safe_load(VALUES.read_text(encoding="utf-8"))["global"]
+    assert global_values["partnerSignatureValidationEnabled"] is True
+    assert global_values["consentEnforcementEnabled"] is True

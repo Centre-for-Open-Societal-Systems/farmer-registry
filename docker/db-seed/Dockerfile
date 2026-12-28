@@ -41,11 +41,6 @@ RUN rm -rf /openg2p-data && mkdir -p /openg2p-data && cd /openg2p-data \
     && git fetch -q --depth 1 origin ${OPENG2P_DATA_REF} && git checkout -q FETCH_HEAD \
     && rm -rf .git
 
-# mds_client.py is the registry platform's Master Data client
-# (OpenG2P/registry-platform docker/db-seed/mds_client.py at e7e6e269), unchanged.
-# Platform images after rc.557 ship it as /seed/mds_client.py; drop this copy
-# when the platform pin moves past it.
-COPY --chmod=755 docker/db-seed/mds_client.py /seed/
 COPY --chmod=755 docker/db-seed/load_sample_data.py /seed/
 
 # OAN theme: the staff-portal theme (palette, background image, logo) is data in

@@ -15,7 +15,6 @@ TEMPLATES = ROOT / 'helm/openg2p-farmer-registry/templates'
 JOB = (TEMPLATES / 'sample-data-loader.yaml').read_text(encoding='utf-8')
 MDS_ENV = (TEMPLATES / '_mds-api-env.tpl').read_text(encoding='utf-8')
 LOADER = (ROOT / 'docker/db-seed/load_sample_data.py').read_text(encoding='utf-8')
-MDS_CLIENT = (ROOT / 'docker/db-seed/mds_client.py').read_text(encoding='utf-8')
 
 
 def rendered_names():
@@ -53,4 +52,5 @@ def test_it_runs_the_db_seed_image_only_when_sample_data_is_on():
 def test_no_post_renderer_step_or_settings_configmap_remains():
     assert not (TEMPLATES / 'db-seed-settings.yaml').exists()
     assert 'seed_settings' not in (ROOT / 'ci/deploy/oan_compat.py').read_text(encoding='utf-8')
-    assert 'MDS_API_URL' in MDS_CLIENT
+    assert 'import mds_client' in LOADER
+    assert 'COPY --chmod=755 docker/db-seed/mds_client.py /seed/' not in (ROOT / 'docker/db-seed/Dockerfile').read_text(encoding='utf-8')

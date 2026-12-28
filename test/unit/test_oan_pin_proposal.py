@@ -191,7 +191,7 @@ def test_only_the_dev_pin_is_rewritten_even_for_a_new_platform(bump):
     assert new["archivePlatformVersion"] == "1.2.2-rc.700"
     assert bump.update_companions(old, new, root=bump.ROOT) == []
     staging = (bump.ROOT / "ci/deploy/oan-chart-staging.json").read_text()
-    assert bump.apply_pin(old, new, bump.ROOT) == ["ci/deploy/oan-chart.json"]
+    assert [Path(path).as_posix() for path in bump.apply_pin(old, new, bump.ROOT)] == ["ci/deploy/oan-chart.json"]
     assert json.loads(bump.PROFILE.read_text())["version"] == "1.0.0-dev.22"
     assert (bump.ROOT / "ci/deploy/oan-chart-staging.json").read_text() == staging   # the staging pin is never touched
 

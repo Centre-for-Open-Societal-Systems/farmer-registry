@@ -615,8 +615,11 @@ def validate(before, after, registry, tag, migrate_identity=False, environment="
             environments = list(envs(current, include_init=False).values())
             if len(environments) != 1:
                 raise ValueError("Master Data routing requires one application container per workload")
+            store_env = object_store_env(suffix, environment,
+                                         values.get("global", {}).get("baseDomain") if values else None,
+                                         values.get("global", {}).get("s3Port", "443") if values else "443")
             for name, value in {**location_env(suffix, environment), **outgestion_env(suffix, environment),
-                                **object_store_env(suffix, environment)}.items():
+                                **store_env}.items():
                 if environments[0].get(name) != {"name": name, "value": value}:
                     raise ValueError(f"Master Data routing was not rendered: {suffix}/{name}")
             for name, value in master_data_env(suffix, environment).items():

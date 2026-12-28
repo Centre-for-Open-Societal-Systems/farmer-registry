@@ -3,8 +3,10 @@
 # use istio-system/development sets every `gateway:` below (staffUi, staffApi,
 # partnerApi, beneApi, idgenerator).
 global:
-  baseDomain: agristack.oanstaging.com
+  baseDomain: '{{ .Release.Namespace }}.openg2p.org'
   registryVariant: farmer-registry
+  partnerSignatureValidationEnabled: true
+  consentEnforcementEnabled: true
   registryHostname: 'farmer-registry.{{ .Values.global.baseDomain }}'
   # The S3 object store (Garage). The registry signs document links for this host, so browsers must reach it.
   s3ServiceName: 'garage.{{ .Values.global.baseDomain }}'
