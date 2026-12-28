@@ -16,6 +16,7 @@ from openg2p_registry_farmer_extension.ingestion_pipeline.pula_ingest import Pul
 from openg2p_registry_farmer_extension.ingestion_pipeline.signature import InvalidPartnerSignature
 
 # Read before a test replaces them.
+SIGNED_MATCH = signed_ingest.SignedIngestService._match_model_signature_pattern
 OVERRIDES = [(getattr(G2PIngestService, name), getattr(service, name))
              for name in ('ingest_data', '_match_model_signature_pattern')
              for service in (signed_ingest.SignedIngestService, NrlaisIngestService, NidpIngestService,
@@ -133,6 +134,19 @@ class SignedIngestTests(unittest.TestCase):
         self.assertIs(caught.exception, refusal)
         self.platform.assert_awaited_once()
         self.assertTrue(self.platform.await_args.kwargs['verify_signature'])
+
+    def test_a_wrong_signature_on_a_repeated_message_is_refused_before_retry_lookup(self):
+        first = SimpleNamespace(ingest_id='old-ingest', ingest_correlation_id='old-correlation')
+        with patch.object(signed_ingest.SignedIngestService, '_match_model_signature_pattern', SIGNED_MATCH), \
+                patch.object(G2PIngestService, '_match_model_signature_pattern',
+                             AsyncMock(return_value=(PARTNER, 'wrong-token', {}, KEY_PATH))), \
+                patch.object(signed_ingest, 'verify_partner_signature',
+                             AsyncMock(side_effect=InvalidPartnerSignature('invalid'))), \
+                patch.object(signed_ingest, 'get_partner_mgmt_settings',
+                             lambda: SimpleNamespace(partner_mgmt_api_url='http://pm.test')):
+            with self.assertRaises(HTTPException):
+                self.ingest(envelope(), Session(), first, verify_signature=True,
+                            signature_verifier=AsyncMock())
 
     def test_every_ingest_service_takes_the_platforms_arguments(self):
         for platform, override in OVERRIDES:

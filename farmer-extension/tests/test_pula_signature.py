@@ -7,13 +7,17 @@ import re
 import time
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
+from fastapi import HTTPException
 import httpx
 import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from openg2p_registry_core.helpers import PatternMatcher
+from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
+from openg2p_registry_farmer_extension.ingestion_pipeline import PULA_DATA_MODEL
+from openg2p_registry_farmer_extension.ingestion_pipeline import signed_ingest
 
 from openg2p_registry_farmer_extension.ingestion_pipeline.signature import (
     InvalidPartnerSignature,
@@ -38,13 +42,14 @@ def key_paths():
                            key_path_for_signature=row[2], key_path_for_signature_payload=row[3])
 
 
-def pula_envelope(record, message_id='pula:ET-1:head:0:abc:1', sender=SENDER, key=KEY):
+def pula_envelope(record, message_id='pula:ET-1:head:0:abc:1', sender=SENDER, key=KEY, expired=False):
     """What the Pula integration posts, wrapped in {"body": ...} as the Partner API stores it."""
     message = {'search_response': [{'data': {
         'reg_type': 'Farmer', 'reg_record_type': 'Farmer', 'reg_records': [record]}}]}
     canonical = json.dumps(message, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
     now = int(time.time())
-    signature = jwt.encode({'iss': sender, 'iat': now, 'exp': now + 300, 'message_id': message_id,
+    signature = jwt.encode({'iss': sender, 'iat': now, 'exp': now - 1 if expired else now + 300,
+                            'message_id': message_id,
                             'body_sha256': hashlib.sha256(canonical).hexdigest()},
                            key, algorithm='RS256', headers={'kid': KID})
     return {'body': {'signature': signature,
@@ -74,6 +79,39 @@ class PulaSignatureTests(unittest.TestCase):
 
     def test_a_message_signed_as_pula_signs_it_is_accepted(self):
         verify(pula_envelope(self.record))
+
+    def through_override(self, envelope, on_partner=None):
+        _, signature, payload = PatternMatcher().get_signature_pattern_path(key_paths(), envelope)
+        matched = (SimpleNamespace(partner_id=SENDER), signature, payload, key_paths())
+        service = object.__new__(signed_ingest.SignedIngestService)
+        transport_client = httpx.AsyncClient
+        with patch.object(G2PIngestService, '_match_model_signature_pattern',
+                          AsyncMock(return_value=matched)), \
+                patch.object(signed_ingest, 'get_partner_mgmt_settings',
+                             lambda: SimpleNamespace(partner_mgmt_api_url=PM_URL)), \
+                patch.object(httpx, 'AsyncClient',
+                             lambda **kwargs: transport_client(
+                                 transport=httpx.MockTransport(key_api), **kwargs)):
+            return asyncio.run(service._match_model_signature_pattern(
+                PULA_DATA_MODEL, envelope, MagicMock(), verify_signature=True,
+                signature_verifier=AsyncMock(side_effect=AssertionError('detached verifier was used')),
+                on_partner=on_partner))
+
+    def test_the_sender_token_is_accepted_through_the_override_with_platform_check_enabled(self):
+        callback = MagicMock()
+        self.through_override(pula_envelope(self.record), callback)
+        callback.assert_called_once_with(SENDER)
+
+    def test_wrong_missing_expired_and_foreign_tokens_are_refused_through_the_override(self):
+        wrong = pula_envelope(self.record)
+        wrong['body']['message']['search_response'][0]['data']['reg_records'][0]['pula_id'] = 'ET-2'
+        missing = pula_envelope(self.record)
+        del missing['body']['signature']
+        cases = (('wrong', wrong), ('missing', missing), ('expired', pula_envelope(self.record, expired=True)),
+                 ('foreign', pula_envelope(self.record, sender='other-partner')))
+        for name, envelope in cases:
+            with self.subTest(name=name), self.assertRaises(HTTPException):
+                self.through_override(envelope)
 
     def test_a_changed_record_is_refused(self):
         envelope = pula_envelope(self.record)
