@@ -128,8 +128,8 @@ def test_agristack_publishes_only_after_green_checks_and_never_enters_deploy_sta
         assert "not { changeRequest() }" in definition
     assert "PUBLISH_OPEN_AGRI_STACK_CHART = 'false'" in pipeline
     assert "env.PUBLISH_OPEN_AGRI_STACK_CHART == 'true'" in pipeline
-    assert "agent { label '!oan-ci-deploy' }" in pipeline.split("stage('Package chart (Open Agri Stack)')", 1)[1].split("steps {", 1)[0]
-    assert "agent { label '!oan-ci-deploy' }" in pipeline.split("stage('Publish chart (Open Agri Stack)')", 1)[1].split("steps {", 1)[0]
+    assert "agent { label '!oan-ci-deploy && !ati-prod-deploy' }" in pipeline.split("stage('Package chart (Open Agri Stack)')", 1)[1].split("steps {", 1)[0]
+    assert "agent { label '!oan-ci-deploy && !ati-prod-deploy' }" in pipeline.split("stage('Publish chart (Open Agri Stack)')", 1)[1].split("steps {", 1)[0]
     for stage, following in (("Publish", "Package chart"), ("Package chart (Open Agri Stack)", "Checks green"),
                              ("Publish chart (Open Agri Stack)", "    post {")):
         body = pipeline.split("stage('" + stage + "')", 1)[1].split(f"stage('{following}')", 1)[0]

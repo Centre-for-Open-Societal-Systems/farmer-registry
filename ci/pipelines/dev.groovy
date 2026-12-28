@@ -154,8 +154,8 @@ pipeline {
                 beforeAgent true
                 allOf { branch 'develop_agristack'; not { changeRequest() }; expression { env.PUBLISH_OPEN_AGRI_STACK_CHART == 'true' } }
             }
-            // Build nodes have Docker; exclude the node reserved for server access.
-            agent { label '!oan-ci-deploy' }
+            // Build nodes have Docker; exclude the nodes that can reach a server.
+            agent { label '!oan-ci-deploy && !ati-prod-deploy' }
             options { timeout(time: 15, unit: 'MINUTES') }
             steps {
                 checkout scm
@@ -345,8 +345,8 @@ pipeline {
                 beforeAgent true
                 allOf { branch 'develop_agristack'; not { changeRequest() }; expression { env.PUBLISH_OPEN_AGRI_STACK_CHART == 'true' } }
             }
-            // Chart publication needs network access, but never runs on the deploy node.
-            agent { label '!oan-ci-deploy' }
+            // Chart publication needs network access, but never runs on a node that can reach a server.
+            agent { label '!oan-ci-deploy && !ati-prod-deploy' }
             options { timeout(time: 15, unit: 'MINUTES') }
             steps {
                 checkout scm
