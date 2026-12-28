@@ -148,6 +148,32 @@ class SignedIngestTests(unittest.TestCase):
                 self.ingest(envelope(), Session(), first, verify_signature=True,
                             signature_verifier=AsyncMock())
 
+    def test_signed_retry_checks_each_token_and_stores_the_message_once(self):
+        session = Session(stored=envelope())
+        first = SimpleNamespace(ingest_id='ingest-1', ingest_correlation_id='correlation-1')
+        signature = AsyncMock(side_effect=[None, InvalidPartnerSignature('invalid'), None])
+        lookups = AsyncMock(side_effect=[None, first])
+        with patch.object(G2PIngestService, '_match_model_signature_pattern',
+                          AsyncMock(side_effect=[(PARTNER, 'right', {}, KEY_PATH),
+                                                 (PARTNER, 'wrong', {}, KEY_PATH),
+                                                 (PARTNER, 'right', {}, KEY_PATH)])), \
+                patch.object(signed_ingest.SignedIngestService, '_match_model_signature_pattern', SIGNED_MATCH), \
+                patch.object(signed_ingest, 'verify_partner_signature', signature), \
+                patch.object(signed_ingest, 'get_partner_mgmt_settings',
+                             lambda: SimpleNamespace(partner_mgmt_api_url='http://pm.test')), \
+                patch.object(signed_ingest, 'get_async_session_maker', lambda: lambda: session), \
+                patch.object(signed_ingest.SignedIngestService, '_first_ingest', lookups):
+            accepted = asyncio.run(self.service.ingest_data('PULA_TO_FARMER_INTAKE', envelope()))
+            with self.assertRaises(HTTPException):
+                asyncio.run(self.service.ingest_data('PULA_TO_FARMER_INTAKE', envelope()))
+            repeated = asyncio.run(self.service.ingest_data('PULA_TO_FARMER_INTAKE', envelope()))
+
+        self.assertEqual(accepted, ('correlation-new', None))
+        self.assertEqual(repeated, ('correlation-1', None))
+        self.assertEqual(signature.await_count, 3)
+        self.assertEqual(lookups.await_count, 2)  # the invalid token never reached the stored-row lookup
+        self.platform.assert_awaited_once()  # one platform insert means one raw row was stored
+
     def test_every_ingest_service_takes_the_platforms_arguments(self):
         for platform, override in OVERRIDES:
             with self.subTest(override=override.__qualname__):

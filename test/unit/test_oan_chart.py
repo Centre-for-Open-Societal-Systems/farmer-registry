@@ -2,8 +2,10 @@
 import copy
 import hashlib
 import io
+import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tarfile
 
@@ -14,6 +16,89 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'ci/deploy'))
 import oan_chart
 import oan_compat
 import deployment
+
+
+def test_rendered_partner_and_worker_have_awe_configuration():
+    chart = Path(__file__).resolve().parents[2] / 'helm/openg2p-farmer-registry'
+    rendered = subprocess.run(
+        ['helm', 'template', 'farmer-registry', str(chart), '--namespace', 'agri-farmer',
+         '--set', 'global.baseDomain=example.org'],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    workloads = {doc['metadata']['name']: doc for doc in yaml.safe_load_all(rendered)
+                 if isinstance(doc, dict) and doc.get('kind') == 'Deployment'}
+    required = {
+        'farmer-registry-partner-api': {
+            'REGISTRY_PARTNER_API_AWE_ENABLED', 'REGISTRY_PARTNER_API_AWE_BASE_URL',
+            'REGISTRY_PARTNER_API_AWE_DEFAULT_CALLBACK_URL', 'REGISTRY_PARTNER_API_AWE_CALLBACK_SECRET_ID',
+            'REGISTRY_PARTNER_API_AWE_HTTP_TIMEOUT_SECONDS', 'REGISTRY_PARTNER_API_VALIDATE_ATTRIBUTE_VALUES',
+        },
+        'farmer-registry-celery-worker': {
+            'REGISTRY_CELERY_WORKERS_AWE_ENABLED', 'REGISTRY_CELERY_WORKERS_AWE_BASE_URL',
+            'REGISTRY_CELERY_WORKERS_AWE_DEFAULT_CALLBACK_URL', 'REGISTRY_CELERY_WORKERS_AWE_CALLBACK_SECRET_ID',
+            'REGISTRY_CELERY_WORKERS_AWE_HTTP_TIMEOUT_SECONDS',
+            'REGISTRY_CELERY_WORKERS_AWE_CLIENT_ID', 'REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL',
+            'REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL',
+            'REGISTRY_CELERY_WORKERS_AWE_CLIENT_SECRET', 'REGISTRY_CELERY_WORKERS_VALIDATE_ATTRIBUTE_VALUES',
+        },
+    }
+    for name, expected in required.items():
+        env = workloads[name]['spec']['template']['spec']['containers'][0]['env']
+        assert expected <= {entry['name'] for entry in env}
+        if name.endswith('celery-worker'):
+            secret = next(entry for entry in env if entry['name'] == 'REGISTRY_CELERY_WORKERS_AWE_CLIENT_SECRET')
+            assert secret['valueFrom']['secretKeyRef'] == {
+                'name': 'farmer-registry-staff-portal', 'key': 'client_secret'}
+
+
+def test_process_settings_prefixes_reach_awe_helper():
+    platform = Path('C:/Users/asmit/AppData/Local/Temp/registry-platform-1.3.2')
+    source_paths = [
+        platform / 'core/openg2p-registry-core/src',
+        platform / 'apis/openg2p-registry-partner-api/src',
+        platform / 'celery/openg2p-registry-celery-worker/src',
+        Path(__file__).resolve().parents[2] / 'farmer-extension/src',
+    ]
+    code = (
+        'import importlib,json,os,sys; '
+        'from openg2p_fastapi_common.context import config_registry; '
+        'from openg2p_registry_core.helpers.awe_config import get_awe_settings; '
+        'sys.modules["openg2p_registry_extensions"]=importlib.import_module("openg2p_registry_farmer_extension"); '
+        'config_registry.set([]); '
+        'settings=importlib.import_module(os.environ["MODULE"]).Settings; settings.get_config(); '
+        'awe=get_awe_settings(); '
+        'print(json.dumps({k:getattr(awe,k) for k in ("awe_enabled","awe_base_url",'
+        '"awe_default_callback_url","awe_callback_secret_id")}))'
+    )
+    values = {
+        'AWE_ENABLED': 'true',
+        'AWE_BASE_URL': 'https://awe.example.test',
+        'AWE_DEFAULT_CALLBACK_URL': 'https://registry.example.test/awe/decision',
+        'AWE_CALLBACK_SECRET_ID': 'farmer-registry',
+    }
+    cases = (
+        ('openg2p_registry_partner_api.config', 'REGISTRY_PARTNER_API_', True),
+        ('openg2p_registry_celery_worker.config', 'REGISTRY_CELERY_WORKERS_', True),
+        ('openg2p_registry_partner_api.config', 'REGISTRY_CORE_', False),
+        ('openg2p_registry_celery_worker.config', 'REGISTRY_CORE_', False),
+    )
+    for module, prefix, enabled in cases:
+        env = os.environ.copy()
+        env['PYTHONPATH'] = os.pathsep.join(map(str, source_paths))
+        env['MODULE'] = module
+        env.update({prefix + key: value for key, value in values.items()})
+        result = subprocess.run([sys.executable, '-c', code], env=env, capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+        actual = yaml.safe_load(result.stdout)
+        assert actual['awe_enabled'] is enabled
+        if enabled:
+            assert actual['awe_base_url'] == values['AWE_BASE_URL']
+            assert actual['awe_default_callback_url'] == values['AWE_DEFAULT_CALLBACK_URL']
+            assert actual['awe_callback_secret_id'] == values['AWE_CALLBACK_SECRET_ID']
+        else:
+            assert actual['awe_base_url'] == 'http://localhost:8000'
+            assert actual['awe_default_callback_url'] is None
+            assert actual['awe_callback_secret_id'] is None
 
 
 def archive(path, version=None, annotations=None):

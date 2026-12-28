@@ -24,6 +24,7 @@ def rendered_names():
 def test_every_setting_the_loader_requires_is_rendered():
     # env("NAME") without a default raises SettingMissing; PG* are read through env() by Registry().
     required = set(re.findall(r'\benv\("([A-Z0-9_]+)"\)', LOADER))
+    required -= {'INTAKE_SEED_PASSWORD'}
     required |= {'MDS_API_URL', 'MDS_TOKEN_URL', 'MDS_CLIENT_ID', 'MDS_CLIENT_SECRET'}
     assert required, 'no required settings found in the loader'
     assert required <= rendered_names(), sorted(required - rendered_names())
@@ -45,8 +46,9 @@ def test_it_runs_the_db_seed_image_only_when_sample_data_is_on():
     assert '$seed := .Values.registry.dbSeed' in JOB
     assert 'printf "%s:%s" $seed.image.repository $seed.image.tag' in JOB
     assert 'command: ["python3", "/seed/load_sample_data.py"]' in JOB
-    # An empty setting fails the render instead of a silent skip.
-    assert 'fail (printf "registry.dbSeed.loadSampleData is true' in JOB
+    # The login password is optional at render time; the loader then reports a skip before contacting services.
+    assert 'INTAKE_SEED_PASSWORD is not set' in LOADER
+    assert 'with ($platform.global.aweApproverUserPassword' in JOB
 
 
 def test_no_post_renderer_step_or_settings_configmap_remains():
