@@ -212,3 +212,14 @@ def test_a_main_build_is_packaged_for_prod(tmp_path):
     version = names.chart_version() + "-main.3"
     assert package.pin(archive, version, {"BRANCH_NAME": "main"})["environment"] == "prod"
     assert package.pin(archive, version)["environment"] == "dev"
+
+
+def test_the_charts_own_values_take_the_image_addresses_of_the_build():
+    images = module("release_images_of_the_chart", "ci/deploy/release_images.py")
+    text = (ROOT / "helm/openg2p-farmer-registry/values.yaml").read_text(encoding="utf-8")
+    tags = images.wanted(names.chart_version() + "-develop.7",
+                         dict.fromkeys(images.COMPONENTS, "sha256:" + "a" * 64))
+    repositories = images.expected_repositories("registry.example.invalid")
+    rewritten = images.rewrite_values(text, tags, repositories)
+    for repository in repositories.values():
+        assert "repository: " + repository + "\n" in rewritten
