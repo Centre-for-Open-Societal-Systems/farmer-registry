@@ -44,6 +44,10 @@ class SignedIngestService(G2PIngestService):
                 return await super().ingest_data(data_model_mnemonic, ingest_data,
                                                  register_id=register_id, intake_form_id=intake_form_id,
                                                  **platform_options)
+            # Farmer senders use an RS256 token whose claims bind the sender,
+            # message id and expiry. Verify that token ourselves, then disable
+            # only the platform's different detached verifier for the inner call.
+            platform_options = {**platform_options, "verify_signature": False}
             matched = await self._match_model_signature_pattern(data_model.data_model_id, ingest_data, session,
                                                                 **platform_options)
             partner, _, _, key_path = matched
@@ -104,28 +108,23 @@ class SignedIngestService(G2PIngestService):
         cached = _matched.get()
         if cached is not None:
             return cached
-        verify_signature = platform_options.pop("verify_signature", False)
-        signature_verifier = platform_options.pop("signature_verifier", None)
-        platform_options.pop("on_partner", None)
-        if data_model_id in SIGNED_DATA_MODELS:
-            platform_options["require_signature"] = True
+        if data_model_id not in SIGNED_DATA_MODELS:
+            return await super()._match_model_signature_pattern(data_model_id, ingest_data, session,
+                                                               **platform_options)
+        on_partner = platform_options.pop("on_partner", None)
+        platform_options.pop("verify_signature", None)
+        platform_options.pop("signature_verifier", None)
+        platform_options["require_signature"] = True
         matched = await super()._match_model_signature_pattern(data_model_id, ingest_data, session,
                                                                **platform_options)
-        if data_model_id in SIGNED_DATA_MODELS:
-            partner, signature, signature_payload, _ = matched
-            if verify_signature:
-                if signature_verifier is None:
-                    raise G2PRegistryException(
-                        code=G2PRegistryErrorCodes.UNEXPECTED_ERROR.value[1],
-                        message="verify_signature is set but no signature_verifier was given",
-                    )
-                await signature_verifier(partner.partner_id, signature, signature_payload)
-            else:
-                try:
-                    await verify_partner_signature(partner.partner_id, signature, signature_payload, ingest_data,
-                                                   get_partner_mgmt_settings().partner_mgmt_api_url)
-                except InvalidPartnerSignature as error:
-                    raise HTTPException(status_code=401, detail=str(error)) from None
+        partner, signature, signature_payload, _ = matched
+        try:
+            await verify_partner_signature(partner.partner_id, signature, signature_payload, ingest_data,
+                                           get_partner_mgmt_settings().partner_mgmt_api_url)
+        except InvalidPartnerSignature as error:
+            raise HTTPException(status_code=401, detail=str(error)) from None
+        if on_partner is not None:
+            on_partner(partner.partner_id)
         return matched
 
     @staticmethod

@@ -105,16 +105,18 @@ class SignedIngestTests(unittest.TestCase):
         session.execute.assert_not_awaited()
 
 
-    def test_the_platform_does_not_check_a_verified_message_again(self):
-        # Its verifier reads a detached signature; these partners send a signed token.
+    def test_our_token_verifier_runs_and_the_platform_is_disabled_only_for_the_inner_call(self):
         on_partner = MagicMock()
         signature_verifier = AsyncMock()
-        self.ingest(envelope(), Session(), verify_signature=True, signature_verifier=signature_verifier,
-                    on_partner=on_partner)
+        our_verifier = AsyncMock()
+        with patch.object(signed_ingest, 'verify_partner_signature', our_verifier):
+            self.ingest(envelope(), Session(), verify_signature=True, signature_verifier=signature_verifier,
+                        on_partner=on_partner)
         on_partner.assert_called_once_with('pula-partner')
+        our_verifier.assert_awaited_once()
         self.assertEqual(self.platform.await_args.kwargs['register_id'], None)
         self.assertEqual(self.platform.await_args.kwargs['intake_form_id'], None)
-        self.assertTrue(self.platform.await_args.kwargs['verify_signature'])
+        self.assertFalse(self.platform.await_args.kwargs['verify_signature'])
         self.assertIs(self.platform.await_args.kwargs['signature_verifier'], signature_verifier)
         self.assertIs(self.platform.await_args.kwargs['on_partner'], on_partner)
 
@@ -123,6 +125,16 @@ class SignedIngestTests(unittest.TestCase):
         options = {'verify_signature': True, 'signature_verifier': AsyncMock(), 'on_partner': MagicMock()}
         self.ingest(envelope(), Session(), **options)
         self.assertEqual(self.platform.await_args.kwargs, {'register_id': None, 'intake_form_id': None, **options})
+
+    def test_a_non_signed_model_is_refused_by_the_platform_verifier(self):
+        self.data_model = SimpleNamespace(data_model_id='farmer_file_import', response_template_document_id=None)
+        refusal = HTTPException(status_code=401, detail='invalid detached signature')
+        verifier = AsyncMock(side_effect=refusal)
+        with self.assertRaises(HTTPException) as caught:
+            self.ingest(envelope(), Session(), verify_signature=True, signature_verifier=verifier)
+        self.assertIs(caught.exception, refusal)
+        self.platform.assert_awaited_once()
+        self.assertTrue(self.platform.await_args.kwargs['verify_signature'])
 
     def test_every_ingest_service_takes_the_platforms_arguments(self):
         for platform, override in OVERRIDES:
@@ -189,7 +201,8 @@ class SignatureCheckTests(unittest.TestCase):
                 service = signed_ingest.SignedIngestService.__new__(signed_ingest.SignedIngestService)
                 session = Session()
                 matcher = AsyncMock(return_value=(PARTNER, signature, {}, KEY_PATH))
-                signature_verifier = AsyncMock(side_effect=HTTPException(status_code=401, detail='invalid'))
+                signature_verifier = AsyncMock(side_effect=HTTPException(status_code=401, detail='platform verifier called'))
+                our_verifier = AsyncMock(side_effect=InvalidPartnerSignature('invalid sender token'))
                 with patch.object(signed_ingest, 'get_async_session_maker', lambda: lambda: session), \
                         patch.object(signed_ingest.SignedIngestService, '_get_data_model',
                                      AsyncMock(return_value=SimpleNamespace(
@@ -198,14 +211,16 @@ class SignatureCheckTests(unittest.TestCase):
                                          response_template_document_id=None))), \
                         patch.object(G2PIngestService, '_match_model_signature_pattern', matcher), \
                         patch.object(signed_ingest, 'get_partner_mgmt_settings',
-                                     lambda: SimpleNamespace(partner_mgmt_api_url='http://pm.test')):
+                                     lambda: SimpleNamespace(partner_mgmt_api_url='http://pm.test')), \
+                        patch.object(signed_ingest, 'verify_partner_signature', our_verifier):
                     with self.assertRaises(HTTPException) as refused:
                         asyncio.run(service.ingest_data('PULA_TO_FARMER_INTAKE', envelope(),
                                                         verify_signature=True,
                                                         signature_verifier=signature_verifier))
                 self.assertEqual(refused.exception.status_code, 401)
                 self.assertIs(matcher.await_args.kwargs['require_signature'], True)
-                signature_verifier.assert_awaited_once_with('pula-partner', signature, {})
+                our_verifier.assert_awaited_once()
+                signature_verifier.assert_not_awaited()
 
     def test_an_unsigned_data_model_is_not_verified(self):
         verify = AsyncMock()
