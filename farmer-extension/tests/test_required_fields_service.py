@@ -10,6 +10,7 @@ import pytest
 
 pytest.importorskip("openg2p_registry_core")
 
+from definitions import FakeMasterData
 from openg2p_registry_core.errors import G2PRegistryException
 from openg2p_registry_farmer_extension.register_domain.services import (
     household_intake as hi,
@@ -673,7 +674,6 @@ def test_submit_checks_again_a_code_saved_while_master_data_was_down(monkeypatch
     monkeypatch.setattr(services, "_load", load)
     monkeypatch.setattr(form_integrity, "check_fayda_id_unique", unique)
     monkeypatch.setattr(form_integrity, "check_rid_unique", unique)
-    coded_values._cache.clear()
     say = services.widget_rules._Say({}) if hasattr(services, "widget_rules") else None
 
     # 1. Outage: the save's check is skipped, so the wrong code is stored.
@@ -718,25 +718,21 @@ def test_submit_waits_when_the_first_read_fails_and_the_next_would_succeed(monke
     monkeypatch.setattr(services, "_load", load)
     monkeypatch.setattr(form_integrity, "check_fayda_id_unique", unique)
     monkeypatch.setattr(form_integrity, "check_rid_unique", unique)
-    coded_values._cache.clear()
     monkeypatch.setattr(coded_values, "_down_until", 0.0)
 
-    class Recovering:
-        calls = 0
+    class Recovering(FakeMasterData):
+        async def list_values(self, list_code):
+            self.lists = {} if not self.calls else {"GENDER": {"Male": "Male", "Female": "Female"}}  # empty first
+            return await super().list_values(list_code)
 
-        async def _post(self, path, payload=None, pagination=None):
-            Recovering.calls += 1
-            if Recovering.calls == 1:
-                return {"attribute_values": []}  # empty first answer
-            return {"attribute_values": [{"value_code": "Male"}, {"value_code": "Female"}]}
-
-    monkeypatch.setattr(coded_values, "_client", lambda: Recovering())
+    client = Recovering()
+    monkeypatch.setattr(coded_values, "_client", lambda: client)
     farmer = models.G2PIntakeFormFarmer(internal_record_id="f-1", submission_id="s-1", is_household_head=False,
                                         link_internal_record_id="hh-1", gender="XYZ")
     with pytest.raises(G2PRegistryException) as error:
         _run(hi.check_farmer_submission("s-1", _Rows([farmer], [], []), submission=SimpleNamespace(), required=[]))
     assert "Reference choices are unavailable" in error.value.message
-    assert Recovering.calls == 1
+    assert client.calls == 1
 
 
 def test_the_answers_beside_a_refused_one_are_still_saved(monkeypatch, ingest):

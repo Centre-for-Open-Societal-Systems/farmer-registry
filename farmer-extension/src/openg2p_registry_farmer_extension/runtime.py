@@ -8,7 +8,6 @@ no API initializer, migration, task replacement or scheduler side effects.
 def install():
     from .register_domain.services import (
         install_farmer_household_check,
-        install_registrant_auth_compat,
     )
     from .register_domain.services.attribute_messages import install_attribute_messages
     from .register_domain.services.outgest_json import install_outgest_json
@@ -24,7 +23,6 @@ def install():
     from .awe_change_source import install as install_awe_change_source
     from .import_file_upload import install as install_import_file_upload
 
-    install_registrant_auth_compat()
     install_farmer_household_check()
     install_attribute_messages()
     install_outgest_json()

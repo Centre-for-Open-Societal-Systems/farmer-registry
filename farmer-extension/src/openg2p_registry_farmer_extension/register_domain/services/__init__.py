@@ -27,7 +27,6 @@ from .coded_values import CHOICES_BY_REGISTER, coded_value_problems
 from .derivations import DERIVATIONS, Derivations
 from .domain_bounds import check_domain_bounds
 from .household_intake import install_farmer_household_check  # noqa: F401
-from .registrant_auth_compat import install_registrant_auth_compat  # noqa: F401
 from .farmer_phone import FarmerPhoneService
 from .upstream_messages import reword
 from .widget_rules import Rules, _Say, check_record, collect_rules, normalize_record
