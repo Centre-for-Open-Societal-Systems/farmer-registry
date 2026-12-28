@@ -31,7 +31,8 @@ _matched = contextvars.ContextVar("oan_signed_ingest_matched", default=None)
 
 
 class SignedIngestService(G2PIngestService):
-    async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
+    async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None,
+                          **platform_options):
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
             if data_model.data_model_id not in SIGNED_DATA_MODELS:
@@ -41,9 +42,11 @@ class SignedIngestService(G2PIngestService):
                         message="Partner message: sections are taken only from a signed data model",
                     )
                 return await super().ingest_data(data_model_mnemonic, ingest_data,
-                                                 register_id=register_id, intake_form_id=intake_form_id)
+                                                 register_id=register_id, intake_form_id=intake_form_id,
+                                                 **platform_options)
             matched = await self._match_model_signature_pattern(data_model.data_model_id, ingest_data, session)
             partner, _, _, key_path = matched
+            report_partner(platform_options, partner.partner_id)
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:
                 raise G2PRegistryException(
@@ -88,16 +91,21 @@ class SignedIngestService(G2PIngestService):
                 _logger.info("Message %s from %s already ingested; returning its correlation id",
                              message_id, partner_id)
                 return first.ingest_correlation_id, await self._response_store_id(session, data_model)
+            # Without the platform's options: the signature is already checked, and it is not in
+            # the detached form the platform's own verifier reads.
             return await super().ingest_data(data_model.data_model_mnemonic, ingest_data,
                                              register_id=register_id, intake_form_id=intake_form_id)
         finally:
             await session.execute(select(func.pg_advisory_unlock(*lock)))
 
-    async def _match_model_signature_pattern(self, data_model_id, ingest_data, session):
+    async def _match_model_signature_pattern(self, data_model_id, ingest_data, session, **platform_options):
         cached = _matched.get()
         if cached is not None:
             return cached
-        matched = await super()._match_model_signature_pattern(data_model_id, ingest_data, session)
+        if data_model_id in SIGNED_DATA_MODELS:
+            platform_options["require_signature"] = True
+        matched = await super()._match_model_signature_pattern(data_model_id, ingest_data, session,
+                                                               **platform_options)
         if data_model_id in SIGNED_DATA_MODELS:
             partner, signature, signature_payload, _ = matched
             try:
@@ -128,6 +136,13 @@ class SignedIngestService(G2PIngestService):
 
         return await G2PTemplateService.get_component().resolve_template_store_id(
             session, data_model.response_template_document_id)
+
+
+def report_partner(platform_options, partner_id):
+    """Give the partner API the verified sender for its audit log, as the platform's own ingest does."""
+    on_partner = platform_options.get("on_partner")
+    if on_partner is not None:
+        on_partner(partner_id)
 
 
 def _has_sections(value):

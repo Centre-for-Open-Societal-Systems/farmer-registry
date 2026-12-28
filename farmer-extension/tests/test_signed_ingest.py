@@ -1,5 +1,6 @@
 """Signed partner ingest: signature check and each message id once."""
 import asyncio
+import inspect
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -9,7 +10,16 @@ from openg2p_registry_core.errors import G2PRegistryException
 from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
 
 from openg2p_registry_farmer_extension.ingestion_pipeline import PULA_DATA_MODEL, signed_ingest
+from openg2p_registry_farmer_extension.ingestion_pipeline.nidp_ingest import NidpIngestService
+from openg2p_registry_farmer_extension.ingestion_pipeline.nrlais_ingest import NrlaisIngestService
+from openg2p_registry_farmer_extension.ingestion_pipeline.pula_ingest import PulaIngestService
 from openg2p_registry_farmer_extension.ingestion_pipeline.signature import InvalidPartnerSignature
+
+# Read before a test replaces them.
+OVERRIDES = [(getattr(G2PIngestService, name), getattr(service, name))
+             for name in ('ingest_data', '_match_model_signature_pattern')
+             for service in (signed_ingest.SignedIngestService, NrlaisIngestService, NidpIngestService,
+                             PulaIngestService)]
 
 PARTNER = SimpleNamespace(partner_id='pula-partner')
 KEY_PATH = SimpleNamespace(key_path_for_message_id='$.body.header.message_id')
@@ -47,10 +57,10 @@ class SignedIngestTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def ingest(self, data, session, first=None):
+    def ingest(self, data, session, first=None, **platform_options):
         with patch.object(signed_ingest, 'get_async_session_maker', lambda: lambda: session), \
                 patch.object(signed_ingest.SignedIngestService, '_first_ingest', AsyncMock(return_value=first)):
-            return asyncio.run(self.service.ingest_data('PULA_TO_FARMER_INTAKE', data))
+            return asyncio.run(self.service.ingest_data('PULA_TO_FARMER_INTAKE', data, **platform_options))
 
     @staticmethod
     def locks(session):
@@ -93,6 +103,25 @@ class SignedIngestTests(unittest.TestCase):
         session = Session()
         self.assertEqual(self.ingest(envelope(), session), ('correlation-new', None))
         session.execute.assert_not_awaited()
+
+
+    def test_the_platform_does_not_check_a_verified_message_again(self):
+        # Its verifier reads a detached signature; these partners send a signed token.
+        on_partner = MagicMock()
+        self.ingest(envelope(), Session(), verify_signature=True, signature_verifier=AsyncMock(), on_partner=on_partner)
+        on_partner.assert_called_once_with('pula-partner')
+        self.assertEqual(self.platform.await_args.kwargs, {'register_id': None, 'intake_form_id': None})
+
+    def test_the_platform_checks_the_signature_of_an_unsigned_data_model(self):
+        self.data_model = SimpleNamespace(data_model_id='farmer_file_import', response_template_document_id=None)
+        options = {'verify_signature': True, 'signature_verifier': AsyncMock(), 'on_partner': MagicMock()}
+        self.ingest(envelope(), Session(), **options)
+        self.assertEqual(self.platform.await_args.kwargs, {'register_id': None, 'intake_form_id': None, **options})
+
+    def test_every_ingest_service_takes_the_platforms_arguments(self):
+        for platform, override in OVERRIDES:
+            with self.subTest(override=override.__qualname__):
+                inspect.signature(override).bind(**dict.fromkeys(inspect.signature(platform).parameters))
 
 
 class UnsignedSectionsTests(unittest.TestCase):
