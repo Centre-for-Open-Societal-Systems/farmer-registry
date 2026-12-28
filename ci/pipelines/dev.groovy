@@ -63,8 +63,17 @@ pipeline {
                 '''
             }
         }
+        stage('Checks green (Open Agri Stack)') {
+            // Open Agri Stack waits for the same GitHub checks as develop before pushing any image.
+            when { allOf { branch 'develop_agristack'; not { changeRequest() } } }
+            steps {
+                withCredentials([usernamePassword(credentialsId: "${OAN_HELM_FORK_CRED_ID}", usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
+                    sh 'REQUIRE_DEVELOP_CHECKS=1 bash ci/deploy/require-green-checks.sh Centre-for-Open-Societal-Systems/farmer-registry "$SOURCE_COMMIT"'
+                }
+            }
+        }
         stage('Publish') {
-            when { allOf { branch 'develop'; not { changeRequest() } } }
+            when { allOf { not { changeRequest() }; anyOf { branch 'develop'; branch 'develop_agristack' } } }
             steps {
                 withCredentials([[$class: 'AmazonWebServicesCredentialsBinding', credentialsId: 'aws-ecr-creds']]) {
                     script {
@@ -136,6 +145,23 @@ pipeline {
                     }
                 }
                 stash name: 'built-chart', includes: 'built-chart/**'
+            }
+        }
+        stage('Package chart (Open Agri Stack)') {
+            when { beforeAgent true; allOf { branch 'develop_agristack'; not { changeRequest() } } }
+            agent any
+            options { timeout(time: 15, unit: 'MINUTES') }
+            steps {
+                checkout scm
+                sh 'mkdir -p service-outcomes && rm -f service-outcomes/registry-images.tsv'
+                unstash 'image-digests'
+                script {
+                    def subject = sh(returnStdout: true, script: 'git log -1 --pretty=%s').trim()
+                    withEnv(["COMMIT_SUBJECT=${subject}"]) {
+                        sh 'python3 ci/deploy/package_chart.py package'
+                    }
+                }
+                stash name: 'open-agri-stack-built-chart', includes: 'built-chart/**'
             }
         }
         stage('Checks green') {
@@ -295,6 +321,21 @@ pipeline {
                 catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
                     // A maintainer's token for now; the GitHub App replaces this credential when it is configured.
                     withCredentials([usernamePassword(credentialsId: "${OAN_HELM_FORK_CRED_ID}", usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
+                        sh 'python3 ci/deploy/package_chart.py publish'
+                    }
+                }
+            }
+        }
+        stage('Publish chart (Open Agri Stack)') {
+            when { beforeAgent true; allOf { branch 'develop_agristack'; not { changeRequest() } } }
+            agent any
+            options { timeout(time: 15, unit: 'MINUTES') }
+            steps {
+                checkout scm
+                sh 'rm -rf built-chart'
+                unstash 'open-agri-stack-built-chart'
+                withCredentials([usernamePassword(credentialsId: "${OAN_HELM_FORK_CRED_ID}", usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
+                    withEnv(['OAN_HELM_CHANNEL=agristack']) {
                         sh 'python3 ci/deploy/package_chart.py publish'
                     }
                 }

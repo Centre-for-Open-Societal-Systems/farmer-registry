@@ -123,6 +123,15 @@ class ConnectorBuildTagTest(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertIn("Neither the promoted chart (oan.org/source-commit) nor staff-api", out)
 
+    def test_eoan_names_never_take_an_agristack_tag_for_a_build(self):
+        eoan = "123456789012.dkr.ecr.ap-south-1.amazonaws.com/eoan/farmer-registry"
+        tag = "1.0.0-agristack.12"
+        code, out = self.run_script("", tag, [
+            f"registry-connector-api:{tag}={CONNECTOR}", f"registry-connector-ui:{tag}={CONNECTOR_UI}"],
+            staff_api=eoan + "/staff-api-1.2.2-rc.625")
+        self.assertNotEqual(code, 0)
+        self.assertIn("Neither the promoted chart (oan.org/source-commit) nor staff-api", out)
+
     def test_no_promoted_chart_fails(self):
         env = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ["PATH"], KUBECONFIG="/nonexistent",
                    PLAN_ONLY="1")
