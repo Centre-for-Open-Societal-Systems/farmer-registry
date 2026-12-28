@@ -12,8 +12,10 @@ pytest.importorskip('openg2p_registry_celery_worker', reason='requires the regis
 
 
 def test_process_settings_prefixes_reach_awe_helper():
+    # The partner API and worker images do not hold the staff API, which this test image is built on.
     code = (
         'import importlib,json,os,sys; '
+        'sys.modules["openg2p_registry_staff_api"]=None; '
         'from openg2p_fastapi_common.context import config_registry; '
         'from openg2p_registry_core.helpers.awe_config import get_awe_settings; '
         'sys.modules["openg2p_registry_extensions"]=importlib.import_module("openg2p_registry_farmer_extension"); '
