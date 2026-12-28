@@ -78,5 +78,14 @@ jobs:
         run: |
           pip install PyYAML==6.0.2
           python -m unittest discover -s ci/chart -v
+      - name: Packaging container builds the chart as the pipeline's user
+        run: |
+          docker build -t oan-ci/chart-packaging:ci ci/packaging
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo -e HOME=/tmp oan-ci/chart-packaging:ci sh -euc '
+            git --version
+            python -c "import sys; sys.path.insert(0, \"ci/deploy\"); import package_chart"
+            helm repo add openg2p https://openg2p.github.io/openg2p-helm
+            helm dependency build helm/openg2p-farmer-registry
+            helm package helm/openg2p-farmer-registry --destination /tmp'
       - name: Prod pin renders for ATI (what prod-deploy would install)
         run: bash ci/validation/check_prod_pin.sh
