@@ -36,6 +36,7 @@ LISTS = {
 @pytest.fixture(autouse=True)
 def _clean_cache():
     coded_values._down_until = 0.0
+    coded_values._cache.clear()
 
 
 # --- gender, language, marital status ------------------------------------------
@@ -86,6 +87,19 @@ class _Client(FakeMasterData):
         if self.fail:
             raise RuntimeError("Master Data is down")
         return await super().geo_unit(unit_id)
+
+    async def _post(self, path, payload=None, pagination=None):
+        assert path == "/attributes/get_attribute_values"
+        rows = await self.list_values(payload["attribute_id"])
+        return {"attribute_values": [
+            {"value_code": value["value_code"], "value_display": value["display"]}
+            for value in rows.values
+        ]}
+
+    async def _load_geo_index(self):
+        if self.fail:
+            raise RuntimeError("Master Data is down")
+        return {unit: {"level": "kebele"} for unit in self.units}
 
 
 def test_the_lists_are_read_from_master_data_with_their_display_text(monkeypatch):
