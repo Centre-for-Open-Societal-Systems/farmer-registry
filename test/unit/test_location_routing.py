@@ -75,20 +75,23 @@ def test_dev_staff_ui_allows_the_location_map_hosts():
 
 def test_dev_object_store_host_is_garage_and_csp_allows_it(release):  # noqa: F811
     host = "garage.development.oanstaging.com"
-    values = {"global": {"registryHostname": "farmer-registry.development.oanstaging.com",
-                         "s3ServiceName": "minio-farmer.development.oanstaging.com"}}
+    values = {"global": {"baseDomain": "development.oanstaging.com",
+                         "registryHostname": "farmer-registry.development.oanstaging.com",
+                         "s3ServiceName": "garage.development.oanstaging.com"}}
     prepared = deployment.prepare(values, release[0], ECR, TAG)
     assert prepared["global"]["s3ServiceName"] == host
     assert "https://" + host in deployment.location_env("staff-portal-ui")["CSP_SRC_IMG"].split()
-    assert deployment.object_store_env("staff-portal-api") == {"REGISTRY_STAFF_PORTAL_API_S3_ENDPOINT": host + ":443"}
+    assert deployment.object_store_env("staff-portal-api", base_domain="development.oanstaging.com") == {
+        "REGISTRY_STAFF_PORTAL_API_S3_ENDPOINT": host + ":443"}
     assert deployment.object_store_env("staff-portal-ui") == {}
     assert deployment.object_store_overlay("staging-legacy") == {}
 
 
 def test_saved_per_workload_endpoint_is_replaced_by_the_garage_host(release):  # noqa: F811
     host = "garage.development.oanstaging.com"
-    values = {"global": {"registryHostname": "farmer-registry.development.oanstaging.com"},
-              "registry": {"staffApi": {"envVars": {"REGISTRY_STAFF_PORTAL_API_S3_ENDPOINT": "minio-farmer.development.oanstaging.com"}},
+    values = {"global": {"baseDomain": "development.oanstaging.com",
+                          "registryHostname": "farmer-registry.development.oanstaging.com"},
+              "registry": {"staffApi": {"envVars": {"REGISTRY_STAFF_PORTAL_API_S3_ENDPOINT": "legacy-object-store.example.org"}},
                            "celeryWorker": {"envVarsFrom": {"REGISTRY_CELERY_WORKERS_S3_ENDPOINT": None}}}}
     prepared = deployment.prepare(values, release[0], ECR, TAG)
     assert prepared["registry"]["staffApi"]["envVars"]["REGISTRY_STAFF_PORTAL_API_S3_ENDPOINT"] == host + ":443"
@@ -102,7 +105,7 @@ def test_guard_allows_only_the_reviewed_object_store_host(release):  # noqa: F81
     name = "REGISTRY_STAFF_PORTAL_API_S3_ENDPOINT"
     staff_before = next(d for d in before if d["kind"] == "Deployment" and d["metadata"]["name"].endswith("-staff-portal-api"))
     staff_after = next(d for d in after if d["kind"] == "Deployment" and d["metadata"]["name"].endswith("-staff-portal-api"))
-    deployment.pod(staff_before)["containers"][0]["env"].append({"name": name, "value": "minio-farmer.development.oanstaging.com"})
+    deployment.pod(staff_before)["containers"][0]["env"].append({"name": name, "value": "legacy-object-store.example.org"})
     env = deployment.pod(staff_after)["containers"][0]["env"]
     env[:] = [e for e in env if e["name"] != name] + [{"name": name, "value": "garage.development.oanstaging.com:443"}]
     deployment.validate(before, after, ECR, TAG)

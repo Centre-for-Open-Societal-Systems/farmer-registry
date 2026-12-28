@@ -31,7 +31,7 @@ from openg2p_registry_farmer_extension.register_domain.services.g2p_intake_form_
 )
 
 DOC_ID = "doc-abc"
-URL = "https://minio.localtest.me/documents/abc?sig=x"
+URL = "https://garage.localtest.me/documents/abc?sig=x"
 
 
 def _section(*records):
@@ -106,7 +106,7 @@ class TestAttachRecordImageUrls(unittest.TestCase):
         record = {"record_image_document_id": DOC_ID}
         document_service = MagicMock()
         document_service.get_document_urls = AsyncMock(
-            side_effect=RuntimeError("minio down")
+            side_effect=RuntimeError("garage down")
         )
         lookup = patch.object(
             service_module.G2PDocumentService,

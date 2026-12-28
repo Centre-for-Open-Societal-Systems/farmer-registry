@@ -1,7 +1,7 @@
 # Farmer reference notification publisher
 
 `config.yaml` describes the explicit dev REGISTER topic and dedicated
-notification data model. `notification.json.j2` is the MinIO outgoing template.
+notification data model. `notification.json.j2` is the Garage outgoing template.
 It publishes the source functional ID, FAN and a stable event identifier derived
 from internal ID and approval time; it does not publish demographic fields.
 
