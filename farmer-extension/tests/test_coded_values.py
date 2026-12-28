@@ -90,7 +90,14 @@ class _Client(FakeMasterData):
 
     async def _post(self, path, payload=None, pagination=None):
         assert path == "/attributes/get_attribute_values"
-        rows = await self.list_values(payload["attribute_id"])
+        try:
+            rows = await self.list_values(payload["attribute_id"])
+        except Exception as error:
+            from openg2p_registry_core.helpers import MasterDataNotFound
+
+            if isinstance(error, MasterDataNotFound):
+                return {"attribute_values": []}
+            raise
         return {"attribute_values": [
             {"value_code": value["value_code"], "value_display": value["display"]}
             for value in rows.values

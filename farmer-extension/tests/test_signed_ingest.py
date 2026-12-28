@@ -108,12 +108,10 @@ class SignedIngestTests(unittest.TestCase):
     def test_our_token_verifier_runs_and_the_platform_is_disabled_only_for_the_inner_call(self):
         on_partner = MagicMock()
         signature_verifier = AsyncMock()
-        our_verifier = AsyncMock()
-        with patch.object(signed_ingest, 'verify_partner_signature', our_verifier):
-            self.ingest(envelope(), Session(), verify_signature=True, signature_verifier=signature_verifier,
-                        on_partner=on_partner)
+        self.ingest(envelope(), Session(), verify_signature=True, signature_verifier=signature_verifier,
+                    on_partner=on_partner)
         on_partner.assert_called_once_with('pula-partner')
-        our_verifier.assert_awaited_once()
+        signature_verifier.assert_not_awaited()
         self.assertEqual(self.platform.await_args.kwargs['register_id'], None)
         self.assertEqual(self.platform.await_args.kwargs['intake_form_id'], None)
         self.assertFalse(self.platform.await_args.kwargs['verify_signature'])
@@ -129,9 +127,9 @@ class SignedIngestTests(unittest.TestCase):
     def test_a_non_signed_model_is_refused_by_the_platform_verifier(self):
         self.data_model = SimpleNamespace(data_model_id='farmer_file_import', response_template_document_id=None)
         refusal = HTTPException(status_code=401, detail='invalid detached signature')
-        verifier = AsyncMock(side_effect=refusal)
+        self.platform.side_effect = refusal
         with self.assertRaises(HTTPException) as caught:
-            self.ingest(envelope(), Session(), verify_signature=True, signature_verifier=verifier)
+            self.ingest(envelope(), Session(), verify_signature=True, signature_verifier=AsyncMock())
         self.assertIs(caught.exception, refusal)
         self.platform.assert_awaited_once()
         self.assertTrue(self.platform.await_args.kwargs['verify_signature'])
@@ -188,6 +186,21 @@ class SignatureCheckTests(unittest.TestCase):
         self.check(PULA_DATA_MODEL, verify)
         self.assertEqual(verify.await_args.args, ('pula-partner', 'signature', {'record': 'ET-1'}, envelope(),
                                                   'http://pm.test'))
+
+    def test_platform_signature_option_does_not_replace_our_token_check(self):
+        service = signed_ingest.SignedIngestService.__new__(signed_ingest.SignedIngestService)
+        matched = (PARTNER, 'token', {'record': 'ET-1'}, KEY_PATH)
+        verify = AsyncMock()
+        on_partner = MagicMock()
+        with patch.object(G2PIngestService, '_match_model_signature_pattern', AsyncMock(return_value=matched)), \
+                patch.object(signed_ingest, 'verify_partner_signature', verify), \
+                patch.object(signed_ingest, 'get_partner_mgmt_settings',
+                             lambda: SimpleNamespace(partner_mgmt_api_url='http://pm.test')):
+            asyncio.run(service._match_model_signature_pattern(
+                PULA_DATA_MODEL, envelope(), MagicMock(), verify_signature=True,
+                signature_verifier=AsyncMock(), on_partner=on_partner))
+        verify.assert_awaited_once()
+        on_partner.assert_called_once_with('pula-partner')
 
     def test_a_bad_signature_is_a_401(self):
         with self.assertRaises(HTTPException) as refused:
