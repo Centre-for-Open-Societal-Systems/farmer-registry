@@ -23,8 +23,8 @@ See [included services](https://github.com/Centre-for-Open-Societal-Systems/oan-
 [readiness](https://github.com/Centre-for-Open-Societal-Systems/oan-helm/blob/main/docs/readiness.md) and
 [Rancher instructions](https://github.com/Centre-for-Open-Societal-Systems/oan-helm/blob/main/docs/rancher-dev.md).
 
-Dev URLs use `<service>.agristack.oanstaging.com`. The environment-owned
-wildcard DNS/TLS and `istio-system/development` Gateway must be prepared first.
+Use a domain such as `example.org` in local examples. The target environment
+must provide matching DNS, TLS, and an Istio Gateway before installation.
 See the service onboarding and enablement guide in `docs/service-onboarding.md`.
 
 ## Registrant authentication (Fayda through eSignet)
@@ -53,3 +53,16 @@ or Git. The public key is printed in the hook log and published in ConfigMap
 `REGISTRY_PARTNER_API_CRYPTO_SIGNING_KEY_PASSWORD` (from the Secret) and
 `REGISTRY_PARTNER_API_CRYPTO_SIGNING_KEY_KID` (`dciSigning.kid`) through
 `registry.partnerApi` per environment.
+
+## Approval workflow prerequisites
+
+AWE is enabled for registry change requests. Before approving changes on a fresh
+installation, an administrator must provision the Keycloak client named by
+`global.authClientId`, keep its `client_secret` in the Secret named by
+`global.authClientSecret`, and ensure that the worker has the expected client
+credentials and token endpoint. The chart's db-seed job loads the approval
+policies, but it does not create approver accounts. An administrator must create
+`alex.carter` and `nina.patel` in the `staff` realm, assign the required AWE
+roles and policy tasks, and arrange secure credentials for each user. The chart
+leaves platform demo-user passwords empty; it does not set an initial or
+permanent password for these accounts.
