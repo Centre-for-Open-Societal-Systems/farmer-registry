@@ -68,6 +68,21 @@ def test_rendered_partner_and_worker_have_awe_configuration():
         'CLIENT_ID', 'CLIENT_SECRET', 'TOKEN_URL', 'TOKEN_ISSUER_BASE_URL'} for name in partner_env)
 
 
+def test_default_base_domain_is_fully_evaluated():
+    chart = Path(__file__).resolve().parents[2] / 'helm/openg2p-farmer-registry'
+    if not (chart / 'charts/openg2p-registry-1.3.2.tgz').exists() and not (chart / 'charts/openg2p-registry').is_dir():
+        if os.environ.get('OAN_REQUIRE_CHART_DEPENDENCY') == '1':
+            pytest.fail('the chart job must build the platform chart dependency before this contract test')
+        pytest.skip('the platform chart dependency is not built; the chart job runs this test after helm dependency build')
+    rendered = subprocess.run(
+        ['helm', 'template', 'farmer-registry', str(chart), '--namespace', 'agri-farmer'],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    assert '{{' not in rendered
+    assert 'keycloak.agri-farmer.openg2p.org' in rendered
+    assert 'staff-farmer.agri-farmer.openg2p.org' in rendered
+
+
 def archive(path, version=None, annotations=None):
     pin = oan_chart.profile()
     archive_platform = pin.get('archivePlatformVersion') or pin['platformVersion']
