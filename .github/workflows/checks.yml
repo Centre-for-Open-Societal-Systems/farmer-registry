@@ -87,6 +87,6 @@ jobs:
           OAN_REQUIRE_CHART_DEPENDENCY: '1'
         run: |
           pip install pytest==8.4.2 PyYAML==6.0.2
-          python -m pytest -q test/unit/test_oan_chart.py::test_rendered_partner_and_worker_have_awe_configuration
+          python -m pytest -q test/unit/test_oan_chart.py::test_rendered_partner_and_worker_have_awe_configuration test/unit/test_oan_chart.py::test_default_base_domain_is_fully_evaluated
       - name: Prod pin renders for ATI (what prod-deploy would install)
         run: bash ci/validation/check_prod_pin.sh
