@@ -21,15 +21,9 @@ ROOT = Path(__file__).resolve().parents[2]
 EXT = ROOT / "farmer-extension/src/openg2p_registry_farmer_extension"
 VALUES = ROOT / "helm/openg2p-farmer-registry/values.yaml"
 
-# Scope ids that are not top-level keys today. The sanity names are the section scopes of a later platform's data
-# scope service (test/integration/test_data_scopes.py); at the pinned platform the sanity image's own defaults are
-# farmer_personal_details, denying family_details, farm_details and machineries_details. Remove an entry once its
-# scope is corrected: the test fails while a listed gap no longer exists.
-KNOWN_INVALID = {
-    ("values.yaml registry.sanity.dataScopes", "personal_details"),
-    ("values.yaml registry.sanity.deniedScopes", "farmer_identifiers"),
-    ("values.yaml registry.sanity.deniedScopes", "contact"),
-}
+# Scope ids that are not top-level keys today. Remove an entry once its scope is corrected: the test fails while a
+# listed gap no longer exists.
+KNOWN_INVALID = set()
 
 
 def releasable_scopes():

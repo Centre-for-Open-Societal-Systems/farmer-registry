@@ -39,7 +39,7 @@ A develop `deploy` or `fresh-install` build runs `ci/deploy/package_chart.py` tw
   The images are named by `ci/deploy/image_names.py` (oan-helm `docs/release/naming-standard.md`, section 6):
   `eoan/farmer-registry/<image>[-<rpVersion>]:<version>-<branch>.<build>`.
   Only the six platform images (staff-ui, staff-api, partner-api, celery, db-seed, sanity-tests) carry the
-  `-<rpVersion>` suffix, for example `eoan/farmer-registry/staff-ui-1.2.2-rc.625:1.0.0-develop.57@sha256:<digest>`;
+  `-<rpVersion>` suffix, for example `eoan/farmer-registry/staff-ui-1.3.2:1.0.0-develop.57@sha256:<digest>`;
   the connector and dashboard images are `eoan/farmer-registry/registry-connector-api`, `registry-connector-ui`,
   `dashboard-api` and `dashboard-ui`, tagged with the same build version. ECR tags are immutable, so a version is
   pushed once.

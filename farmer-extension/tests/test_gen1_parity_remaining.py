@@ -35,13 +35,23 @@ _INDEX = {unit: {"level_mnemonic": level, "level_value_id": unit, "level_value_m
           for position, (level, unit, name) in enumerate(_UNITS)}
 
 
+class _Catalogue:
+    """The platform's Master Data client, answering from _INDEX."""
+
+    async def geo_unit(self, unit_id):
+        units, node = [], _INDEX.get(unit_id)
+        while node:
+            units.insert(0, SimpleNamespace(unit_id=node["level_value_id"], name=node["level_value_mnemonic"],
+                                            level_mnemonic=node["level_mnemonic"]))
+            node = _INDEX.get(node["parent_level_value_id"])
+        return SimpleNamespace(units=units) if units else None
+
+
 def _derive(record):
     """Through the platform's own Master Data client; only its read is replaced."""
-    from openg2p_registry_core.helpers.master_data import MasterDataClient
+    from openg2p_registry_farmer_extension.register_domain.services import derivations, master_data
 
-    from openg2p_registry_farmer_extension.register_domain.services import derivations
-
-    with patch.object(MasterDataClient, "_load_geo_index", AsyncMock(return_value=_INDEX)):
+    with patch.object(master_data, "_platform_client", lambda: _Catalogue()):
         asyncio.run(derivations.FarmerDerivations().derive([record]))
     return record
 

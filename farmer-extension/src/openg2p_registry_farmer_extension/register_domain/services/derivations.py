@@ -239,9 +239,9 @@ GEO_READ_SECONDS = 30.0
 
 
 def _geo_client():
-    from openg2p_registry_core.helpers.master_data import MasterDataClient
+    from openg2p_registry_farmer_extension.register_domain.services.master_data import MasterDataReads
 
-    return MasterDataClient.get_component() or MasterDataClient()
+    return MasterDataReads()
 
 
 async def _locate(record: dict) -> None:

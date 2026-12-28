@@ -142,9 +142,9 @@ def location_problem(record: dict, say, known: set[str] | None) -> str | None:
 
 
 def _client():
-    from openg2p_registry_core.helpers.master_data import MasterDataClient
+    from openg2p_registry_farmer_extension.register_domain.services.master_data import MasterDataReads
 
-    return MasterDataClient.get_component() or MasterDataClient()
+    return MasterDataReads()
 
 
 # Master Data is read for a person who is waiting. A read is given a few
