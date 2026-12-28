@@ -7,7 +7,9 @@
 #   KUBECONFIG=<prod kubeconfig> DRY_RUN=1 ci/deploy/deploy-prod.sh  # server dry run, nothing applied
 #
 # Values, in order: oan-helm's environments/ati at the pinned commit (the domain, the release's web addresses, its own
-# values), each checked against its sha256, then this repository's prod layers. The release must already exist and is
+# values), each checked against its sha256, then this repository's prod layers, then the dashboard API layer written
+# from ci/deploy/dashboard-api-prod.json (its image is checked in the render before the upgrade and on the pods after
+# it: ci/deploy/dashboard_api_prod.py, ci/dashboard/verify-prod.sh). The release must already exist and is
 # never moved to an older chart. Helm runs from a pinned image (the controller has no helm); --atomic rolls a failed
 # upgrade back, which restores images only: database changes made by the db-seed hook stay.
 set -euo pipefail
@@ -61,6 +63,11 @@ for layer in farmer-location farmer-dci-signing farmer-identity; do
   flags+=(-f "helm/environments/prod/$layer.yaml")
   echo "   helm/environments/prod/$layer.yaml"
 done
+# Last, so no layer above can change it: the dashboard API image promoted from dashboard-api main (or disabled).
+python3 ci/deploy/dashboard_api_prod.py check
+python3 ci/deploy/dashboard_api_prod.py values "$work/values/dashboard-api.yaml"
+flags+=(-f "$work/values/dashboard-api.yaml")
+echo "   ci/deploy/dashboard-api-prod.json"
 
 echo "== running release"
 helm status "$HELM_RELEASE" -n "$HELM_NAMESPACE" -o json > "$work/status.json"
@@ -75,7 +82,11 @@ commit=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['values
 curl -fsSL --retry 3 -o "$work/install/hosts-check.sh" \
   "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/$commit/environments/ati/install/hosts-check.sh"
 cp "$work/values/1-domain.yaml" "$work/values/domain.yaml"
-helm template "$HELM_RELEASE" "$chart" -n "$HELM_NAMESPACE" "${flags[@]}" | sh "$work/install/hosts-check.sh"
+helm template "$HELM_RELEASE" "$chart" -n "$HELM_NAMESPACE" "${flags[@]}" > "$work/render.yaml"
+sh "$work/install/hosts-check.sh" < "$work/render.yaml"
+
+echo "== dashboard API (render)"
+python3 ci/deploy/dashboard_api_prod.py check-render "$work/render.yaml"
 
 if [ "${DRY_RUN:-0}" = 1 ]; then
   echo "== dry run (nothing applied)"
@@ -88,3 +99,6 @@ echo "== upgrade to openg2p-farmer-registry $version"
 helm upgrade "$HELM_RELEASE" "$chart" -n "$HELM_NAMESPACE" "${flags[@]}" --atomic --wait --timeout 30m
 helm history "$HELM_RELEASE" -n "$HELM_NAMESPACE" --max 2
 kubectl -n "$HELM_NAMESPACE" logs job/farmer-registry-sanity --tail=3 2>/dev/null || echo "   (no sanity job log)"
+
+echo "== dashboard API (delivered)"
+bash ci/dashboard/verify-prod.sh

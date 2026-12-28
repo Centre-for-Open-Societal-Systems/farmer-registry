@@ -5,8 +5,8 @@
 // 'admin' before anything runs. Merges to develop and staging run their default delivery paths independently.
 def call() {
     properties([parameters([
-        choice(name: 'OPERATOR_ACTION', choices: ['fresh-install', 'deploy-with-commons-identity', 'deploy-without-services', 'validate-only', 'deploy-with-services', 'prod-dry-run', 'prod-deploy'],
-            description: 'develop: fresh-install (backs up the dev registry databases, uninstalls the release, DROPS the databases and installs the pinned chart on an empty database), deploy-with-commons-identity (the normal deploy plus the reviewed Commons staff identity values; needs the farmer-dev-identity-evidence credential), deploy-without-services (the normal deploy without the optional services). staging: fresh-install (backs up, removes the OAN release, DROPS its databases, installs the pinned chart), validate-only (checks the source, changes nothing), deploy-with-services (upgrades the existing OAN release and coordinates the staging services). main: prod-dry-run (server dry run of the pinned chart on ATI prod, changes nothing), prod-deploy (upgrades the prod release to the chart in ci/deploy/oan-chart-prod.json).')
+        choice(name: 'OPERATOR_ACTION', choices: ['fresh-install', 'deploy-with-commons-identity', 'deploy-without-services', 'validate-only', 'deploy-with-services', 'dashboard-api-promote-main', 'prod-dry-run', 'prod-deploy'],
+            description: 'develop: fresh-install (backs up the dev registry databases, uninstalls the release, DROPS the databases and installs the pinned chart on an empty database), deploy-with-commons-identity (the normal deploy plus the reviewed Commons staff identity values; needs the farmer-dev-identity-evidence credential), deploy-without-services (the normal deploy without the optional services). staging: fresh-install (backs up, removes the OAN release, DROPS its databases, installs the pinned chart), validate-only (checks the source, changes nothing), deploy-with-services (upgrades the existing OAN release and coordinates the staging services), dashboard-api-promote-main (copies the dashboard API image staging runs to the immutable ECR tag main-<commit> when dashboard-api main has exactly that code, and proposes ci/deploy/dashboard-api-prod.json; changes no cluster). main: prod-dry-run (server dry run of the pinned chart on ATI prod, changes nothing), prod-deploy (upgrades the prod release to the chart in ci/deploy/oan-chart-prod.json with the dashboard API of ci/deploy/dashboard-api-prod.json, then verifies the dashboard API pods run that digest).')
     ])])
     if (env.CHANGE_ID || !(env.BRANCH_NAME in ['develop', 'staging', 'main'])) {
         error('The operator pipeline runs only on develop, staging or main, never for a pull request')
@@ -22,7 +22,7 @@ def call() {
         return
     }
     def allowed = env.BRANCH_NAME == 'main' ? ['prod-dry-run', 'prod-deploy'] :
-        env.BRANCH_NAME == 'staging' ? ['fresh-install', 'validate-only', 'deploy-with-services'] : ['fresh-install', 'deploy-with-commons-identity', 'deploy-without-services']
+        env.BRANCH_NAME == 'staging' ? ['fresh-install', 'validate-only', 'deploy-with-services', 'dashboard-api-promote-main'] : ['fresh-install', 'deploy-with-commons-identity', 'deploy-without-services']
     if (!(params.OPERATOR_ACTION in allowed)) {
         error("${params.OPERATOR_ACTION} is not an action for ${env.BRANCH_NAME}; choose one of ${allowed}")
     }
@@ -42,7 +42,9 @@ def call() {
     node {
         checkout scm
         def environment = env.BRANCH_NAME == 'main' ? 'prod' : env.BRANCH_NAME == 'staging' ? 'staging' : 'dev'
-        delivery = load("ci/pipelines/${environment}.groovy")
+        // Promotion reads staging and writes one ECR tag; it never runs the staging delivery.
+        def pipelineFile = params.OPERATOR_ACTION == 'dashboard-api-promote-main' ? 'dashboard-api-promote' : environment
+        delivery = load("ci/pipelines/${pipelineFile}.groovy")
     }
     currentBuild.description = "Operator action: ${params.OPERATOR_ACTION}"
     if (env.BRANCH_NAME == 'develop') {
