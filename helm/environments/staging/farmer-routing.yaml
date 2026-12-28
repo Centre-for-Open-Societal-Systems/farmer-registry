@@ -1,0 +1,22 @@
+registry:
+  staffUi:
+    istio:
+      virtualservice:
+        gateway: istio-system/staging
+  staffApi:
+    istio:
+      virtualservice:
+        gateway: istio-system/staging
+  partnerApi:
+    istio:
+      virtualservice:
+        gateway: istio-system/staging
+  beneApi:
+    istio:
+      virtualservice:
+        gateway: istio-system/staging
+  idgenerator:
+    idGenerator:
+      istio:
+        virtualservice:
+          gateway: istio-system/staging

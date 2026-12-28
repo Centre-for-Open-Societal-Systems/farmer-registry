@@ -226,7 +226,12 @@ def reference_env(suffix):
     if component is None:
         return {}
     values = load(Path(__file__).resolve().parents[2] / "helm/openg2p-farmer-registry/values.yaml")
-    name = "REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT"
+    prefix = {
+        "staff-portal-api": "REGISTRY_STAFF_PORTAL_API",
+        "partner-api": "REGISTRY_PARTNER_API",
+        "celery-worker": "REGISTRY_CELERY_WORKERS",
+    }[suffix]
+    name = f"{prefix}_APPLICATION_REFERENCE_FORMAT"
     return {name: values["registry"][component]["envVars"][name]}
 
 
@@ -410,6 +415,11 @@ def prepare(values, before, registry, tag, migrate_identity=False, environment="
     # Repair stale Master Data endpoints alongside the approved service binding.
     # Qualify the Commons service explicitly across namespace boundaries.
     merge(values, location_overlay(environment))
+    # The platform chart default is the internal gateway. Preserve the gateway
+    # already used by each public Registry route in present environments.
+    routing = Path(__file__).resolve().parents[2] / "helm/environments" / environment / "farmer-routing.yaml"
+    if routing.is_file():
+        merge(values, load(routing))
     merge(values, outgestion_overlay(environment))
     merge(values, object_store_overlay(environment))
     # An explicit workload endpoint takes precedence over global.s3ServiceName.
