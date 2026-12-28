@@ -126,8 +126,10 @@ def test_agristack_publishes_only_after_green_checks_and_never_enters_deploy_sta
         definition = pipeline.split("stage('" + stage + "')", 1)[1].split("steps {", 1)[0]
         assert "branch 'develop_agristack'" in definition
         assert "not { changeRequest() }" in definition
-    assert "agent any" in pipeline.split("stage('Package chart (Open Agri Stack)')", 1)[1].split("steps {", 1)[0]
-    assert "agent any" in pipeline.split("stage('Publish chart (Open Agri Stack)')", 1)[1].split("steps {", 1)[0]
+    assert "PUBLISH_OPEN_AGRI_STACK_CHART = 'false'" in pipeline
+    assert "env.PUBLISH_OPEN_AGRI_STACK_CHART == 'true'" in pipeline
+    assert "agent { label '!oan-ci-deploy' }" in pipeline.split("stage('Package chart (Open Agri Stack)')", 1)[1].split("steps {", 1)[0]
+    assert "agent { label '!oan-ci-deploy' }" in pipeline.split("stage('Publish chart (Open Agri Stack)')", 1)[1].split("steps {", 1)[0]
     for stage, following in (("Publish", "Package chart"), ("Package chart (Open Agri Stack)", "Checks green"),
                              ("Publish chart (Open Agri Stack)", "    post {")):
         body = pipeline.split("stage('" + stage + "')", 1)[1].split(f"stage('{following}')", 1)[0]
@@ -136,6 +138,10 @@ def test_agristack_publishes_only_after_green_checks_and_never_enters_deploy_sta
         assert "helm install" not in body and "helm upgrade" not in body
         assert "build job:" not in body
     assert "OAN_HELM_CHANNEL=agristack" in pipeline.split("stage('Publish chart (Open Agri Stack)')", 1)[1]
+    for stage in ("Package chart (Open Agri Stack)", "Publish chart (Open Agri Stack)"):
+        body = pipeline.split("stage('" + stage + "')", 1)[1].split("    post {", 1)[0]
+        assert 'docker build -t "oan-ci/validation:$IMAGE_TAG" ci/validation' in body
+        assert '"oan-ci/validation:$IMAGE_TAG" python ci/deploy/package_chart.py' in body
     build_workflow = (ROOT / ".github/workflows/build.yml").read_text()
     checks_workflow = (ROOT / ".github/workflows/checks.yml").read_text()
     assert "branches: [develop, develop_agristack, 'deploy/**']" in build_workflow
@@ -231,3 +237,11 @@ def test_the_chart_version_is_the_image_tag_of_init_yaml():
     for tag in ("0.0.0-develop.57" if version != "0.0.0" else "9.9.9-develop.57", "abcdef012345", version + "-develop"):
         with pytest.raises(ValueError):
             package.chart_version({"IMAGE_TAG": tag})
+
+
+def test_open_agri_stack_chart_omits_the_new_dev_values_overlay_annotation():
+    package = module("package_chart_annotations", "ci/deploy/package_chart.py")
+    source = {"SOURCE_COMMIT": COMMIT, "BRANCH_NAME": "develop_agristack"}
+    assert "oan.org/values-overlay" not in package.chart_annotations(source)
+    assert package.chart_annotations({**source, "BRANCH_NAME": "develop"})["oan.org/values-overlay"] == \
+        "environments/dev/values/farmer.yaml"

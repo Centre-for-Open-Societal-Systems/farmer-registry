@@ -22,6 +22,8 @@ pipeline {
         HELM_RELEASE = 'farmer-registry'
         HELM_NAMESPACE = 'farmer'
         KUBECONFIG_CREDENTIAL = 'farmer-dev-kubeconfig'
+        // Flip to true only after oan-helm accepts repository/agristack/ and its channel index workflow is on main.
+        PUBLISH_OPEN_AGRI_STACK_CHART = 'false'
         // GitHub App credential (username + installation token) with Contents and Pull requests write on this repository.
         // "Username with password" for the very last stage: a maintainer account with push access to oan-helm.
         OAN_HELM_FORK_CRED_ID = 'oan-helm-fork-token'
@@ -148,8 +150,12 @@ pipeline {
             }
         }
         stage('Package chart (Open Agri Stack)') {
-            when { beforeAgent true; allOf { branch 'develop_agristack'; not { changeRequest() } } }
-            agent any
+            when {
+                beforeAgent true
+                allOf { branch 'develop_agristack'; not { changeRequest() }; expression { env.PUBLISH_OPEN_AGRI_STACK_CHART == 'true' } }
+            }
+            // Build nodes have Docker; exclude the node reserved for server access.
+            agent { label '!oan-ci-deploy' }
             options { timeout(time: 15, unit: 'MINUTES') }
             steps {
                 checkout scm
@@ -158,7 +164,14 @@ pipeline {
                 script {
                     def subject = sh(returnStdout: true, script: 'git log -1 --pretty=%s').trim()
                     withEnv(["COMMIT_SUBJECT=${subject}"]) {
-                        sh 'python3 ci/deploy/package_chart.py package'
+                        sh '''
+                          set -eu
+                          docker build -t "oan-ci/validation:$IMAGE_TAG" ci/validation
+                          docker run --rm --user "$(id -u):$(id -g)" \
+                            -v "$PWD:/repo" -w /repo \
+                            -e IMAGE_TAG -e SOURCE_COMMIT -e ECR_REGISTRY -e BRANCH_NAME -e COMMIT_SUBJECT \
+                            "oan-ci/validation:$IMAGE_TAG" python ci/deploy/package_chart.py package
+                        '''
                     }
                 }
                 stash name: 'open-agri-stack-built-chart', includes: 'built-chart/**'
@@ -327,17 +340,27 @@ pipeline {
             }
         }
         stage('Publish chart (Open Agri Stack)') {
-            when { beforeAgent true; allOf { branch 'develop_agristack'; not { changeRequest() } } }
-            agent any
+            // Set PUBLISH_OPEN_AGRI_STACK_CHART=true after oan-helm's separate channel support is merged to main.
+            when {
+                beforeAgent true
+                allOf { branch 'develop_agristack'; not { changeRequest() }; expression { env.PUBLISH_OPEN_AGRI_STACK_CHART == 'true' } }
+            }
+            // Chart publication needs network access, but never runs on the deploy node.
+            agent { label '!oan-ci-deploy' }
             options { timeout(time: 15, unit: 'MINUTES') }
             steps {
                 checkout scm
                 sh 'rm -rf built-chart'
                 unstash 'open-agri-stack-built-chart'
                 withCredentials([usernamePassword(credentialsId: "${OAN_HELM_FORK_CRED_ID}", usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
-                    withEnv(['OAN_HELM_CHANNEL=agristack']) {
-                        sh 'python3 ci/deploy/package_chart.py publish'
-                    }
+                    sh '''
+                      set -eu
+                      docker build -t "oan-ci/validation:$IMAGE_TAG" ci/validation
+                      docker run --rm --user "$(id -u):$(id -g)" \
+                        -v "$PWD:/repo" -w /repo \
+                        -e GH_TOKEN -e OAN_HELM_CHANNEL=agristack \
+                        "oan-ci/validation:$IMAGE_TAG" python ci/deploy/package_chart.py publish
+                    '''
                 }
             }
         }
