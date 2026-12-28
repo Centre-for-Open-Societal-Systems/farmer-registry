@@ -166,11 +166,11 @@ pipeline {
                     withEnv(["COMMIT_SUBJECT=${subject}"]) {
                         sh '''
                           set -eu
-                          docker build -t "oan-ci/validation:$IMAGE_TAG" ci/validation
+                          docker build -t "oan-ci/chart-packaging:$IMAGE_TAG" ci/packaging
                           docker run --rm --user "$(id -u):$(id -g)" \
                             -v "$PWD:/repo" -w /repo \
-                            -e IMAGE_TAG -e SOURCE_COMMIT -e ECR_REGISTRY -e BRANCH_NAME -e COMMIT_SUBJECT \
-                            "oan-ci/validation:$IMAGE_TAG" python ci/deploy/package_chart.py package
+                            -e HOME=/tmp -e IMAGE_TAG -e SOURCE_COMMIT -e ECR_REGISTRY -e BRANCH_NAME -e COMMIT_SUBJECT \
+                            "oan-ci/chart-packaging:$IMAGE_TAG" python ci/deploy/package_chart.py package
                         '''
                     }
                 }
@@ -355,11 +355,11 @@ pipeline {
                 withCredentials([usernamePassword(credentialsId: "${OAN_HELM_FORK_CRED_ID}", usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
                     sh '''
                       set -eu
-                      docker build -t "oan-ci/validation:$IMAGE_TAG" ci/validation
+                      docker build -t "oan-ci/chart-packaging:$IMAGE_TAG" ci/packaging
                       docker run --rm --user "$(id -u):$(id -g)" \
                         -v "$PWD:/repo" -w /repo \
-                        -e GH_TOKEN -e OAN_HELM_CHANNEL=agristack \
-                        "oan-ci/validation:$IMAGE_TAG" python ci/deploy/package_chart.py publish
+                        -e HOME=/tmp -e GH_TOKEN \
+                        "oan-ci/chart-packaging:$IMAGE_TAG" python ci/deploy/package_chart.py publish
                     '''
                 }
             }

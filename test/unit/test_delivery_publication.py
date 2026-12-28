@@ -137,11 +137,17 @@ def test_agristack_publishes_only_after_green_checks_and_never_enters_deploy_sta
         assert "kubectl" not in body
         assert "helm install" not in body and "helm upgrade" not in body
         assert "build job:" not in body
-    assert "OAN_HELM_CHANNEL=agristack" in pipeline.split("stage('Publish chart (Open Agri Stack)')", 1)[1]
+    publish_chart = pipeline.split("stage('Publish chart (Open Agri Stack)')", 1)[1]
+    assert "OAN_HELM_CHANNEL" not in publish_chart
     for stage in ("Package chart (Open Agri Stack)", "Publish chart (Open Agri Stack)"):
         body = pipeline.split("stage('" + stage + "')", 1)[1].split("    post {", 1)[0]
-        assert 'docker build -t "oan-ci/validation:$IMAGE_TAG" ci/validation' in body
-        assert '"oan-ci/validation:$IMAGE_TAG" python ci/deploy/package_chart.py' in body
+        assert 'docker build -t "oan-ci/chart-packaging:$IMAGE_TAG" ci/packaging' in body
+        assert '"oan-ci/chart-packaging:$IMAGE_TAG" python ci/deploy/package_chart.py' in body
+        assert "-e HOME=/tmp" in body
+    packaging = (ROOT / "ci/packaging/Dockerfile").read_text()
+    assert "ARG HELM_VERSION=v3.16.4" in packaging and "sha256sum --check" in packaging
+    assert (ROOT / "ci/validation/Dockerfile").read_text() == \
+        "FROM python:3.12-slim\nCOPY requirements.txt /tmp/requirements.txt\nRUN pip install --no-cache-dir -r /tmp/requirements.txt\nENV PYTHONDONTWRITEBYTECODE=1\nWORKDIR /repo\n"
     build_workflow = (ROOT / ".github/workflows/build.yml").read_text()
     checks_workflow = (ROOT / ".github/workflows/checks.yml").read_text()
     assert "branches: [develop, develop_agristack, 'deploy/**']" in build_workflow

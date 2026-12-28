@@ -14,7 +14,7 @@ index, CHANGELOG.md and the per-chart rollback history from the annotations set 
 
 package needs IMAGE_TAG, SOURCE_COMMIT, ECR_REGISTRY, BRANCH_NAME and COMMIT_SUBJECT. publish needs
 GH_TOKEN with push access to oan-helm; DRY_RUN=1 publishes nothing. The develop_agristack stages invoke this script in
-the validation container, which supplies Helm without requiring it on a Jenkins agent.
+the small chart-packaging container, which supplies Helm without changing the shared validation image.
 
 Exit codes: 0 done (or already published by an earlier run of this commit), 1 failure, 3 no credential.
 """
