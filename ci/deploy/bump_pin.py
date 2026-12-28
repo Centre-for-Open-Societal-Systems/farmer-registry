@@ -98,7 +98,10 @@ def new_pin(commit, version=None, fetch=get):
     pin["version"] = version
     pin["sha256"] = digest
     if pin.get("archivePlatformVersion"):
-        pin["archivePlatformVersion"] = platform
+        if pin.get("platformVersion") == platform:
+            pin.pop("archivePlatformVersion", None)
+        else:
+            pin["archivePlatformVersion"] = platform
     else:
         pin["platformVersion"] = platform
     return pin
