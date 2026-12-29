@@ -64,3 +64,40 @@ class PartnerMessageCoordinatesNativeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIsNone(row.longitude)
                 else:
                     self.assertEqual((row.latitude, row.longitude), expected)
+
+    async def test_location_hierarchy_and_languages_save_and_read(self):
+        from openg2p_registry_core.services import G2PGeoHierarchyService
+        models = importlib.import_module("openg2p_registry_extensions.register_domain.models")
+        hierarchy = {"hierarchy": [
+            {"level_mnemonic": level, "level_value_mnemonic": name, "level_value_id": level + "-test"}
+            for level, name in (("region", "Oromia"), ("zone", "East Shewa"),
+                                ("woreda", "Ada"), ("kebele", "Dire 01"))]}
+        with patch.object(G2PGeoHierarchyService, "get_geo_hierarchy_sync", return_value=hierarchy):
+            async with self.fixture.sessions.begin() as session:
+                saved = await self.service.save_intake_form_submission_with_session(
+                    submission_id=None, section_id=self.fixture.section_id,
+                    section_payload=[{"latitude": 0, "longitude": 38.7469,
+                                      "language_spoken": "Amharic", "local_language": "Afaan Oromoo",
+                                      "geo_lowest_level_value_id": "kebele-test"}],
+                    section_register_id=self.fixture.farmer_id, form_id="form", register_id=self.fixture.farmer_id,
+                    created_by="tester", session=session)
+                row = (await session.execute(select(models.G2PIntakeFormFarmer).where(
+                    models.G2PIntakeFormFarmer.submission_id == saved.submission_id))).scalar_one()
+                record_id = row.internal_record_id
+                self.assertEqual(row.geo_code_hierarchy_json, hierarchy)
+                self.assertEqual((row.language_spoken, row.local_language), ("Amharic", "Afaan Oromoo"))
+                self.assertEqual((row.latitude, row.longitude), (0, 38.7469))
+
+                await self.service.save_intake_form_submission_with_session(
+                    submission_id=saved.submission_id, section_id=self.fixture.section_id,
+                    section_payload=[{"internal_record_id": record_id, "first_name": "Synthetic"}],
+                    section_register_id=self.fixture.farmer_id, form_id="form", register_id=self.fixture.farmer_id,
+                    created_by="tester", session=session)
+                submission_id = saved.submission_id
+        submission = await self.service.get_intake_form_submission(submission_id)
+        location = next(record for section in submission.section_payloads for record in section.records
+                        if section.section_register_id == self.fixture.farmer_id)
+        self.assertEqual(location["geo_code_hierarchy_json"], hierarchy)
+        self.assertEqual((location["language_spoken"], location["local_language"]),
+                         ("Amharic", "Afaan Oromoo"))
+        self.assertEqual((location["latitude"], location["longitude"]), (0, 38.7469))
