@@ -22,6 +22,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- Submit asks Master Data for the farmer's own location instead of the whole geography. That read took longer than the
+  three seconds it is given, and every form was refused with "Reference choices are unavailable". The log now says what
+  could not be read and why.
 - File imports no longer send the retired Farmer photo intake section.
 - Personal information displays “Has a personal phone” as a read-only value derived from the phone rows; staff answer it once on each phone row.
 - ODK and file import store the farmer's location hierarchy as an object, and search responses safely omit legacy text values.

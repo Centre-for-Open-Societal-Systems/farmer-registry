@@ -108,9 +108,6 @@ class FakeMasterData:
             for value in values.values
         ]}
 
-    async def _load_geo_index(self):
-        return {unit: {"level": "kebele"} for unit in self.units}
-
 
 @contextmanager
 def master_data_places(derivations, places):

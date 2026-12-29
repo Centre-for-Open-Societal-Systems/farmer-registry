@@ -130,11 +130,11 @@ def fin_problem(record: dict, say) -> str | None:
 def location_problem(record: dict, say, known: set[str] | None) -> str | None:
     """The kebele id (the lowest level the form picked) that Master Data does not know.
 
-    `known` is the set of Master Data location ids, or None when it could not
-    be read.
+    `known` is the set of the records' location ids that Master Data has in use, or
+    None when it could not be read.
     """
     value = record.get("geo_lowest_level_value_id")
-    if _blank(value) or not known:
+    if _blank(value) or known is None:
         return None
     if str(value).strip() in known:
         return None
@@ -162,7 +162,8 @@ def _is_down() -> bool:
 def _mark_down(what: str, error) -> None:
     global _down_until
     _down_until = time.monotonic() + DOWN_SECONDS
-    _logger.warning("%s skipped: Master Data could not be read in time (%s)", what, error or "timeout")
+    _logger.warning("%s skipped: Master Data could not be read (%s: %s)", what, type(error).__name__,
+                    str(error) or f"no answer within {READ_SECONDS:g} seconds")
 
 
 PAGE_SIZE = 1000
@@ -209,27 +210,23 @@ async def master_data_lists(attributes) -> dict[str, dict[str, str]]:
         try:
             await asyncio.wait_for(_fetch_lists(attributes, now), READ_SECONDS)
         except Exception as error:  # includes the timeout
-            _mark_down("Choice check", error)
+            unread = [a for a in attributes if a not in _cache or now >= _cache[a][0]]
+            _mark_down(f"Choice check of {', '.join(unread)}", error)
     return {a: _cache[a][1] for a in attributes if a in _cache and now < _cache[a][0]}
 
 
-async def known_location_ids() -> set[str] | None:
-    """Every location id Master Data holds, or None when it cannot be read."""
+async def known_location_ids(location_ids: set[str]) -> set[str] | None:
+    """Those of the location ids that Master Data has in use, or None when it cannot be read.
+    Each is read on its own: the whole geography is over twenty pages, more than a read may take."""
     if _is_down():
         return None
+    ids = sorted(location_ids)
     try:
-        index = await asyncio.wait_for(_client()._load_geo_index(), READ_SECONDS)
+        chains = await asyncio.wait_for(asyncio.gather(*map(_client().geo_unit, ids)), READ_SECONDS)
     except Exception as error:
-        _mark_down("Location check", error)
+        _mark_down(f"Location check of {', '.join(ids)}", error)
         return None
-    # Core's index maps each location id to its unit. Anything else, empty, or with
-    # one entry that is not an id and a unit, is not a geography to check against.
-    if (not isinstance(index, dict) or not index
-            or not all(isinstance(unit, str) and unit.strip() and isinstance(entry, dict)
-                       for unit, entry in index.items())):
-        _logger.warning("Location check: Master Data gave no usable geography; left unchecked")
-        return None
-    return set(index)
+    return {unit_id for unit_id, chain in zip(ids, chains) if chain is not None and chain.active}
 
 
 def _wanted(records: list[dict], choices: dict) -> set[str]:
@@ -242,7 +239,9 @@ async def _read_master_data(records: list[dict], register: str):
     wanted = _wanted(records, CHOICES_BY_REGISTER.get(register, {}))
     lists = await master_data_lists(sorted(wanted)) if wanted else {}
     locate = register == "Farmer" and any(not _blank(record.get("geo_lowest_level_value_id")) for record in records)
-    known = await known_location_ids() if locate else None
+    locations = {str(record["geo_lowest_level_value_id"]).strip() for record in records
+                 if not _blank(record.get("geo_lowest_level_value_id"))} if locate else set()
+    known = await known_location_ids(locations) if locate else None
     unchecked = any(name not in lists for name in wanted) or (locate and known is None)
     return lists, locate, known, unchecked
 

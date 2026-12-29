@@ -10,21 +10,15 @@ from openg2p_registry_farmer_extension.register_domain.services import coded_val
 
 
 class _Platform:
-    version, geo_reads = 1, 0
+    geo_reads = 0
 
     async def list_values(self, list_code):
         if list_code != "GENDER":
             raise MasterDataNotFound("G2P-CAT-404", list_code)
         return ListSnapshot("GENDER", "GENDER", 1, ({"value_code": "MALE", "display": "Male"},))
 
-    async def geo_version(self):
-        return self.version
-
-    async def geo_units(self, version=None):
-        self.geo_reads += 1
-        return [{"unit_id": "ET"}, {"unit_id": "ET14"}]
-
     async def geo_unit(self, unit_id):
+        self.geo_reads += 1
         if unit_id != "ET14":
             return None
         return GeoChain(1, (GeoUnitView("ET", "Ethiopia", "0", "COUNTRY", None),
@@ -35,7 +29,6 @@ class _Platform:
 def platform(monkeypatch):
     client = _Platform()
     monkeypatch.setattr(master_data, "_platform_client", lambda: client)
-    monkeypatch.setattr(master_data, "_geo_index", None)
     monkeypatch.setattr(coded_values, "_cache", {})
     monkeypatch.setattr(coded_values, "_down_until", 0.0)
     return client
@@ -45,13 +38,9 @@ def test_a_list_is_read_and_an_unknown_one_does_not_mark_master_data_down(platfo
     assert asyncio.run(coded_values.master_data_lists(["NO_SUCH_LIST", "GENDER"])) == {"GENDER": {"MALE": "Male"}}
 
 
-def test_the_location_ids_are_read_once_per_geography_version(platform):
-    assert asyncio.run(coded_values.known_location_ids()) == {"ET", "ET14"}
-    asyncio.run(coded_values.known_location_ids())
+def test_only_the_stored_location_ids_are_read(platform):
+    assert asyncio.run(coded_values.known_location_ids({"ET14"})) == {"ET14"}
     assert platform.geo_reads == 1
-    platform.version = 2
-    asyncio.run(coded_values.known_location_ids())
-    assert platform.geo_reads == 2
 
 
 def test_the_hierarchy_is_top_level_first(platform):

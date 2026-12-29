@@ -69,7 +69,7 @@ def test_native_empty_lists_get_actionable_service_message(monkeypatch):
     assert error.value.message == MDS_UNAVAILABLE
 
 
-def test_native_transport_failure_gets_actionable_service_message(monkeypatch):
+def test_native_transport_failure_gets_actionable_service_message(monkeypatch, caplog):
     messages(monkeypatch)
 
     class Unreachable(NativeValidatorWithFixtureLists):
@@ -83,6 +83,7 @@ def test_native_transport_failure_gets_actionable_service_message(monkeypatch):
             )
         )
     assert error.value.message == MDS_UNAVAILABLE
+    assert "ConnectError('transport detail')" in caplog.text
 
 
 def test_wrapper_does_not_override_native_enablement_or_loading():
