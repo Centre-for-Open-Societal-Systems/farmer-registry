@@ -397,7 +397,7 @@ class PipelineWiringTests(unittest.TestCase):
         self.text = (ROOT / "ci/pipelines/dev.groovy").read_text()
 
     def stage(self):
-        return self.text.split("stage('Publish chart')", 1)[1].split("\n    post {", 1)[0]
+        return self.text.split("stage('Publish chart')", 1)[1].split("stage('Publish chart (Open Agri Stack)')", 1)[0]
 
     def test_the_image_pull_request_is_the_last_stage_after_deploy_and_pin(self):
         order = [self.text.index("stage('%s')" % n) for n in

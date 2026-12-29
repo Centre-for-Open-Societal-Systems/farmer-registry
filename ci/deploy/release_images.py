@@ -148,6 +148,7 @@ def rewrite_values(text, registry_tags, repositories=None):
             repo = lines[_find(lines, r" {6}repository: \S+", image + 1, image_end)].split(": ", 1)[1].strip()
             host, _, name = repositories[section].partition("/")
             if repo != repositories[section] and not (
+                    image_names.is_repository(repo, components[section]) or
                     repo.startswith(host + "/") and image_names.is_repository(repo[len(host) + 1:], components[section])):
                 raise ValueError("%s image repository is %s, expected %s" % (section, repo, repositories[section]))
             _set_value(lines, image + 1, image_end, "repository", repositories[section], 6)

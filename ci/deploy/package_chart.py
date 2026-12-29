@@ -13,7 +13,8 @@ packaged copy only. oan-helm's publisher (scripts/ci/publish_chart.py) adds the 
 index, CHANGELOG.md and the per-chart rollback history from the annotations set here.
 
 package needs IMAGE_TAG, SOURCE_COMMIT, ECR_REGISTRY, BRANCH_NAME and COMMIT_SUBJECT. publish needs
-GH_TOKEN with push access to oan-helm; DRY_RUN=1 publishes nothing. Standard library only: it runs on the Jenkins agent.
+GH_TOKEN with push access to oan-helm; DRY_RUN=1 publishes nothing. The develop_agristack stages invoke this script in
+the small chart-packaging container, which supplies Helm without changing the shared validation image.
 
 Exit codes: 0 done (or already published by an earlier run of this commit), 1 failure, 3 no credential.
 """
@@ -67,6 +68,19 @@ def chart_version(env):
     return version
 
 
+def chart_annotations(env):
+    notes = {
+        "oan.org/source-repository": "Centre-for-Open-Societal-Systems/farmer-registry",
+        "oan.org/source-commit": env["SOURCE_COMMIT"],
+        "oan.org/source-subject": env.get("COMMIT_SUBJECT", "")[:200],
+        "oan.org/release-name": "farmer-registry",
+        "oan.org/release-namespace": "farmer",
+    }
+    if env.get("BRANCH_NAME") != "develop_agristack":
+        notes["oan.org/values-overlay"] = "environments/dev/values/farmer.yaml"
+    return notes
+
+
 def package(env, version, work):
     source = ROOT / "helm" / CHART
     chart = work / "chart" / CHART
@@ -78,14 +92,7 @@ def package(env, version, work):
         values.read_text(encoding="utf-8"), release_images.wanted(env["IMAGE_TAG"], digests),
         release_images.expected_repositories(env["ECR_REGISTRY"])), encoding="utf-8")
     metadata = chart / "Chart.yaml"
-    metadata.write_text(annotate(metadata.read_text(encoding="utf-8"), {
-        "oan.org/source-repository": "Centre-for-Open-Societal-Systems/farmer-registry",
-        "oan.org/source-commit": env["SOURCE_COMMIT"],
-        "oan.org/source-subject": env.get("COMMIT_SUBJECT", "")[:200],
-        "oan.org/release-name": "farmer-registry",
-        "oan.org/release-namespace": "farmer",
-        "oan.org/values-overlay": "environments/dev/values/farmer.yaml",
-    }), encoding="utf-8")
+    metadata.write_text(annotate(metadata.read_text(encoding="utf-8"), chart_annotations(env)), encoding="utf-8")
     run(["helm", "repo", "add", "--force-update", "openg2p", "https://openg2p.github.io/openg2p-helm"])
     run(["helm", "dependency", "build", str(chart)])
     run(["helm", "package", str(chart), "--version", version, "--destination", str(OUTPUT)])

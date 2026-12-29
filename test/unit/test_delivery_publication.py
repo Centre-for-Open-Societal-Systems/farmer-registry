@@ -116,6 +116,50 @@ def test_every_cluster_or_optional_stage_runs_for_develop_only():
     assert "RESET_ACTION" not in pipeline
 
 
+def test_agristack_publishes_only_after_green_checks_and_never_enters_deploy_stages():
+    pipeline = (ROOT / "ci/pipelines/dev.groovy").read_text()
+    checks = pipeline.split("stage('Checks green (Open Agri Stack)')", 1)[1].split("stage('Publish')", 1)[0]
+    assert "branch 'develop_agristack'" in checks and "not { changeRequest() }" in checks
+    assert "REQUIRE_DEVELOP_CHECKS=1" in checks
+    assert pipeline.index("stage('Checks green (Open Agri Stack)')") < pipeline.index("stage('Publish')")
+    for stage in ("Publish", "Package chart (Open Agri Stack)", "Publish chart (Open Agri Stack)"):
+        definition = pipeline.split("stage('" + stage + "')", 1)[1].split("steps {", 1)[0]
+        assert "branch 'develop_agristack'" in definition
+        assert "not { changeRequest() }" in definition
+    assert "PUBLISH_OPEN_AGRI_STACK_CHART = 'false'" in pipeline
+    assert "env.PUBLISH_OPEN_AGRI_STACK_CHART == 'true'" in pipeline
+    assert "agent { label '!oan-ci-deploy && !ati-prod-deploy' }" in pipeline.split("stage('Package chart (Open Agri Stack)')", 1)[1].split("steps {", 1)[0]
+    assert "agent { label '!oan-ci-deploy && !ati-prod-deploy' }" in pipeline.split("stage('Publish chart (Open Agri Stack)')", 1)[1].split("steps {", 1)[0]
+    for stage, following in (("Publish", "Package chart"), ("Package chart (Open Agri Stack)", "Checks green"),
+                             ("Publish chart (Open Agri Stack)", "    post {")):
+        body = pipeline.split("stage('" + stage + "')", 1)[1].split(f"stage('{following}')", 1)[0]
+        assert "KUBECONFIG" not in body
+        assert "kubectl" not in body
+        assert "helm install" not in body and "helm upgrade" not in body
+        assert "build job:" not in body
+    publish_chart = pipeline.split("stage('Publish chart (Open Agri Stack)')", 1)[1]
+    assert "OAN_HELM_CHANNEL" not in publish_chart
+    for stage in ("Package chart (Open Agri Stack)", "Publish chart (Open Agri Stack)"):
+        body = pipeline.split("stage('" + stage + "')", 1)[1].split("    post {", 1)[0]
+        assert 'docker build -t "oan-ci/chart-packaging:$IMAGE_TAG" ci/packaging' in body
+        assert '"oan-ci/chart-packaging:$IMAGE_TAG" python ci/deploy/package_chart.py' in body
+        assert "-e HOME=/tmp" in body
+    packaging = (ROOT / "ci/packaging/Dockerfile").read_text()
+    assert "ARG HELM_VERSION=v3.16.4" in packaging and "sha256sum --check" in packaging
+    assert (ROOT / "ci/validation/Dockerfile").read_text() == \
+        "FROM python:3.12-slim\nCOPY requirements.txt /tmp/requirements.txt\nRUN pip install --no-cache-dir -r /tmp/requirements.txt\nENV PYTHONDONTWRITEBYTECODE=1\nWORKDIR /repo\n"
+    build_workflow = (ROOT / ".github/workflows/build.yml").read_text()
+    checks_workflow = (ROOT / ".github/workflows/checks.yml").read_text()
+    assert "branches: [develop, develop_agristack, 'deploy/**']" in build_workflow
+    assert 'branches: ["**", "!dependabot/**"]' in checks_workflow
+    for stage in ("Checks green", "Deploy (package)", "Deploy (registry)", "Build (services)", "Deploy (services)"):
+        definition = pipeline.split("stage('" + stage + "')", 1)[1].split("steps {", 1)[0]
+        assert "branch 'develop_agristack'" not in definition
+    assert "KUBECONFIG_CREDENTIAL" not in pipeline.split("stage('Publish')", 1)[1].split("stage('Checks green')", 1)[0]
+    connector = (ROOT / "ci/deploy/connector-staging.sh").read_text()
+    assert "PROMOTION_TAG_PATTERN='^[0-9]+\\.[0-9]+\\.[0-9]+-(rc|staging|agristack)\\.[0-9]+$'" in connector
+
+
 def test_develop_registers_delivery_choice_without_requiring_a_parameter_value():
     pipeline = (ROOT / "ci/pipelines/dev.groovy").read_text()
     setup = pipeline.split("pipeline {", 1)[0]
@@ -199,3 +243,11 @@ def test_the_chart_version_is_the_image_tag_of_init_yaml():
     for tag in ("0.0.0-develop.57" if version != "0.0.0" else "9.9.9-develop.57", "abcdef012345", version + "-develop"):
         with pytest.raises(ValueError):
             package.chart_version({"IMAGE_TAG": tag})
+
+
+def test_open_agri_stack_chart_omits_the_new_dev_values_overlay_annotation():
+    package = module("package_chart_annotations", "ci/deploy/package_chart.py")
+    source = {"SOURCE_COMMIT": COMMIT, "BRANCH_NAME": "develop_agristack"}
+    assert "oan.org/values-overlay" not in package.chart_annotations(source)
+    assert package.chart_annotations({**source, "BRANCH_NAME": "develop"})["oan.org/values-overlay"] == \
+        "environments/dev/values/farmer.yaml"
