@@ -1,0 +1,66 @@
+"""PostgreSQL acceptance for rendered DCI coordinates through native intake save."""
+import importlib
+import json
+import os
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from uuid import uuid4
+
+from jinja2 import Environment
+from sqlalchemy import select
+
+
+@unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires isolated PostgreSQL")
+class PartnerMessageCoordinatesNativeTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
+        await self.fixture.asyncSetUp()
+        from openg2p_fastapi_common.context import dbengine
+        from openg2p_registry_core.models import G2PIntakeFormDefinition, G2PIntakeFormUITab, G2PIntakeFormUITabSection
+        from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
+        self.service = G2PIntakeFormDataService.get_component() or G2PIntakeFormDataService()
+        self.previous_engine = dbengine.get()
+        dbengine.set(self.fixture.engine)
+        # The default reference can repeat for drafts saved in the same second.
+        references = patch("openg2p_registry_core.helpers.application_reference_generator.generate_application_reference",
+                           side_effect=lambda now=None: "TEST-" + uuid4().hex[:12].upper())
+        references.start()
+        self.addCleanup(references.stop)
+        async with self.fixture.sessions.begin() as session:
+            session.add_all([
+                G2PIntakeFormDefinition(form_id="form", register_id=self.fixture.farmer_id, form_mnemonic="synthetic",
+                                        number_of_verifications=0, used_only_in_ingestion_pipeline=False),
+                G2PIntakeFormUITab(tab_id="tab", form_id="form", tab_label="Synthetic", tab_order=1)])
+            await session.flush()
+            session.add(G2PIntakeFormUITabSection(tab_section_id="b1", tab_id="tab",
+                                                  section_id=self.fixture.section_id, section_order=1))
+
+    async def asyncTearDown(self):
+        from openg2p_fastapi_common.context import dbengine
+        dbengine.set(self.previous_engine)
+        await self.fixture.asyncTearDown()
+
+    async def test_rendered_partner_coordinates_save(self):
+        models = importlib.import_module("openg2p_registry_extensions.register_domain.models")
+        template_path = Path(__file__).resolve().parents[1] / "src/openg2p_registry_farmer_extension/templates/dci_to_openg2p_farmer.json.j2"
+        template = Environment().from_string(template_path.read_text(encoding="utf-8"))
+        cases = [({}, None), ({"latitude": None, "longitude": None}, None),
+                 ({"latitude": 9.01, "longitude": 38.74}, (9.01, 38.74)),
+                 ({"latitude": "9.01", "longitude": "38.74"}, (9.01, 38.74)),
+                 ({"latitude": 0, "longitude": 0}, (0, 0))]
+        for geo, expected in cases:
+            expanded = {"farm_details": [{"place": {"geo": geo}}]} if geo else {}
+            rendered = json.loads(template.render(expanded=expanded))["farmer_location"]
+            async with self.fixture.sessions.begin() as session:
+                saved = await self.service.save_intake_form_submission_with_session(
+                    submission_id=None, section_id=self.fixture.section_id, section_payload=rendered,
+                    section_register_id=self.fixture.farmer_id, form_id="form", register_id=self.fixture.farmer_id,
+                    created_by="tester", session=session)
+                row = (await session.execute(select(models.G2PIntakeFormFarmer).where(
+                    models.G2PIntakeFormFarmer.submission_id == saved.submission_id))).scalar_one()
+                if expected is None:
+                    self.assertIsNone(row.latitude)
+                    self.assertIsNone(row.longitude)
+                else:
+                    self.assertEqual((row.latitude, row.longitude), expected)
