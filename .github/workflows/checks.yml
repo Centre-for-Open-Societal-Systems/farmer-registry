@@ -27,7 +27,9 @@ jobs:
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
         run: |
           python ci/guards/check_extension_python.py "$PR_BASE" "$PR_HEAD"
-      - run: pip install -r ci/validation/requirements.txt ruff==0.17.2
+      - run: pip install -r ci/validation/requirements.txt ruff==0.17.2 pytest==8.4.2
+      - name: Farmer extension CI runner tests
+        run: python -m unittest discover -s ci/validation -p 'test_check_extension_tests.py' -v
       - name: Source syntax and inherited delivery boundaries
         run: |
           python -m ruff check .
@@ -41,7 +43,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Extension signature and Node name-rule checks
+      - name: Real ODK signature client against PM contract simulation
         env:
           PYTHONPATH: farmer-extension/src
           OAN_ODK_PM_SIMULATION_URL: http://127.0.0.1:49216/pm
@@ -55,11 +57,38 @@ jobs:
             if curl --fail --silent http://127.0.0.1:49216/pm/health >/dev/null; then break; fi
             sleep 1
           done
-          python -m pytest -q -p no:cacheprovider farmer-extension/tests/test_partner_signature_http.py farmer-extension/tests/test_name_rules.py test/unit/test_reporting_geography.py test/unit/test_sample_approver_password.py test/unit/test_sample_sections_in_seed.py test/unit/test_sample_required_fields.py
+          python -m pytest -q -p no:cacheprovider farmer-extension/tests/test_partner_signature_http.py --junitxml="$RUNNER_TEMP/signature-tests.xml"
+          python - "$RUNNER_TEMP/signature-tests.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          skipped = [case.get("name", "") for case in root.iter("testcase") if case.find("skipped") is not None]
+          assert not skipped, f"Signature tests skipped: {skipped}"
+          assert sum(int(suite.get("tests", "0")) for suite in root.iter("testsuite")) > 0
+          PY
+          python -m pytest -q -p no:cacheprovider farmer-extension/tests/test_name_rules.py --junitxml="$RUNNER_TEMP/name-rule-tests.xml"
+          python - "$RUNNER_TEMP/name-rule-tests.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          skipped = [case.get("name", "") for case in root.iter("testcase") if case.find("skipped") is not None]
+          assert not skipped, f"Node name-rule tests skipped: {skipped}"
+          assert sum(int(suite.get("tests", "0")) for suite in root.iter("testsuite")) > 0
+          PY
+          python -m pytest -q -p no:cacheprovider test/unit/test_reporting_geography.py test/unit/test_sample_approver_password.py test/unit/test_sample_sections_in_seed.py test/unit/test_sample_required_fields.py
       - name: Platform AWE settings tests
         run: |
           docker build -f ci/refactor/profile-tests.Dockerfile -t farmer-registry-profile-tests .
-          docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" -w /repo/farmer-extension -e PYTHONPATH=/repo/farmer-extension/src farmer-registry-profile-tests -m pytest -q -p no:cacheprovider tests/test_awe_process_settings.py tests/test_dci_photo_search.py tests/test_farmer_notice_publish.py
+          mkdir -p "$RUNNER_TEMP/farmer-profile-tests"
+          docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/farmer-profile-tests:/reports" -w /repo/farmer-extension -e PYTHONPATH=/repo/farmer-extension/src farmer-registry-profile-tests -m pytest -q -p no:cacheprovider --junitxml=/reports/platform-tests.xml tests/test_awe_process_settings.py tests/test_dci_photo_search.py tests/test_farmer_notice_publish.py
+          python - "$RUNNER_TEMP/farmer-profile-tests/platform-tests.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          skipped = [case.get("name", "") for case in root.iter("testcase") if case.find("skipped") is not None]
+          assert not skipped, f"Platform profile tests skipped: {skipped}"
+          assert sum(int(suite.get("tests", "0")) for suite in root.iter("testsuite")) > 0
+          PY
 
 
   chart:

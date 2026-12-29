@@ -15,18 +15,20 @@ ROOT = Path(__file__).resolve().parents[2]
 TESTS = ROOT / "farmer-extension" / "tests"
 TIMEOUT = 600
 EXPECTED_SKIPS = {
-    "test_awe_process_settings::test_process_settings_prefixes_reach_awe_helper":
+    "test_awe_process_settings": "Platform AWE settings tests",
+    "test_dci_photo_search": "Platform AWE settings tests",
+    "test_farmer_notice_publish::test_the_platform_s_publish_job_completes_for_a_held_and_a_sent_notice":
         "Platform AWE settings tests",
     **{f"test_partner_signature_http::test_real_http_signature_boundary[{case}]":
        "Real ODK signature client against PM contract simulation"
        for case in ("valid", "wrong-signing-key", "unsigned", "tampered", "wrong-message",
                     "wrong-issuer", "expired", "wrong-partner-key", "pm-unavailable")},
     "test_name_rules::test_javascript_gives_the_same_results[]":
-        "Extension signature and Node name-rule checks",
+        "Real ODK signature client against PM contract simulation",
     "test_name_rules::test_javascript_gives_the_same_results[u]":
-        "Extension signature and Node name-rule checks",
+        "Real ODK signature client against PM contract simulation",
     "test_name_rules::test_every_character_agrees_between_python_and_javascript":
-        "Extension signature and Node name-rule checks",
+        "Real ODK signature client against PM contract simulation",
 }
 
 
@@ -46,8 +48,10 @@ def skipped_cases(report: Path) -> list[tuple[str, str]]:
     for case in root.iter("testcase"):
         skipped = case.find("skipped")
         if skipped is not None:
-            classname = case.get("classname", "").rsplit(".", 1)[-1]
-            cases.append((f"{classname}::{case.get('name', '')}", skipped.get("message", "")))
+            classname = case.get("classname", "").removeprefix("tests.")
+            name = case.get("name", "")
+            nodeid = f"{classname}::{name}" if classname else name.removeprefix("tests.")
+            cases.append((nodeid, skipped.get("message") or skipped.text or ""))
     return cases
 
 
@@ -70,10 +74,6 @@ def output(result, password: str = "") -> str:
 def check_result(result, label: str, password: str = "") -> None:
     if result.returncode:
         raise RuntimeError(f"{label} failed ({result.returncode}):\n{output(result, password)}")
-
-
-def pytest_args(report_path: str, targets: list[str]) -> list[str]:
-    return ["-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={report_path}", *targets]
 
 
 def check_suite_skips(cases: list[tuple[str, str]], db_stems: set[str]) -> None:
@@ -99,41 +99,71 @@ def check_database_report(report: Path, filename: str) -> None:
         raise RuntimeError(f"No database tests ran in {filename}")
 
 
+def print_pytest_last_line(label: str, result) -> None:
+    lines = [line for line in (result.stdout or "").splitlines() if line.strip()]
+    print(f"{label}: {lines[-1] if lines else '[pytest produced no stdout]'}")
+
+
+def cleanup_owned(docker, owner: str, network: str, network_created: bool) -> None:
+    try:
+        listed = docker(["ps", "--all", "--quiet", "--filter", f"label=ci.farmer.owner={owner}"])
+        if listed.returncode:
+            print(f"Could not list owned containers: {output(listed)}", file=sys.stderr)
+        elif listed.stdout.strip():
+            removed = docker(["rm", "--force", *listed.stdout.split()])
+            if removed.returncode:
+                print(f"Could not remove owned containers: {output(removed)}", file=sys.stderr)
+    except Exception as error:
+        print(f"Could not remove owned containers: {error}", file=sys.stderr)
+    if network_created:
+        try:
+            removed = docker(["network", "rm", network])
+            if removed.returncode:
+                print(f"Could not remove owned network {network}: {output(removed)}", file=sys.stderr)
+        except Exception as error:
+            print(f"Could not remove owned network {network}: {error}", file=sys.stderr)
+
+
 def run(image: str, docker=invoke) -> None:
     files = database_test_files()
     if not files:
         raise RuntimeError("No Farmer extension tests use FARMER_TEST_DATABASE_URL or NativeDbFixture")
     db_stem = {path.stem for path in files}
+    suffix = uuid.uuid4().hex
+    owner = suffix
+    network = f"farmer-test-net-{suffix}"
+    network_created = False
+    password = ""
+    database = ""
+    database_started = False
 
-    with tempfile.TemporaryDirectory(prefix="farmer-extension-tests-") as report_dir:
-        reports = Path(report_dir)
-        suite_report = reports / "suite.xml"
-        suite_args = ["run", "--rm", "-v", f"{ROOT}:/repo:ro", "-v", f"{reports}:/reports",
-                      "-w", "/repo/farmer-extension", "-e", "PYTHONPATH=/repo/farmer-extension/tests",
-                      "--entrypoint", "sh", image, "-euc",
-                      "pip install --quiet pytest==8.4.2 openpyxl==3.1.5 shapely==2.1.2 pyproj==3.7.2 && "
-                      "python -m pytest -q -p no:cacheprovider --junitxml=/reports/suite.xml tests"]
-        suite_result = docker(suite_args)
-        if suite_report.exists():
-            check_suite_skips(skipped_cases(suite_report), db_stem)
-        check_result(suite_result, "Farmer extension suite")
-        if not suite_report.exists():
-            raise RuntimeError("Farmer extension suite did not write its JUnit report")
+    try:
+        with tempfile.TemporaryDirectory(prefix="farmer-extension-tests-") as report_dir:
+            reports = Path(report_dir)
+            suite_report = reports / "suite.xml"
+            suite_args = ["run", "--rm", "--label", f"ci.farmer.owner={owner}",
+                          "-v", f"{ROOT}:/repo:ro", "-v", f"{reports}:/reports",
+                          "-w", "/repo/farmer-extension", "-e", "PYTHONPATH=/repo/farmer-extension/tests",
+                          "--entrypoint", "sh", image, "-euc",
+                          "pip install --quiet pytest==8.4.2 openpyxl==3.1.5 shapely==2.1.2 pyproj==3.7.2 && "
+                          "python -m pytest -q -p no:cacheprovider --junitxml=/reports/suite.xml tests"]
+            suite_result = docker(suite_args)
+            print_pytest_last_line("Farmer extension suite", suite_result)
+            if suite_report.exists():
+                check_suite_skips(skipped_cases(suite_report), db_stem)
+            check_result(suite_result, "Farmer extension suite")
+            if not suite_report.exists():
+                raise RuntimeError("Farmer extension suite did not write its JUnit report")
 
-        password = secrets.token_hex(24)
-        suffix = uuid.uuid4().hex
-        network = f"farmer-test-net-{suffix}"
-        database = f"farmer-test-pg-{suffix}"
-        network_created = False
-        database_created = False
-        try:
+            password = secrets.token_hex(24)
+            database = f"farmer-test-pg-{suffix}"
             network_created = True
-            check_result(docker(["network", "create", "--label", f"owner={suffix}", network]),
+            check_result(docker(["network", "create", "--label", f"ci.farmer.owner={owner}", network]),
                          "create disposable PostgreSQL network")
             env = dict(os.environ, POSTGRES_PASSWORD=password)
-            database_created = True
+            database_started = True
             check_result(docker(["run", "-d", "--name", database, "--network", network,
-                                 "--network-alias", "farmer-test-db", "--label", f"owner={suffix}",
+                                 "--network-alias", "farmer-test-db", "--label", f"ci.farmer.owner={owner}",
                                  "--env", "POSTGRES_PASSWORD", "postgres:15-alpine"], env=env),
                          "start disposable PostgreSQL", password)
             ready_env = dict(os.environ, PGPASSWORD=password)
@@ -155,7 +185,8 @@ def run(image: str, docker=invoke) -> None:
                 check_result(create, f"create database for {path.name}", password)
                 url = f"postgresql+asyncpg://postgres:{password}@farmer-test-db:5432/{db_name}"
                 report = f"/reports/database-{index}.xml"
-                args = ["run", "--rm", "--network", network, "-v", f"{ROOT}:/repo:ro",
+                args = ["run", "--rm", "--label", f"ci.farmer.owner={owner}",
+                        "--network", network, "-v", f"{ROOT}:/repo:ro",
                         "-v", f"{reports}:/reports", "-w", "/repo/farmer-extension",
                         "-e", "PYTHONPATH=/repo/farmer-extension/tests", "-e", "FARMER_TEST_DATABASE_URL",
                         "--entrypoint", "sh", image, "-euc",
@@ -163,31 +194,24 @@ def run(image: str, docker=invoke) -> None:
                         f"python -m pytest -q -p no:cacheprovider --junitxml={report} tests/{path.name}"]
                 db_env = dict(os.environ, FARMER_TEST_DATABASE_URL=url)
                 result = docker(args, env=db_env)
+                print_pytest_last_line(f"Database tests {path.name}", result)
                 report_path = reports / f"database-{index}.xml"
                 if report_path.exists():
                     check_database_report(report_path, path.name)
                 check_result(result, f"database tests in {path.name}", password)
                 if not report_path.exists():
                     raise RuntimeError(f"Database tests in {path.name} did not write a JUnit report")
-        except Exception as error:
-            if database_created:
-                try:
-                    logs = docker(["logs", database])
-                    tail = "\n".join(output(logs, password).splitlines()[-30:])
-                    print(f"Disposable PostgreSQL log tail:\n{tail}", file=sys.stderr)
-                except Exception as log_error:
-                    print(f"Could not read disposable PostgreSQL logs: {log_error}", file=sys.stderr)
-            raise error
-        finally:
-            for resource, args in ((database_created, ["rm", "--force", database]),
-                                   (network_created, ["network", "rm", network])):
-                if resource:
-                    try:
-                        cleanup = docker(args)
-                        if cleanup.returncode:
-                            print(f"Cleanup failed for owned resource {args[-1]}: {output(cleanup, password)}", file=sys.stderr)
-                    except Exception as error:
-                        print(f"Cleanup failed for owned resource {args[-1]}: {error}", file=sys.stderr)
+    except Exception:
+        if database_started:
+            try:
+                logs = docker(["logs", database])
+                tail = "\n".join(output(logs, password).splitlines()[-30:])
+                print(f"Disposable PostgreSQL log tail:\n{tail}", file=sys.stderr)
+            except Exception as error:
+                print(f"Could not read disposable PostgreSQL logs: {error}", file=sys.stderr)
+        raise
+    finally:
+        cleanup_owned(docker, owner, network, network_created)
 
 
 if __name__ == "__main__":
