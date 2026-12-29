@@ -69,13 +69,13 @@ class PartnerMessageCoordinatesNativeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual((row.latitude, row.longitude), expected)
 
     async def test_location_hierarchy_and_languages_save_and_read(self):
-        from openg2p_registry_core.services import G2PGeoHierarchyService
         models = importlib.import_module("openg2p_registry_extensions.register_domain.models")
         hierarchy = {"hierarchy": [
             {"level_mnemonic": level, "level_value_mnemonic": name, "level_value_id": level + "-test"}
             for level, name in (("region", "Oromia"), ("zone", "East Shewa"),
                                 ("woreda", "Ada"), ("kebele", "Dire 01"))]}
-        with patch.object(G2PGeoHierarchyService, "get_geo_hierarchy_sync", return_value=hierarchy):
+        with patch("openg2p_registry_farmer_extension.register_domain.services.master_data.MasterDataReads"
+                   ".get_geo_hierarchy", return_value=hierarchy):
             async with self.fixture.sessions.begin() as session:
                 saved = await self.service.save_intake_form_submission_with_session(
                     submission_id=None, section_id=self.fixture.section_id,
