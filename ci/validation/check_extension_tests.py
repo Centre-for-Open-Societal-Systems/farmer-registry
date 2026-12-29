@@ -148,7 +148,7 @@ def run(image: str, docker=invoke) -> None:
                           "-v", f"{ROOT}:/repo:ro", "-v", f"{reports}:/reports",
                           "-w", "/repo/farmer-extension", "-e", "PYTHONPATH=/repo/farmer-extension/tests",
                           "--entrypoint", "sh", image, "-euc",
-                          "pip install --quiet pytest==8.4.2 openpyxl==3.1.5 shapely==2.1.2 pyproj==3.7.2 && "
+                          "pip install --quiet pytest==8.4.2 openpyxl==3.1.5 && "
                           "python -m pytest -q -p no:cacheprovider --junitxml=/reports/suite.xml tests"]
             suite_result = docker(suite_args)
             print_pytest_last_line("Farmer extension suite", suite_result)
@@ -192,7 +192,7 @@ def run(image: str, docker=invoke) -> None:
                         "-v", f"{reports}:/reports", "-w", "/repo/farmer-extension",
                         "-e", "PYTHONPATH=/repo/farmer-extension/tests", "-e", "FARMER_TEST_DATABASE_URL",
                         "--entrypoint", "sh", image, "-euc",
-                        "pip install --quiet pytest==8.4.2 openpyxl==3.1.5 shapely==2.1.2 pyproj==3.7.2 && "
+                        "pip install --quiet pytest==8.4.2 openpyxl==3.1.5 && "
                         f"python -m pytest -q -p no:cacheprovider --junitxml={report} tests/{path.name}"]
                 db_env = dict(os.environ, FARMER_TEST_DATABASE_URL=url)
                 result = docker(args, env=db_env)
