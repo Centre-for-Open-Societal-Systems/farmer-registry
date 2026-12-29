@@ -61,7 +61,7 @@ the git log and the pull requests.
   Farmer's language; new `oan-heading` widget) and the labels First name, Father's name, Grandfather's name.
 - The Farmer record no longer shows the Fayda ID verification card (the platform's id-authentication: no
   authentication service is set up for it; its definition stays, 22_retired_rows.sql takes it off existing
-  databases). PSUT is shown in the Data migration related fields, not in Identity.
+  databases). PSUT is shown in Identity.
 - "Is there any other farmer in the household who has separate land?" is always shown and asked of every farmer
   (Yes or No, required on Farmer registration, optional on the data migration form); it was shown only once the
   farmer answered Yes to being the household head.

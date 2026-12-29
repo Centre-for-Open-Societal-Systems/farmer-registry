@@ -1216,30 +1216,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.legacy_id",
          "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "9055ab43-c85d-4833-bd00-ca657bb72644.legacy_id", "operator": "notEquals", "value": "__never__"}}]}
-        },
-        {
-         "widget": "text",
-         "widget-id": "ids_psut",
-         "widget-type": "input",
-         "widget-label": "psut",
-         "widget-readonly": true,
-         "widget-required": false,
-         "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut",
-         "widget-data-validation": {
-          "maxLength": 100
-         },
-         "widget-data-options": {
-          "actions": [
-           {
-            "action": "disable",
-            "condition": {
-             "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut",
-             "operator": "notEquals",
-             "value": "__never__"
-            }
-           }
-          ]
-         }
         }
        ],
        "panel-id": "farmer_data_migration_col_1",
@@ -1500,6 +1476,15 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         ]
        }
+      },
+      {
+       "widget": "text",
+       "widget-id": "ids_psut",
+       "widget-type": "input",
+       "widget-label": "psut",
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut",
+       "widget-data-validation": {"maxLength": 100}
       }
        ],
      "panel-id": "farmer_ids_col_1",
@@ -1539,7 +1524,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
  ],
  "section-id": "farmer_ids",
  "section-title": "farmer_ids",
- "section-editable": false
+ "section-editable": true
 }',FALSE,FALSE,FALSE,FALSE),
 ('a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_import_information','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd',FALSE,'farmer_import_information','Where an imported record came from',FALSE,0,FALSE,0,'{
  "panels": [
