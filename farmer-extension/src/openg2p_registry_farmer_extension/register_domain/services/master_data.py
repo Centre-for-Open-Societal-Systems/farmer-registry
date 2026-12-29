@@ -5,9 +5,6 @@ Platform 1.3 replaced `helpers.master_data.MasterDataClient` with a client of Ma
 client did, so the checks in coded_values.py and derivations.py stay as they are.
 """
 
-# One index of the geography per process: (platform client, geography version, index).
-_geo_index = None
-
 
 def _platform_client():
     from openg2p_registry_core.helpers import get_master_data_client
@@ -31,15 +28,9 @@ class MasterDataReads:
             {"attribute_id": attribute, "value_code": value.get("value_code"), "value_display": value.get("display")}
             for value in snapshot.values]}
 
-    async def _load_geo_index(self) -> dict[str, dict]:
-        """{location id: its unit}, read once per published version of the geography."""
-        global _geo_index
-        client = _platform_client()
-        version = await client.geo_version()
-        if _geo_index is None or _geo_index[0] is not client or _geo_index[1] != version:
-            units = await client.geo_units(version=version)
-            _geo_index = (client, version, {unit["unit_id"]: unit for unit in units})
-        return _geo_index[2]
+    async def geo_unit(self, unit_id: str):
+        """The place with its ancestors, cached by the platform client; None when Master Data does not know it."""
+        return await _platform_client().geo_unit(unit_id)
 
     async def get_geo_hierarchy(self, level_value_id: str) -> dict | None:
         """The unit and its ancestors, top level first; None when Master Data does not know it."""

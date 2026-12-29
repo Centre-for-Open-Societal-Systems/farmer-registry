@@ -736,6 +736,78 @@ def test_submit_waits_when_the_first_read_fails_and_the_next_would_succeed(monke
     assert client.calls == 1
 
 
+@pytest.mark.parametrize("kebele, status, refusal", [
+    ("ET00022717", "ACTIVE", None), ("ET99", "ACTIVE", "Location:"), ("ET00022717", "RETIRED", "Location:")])
+def test_submit_reads_one_place_of_a_large_geography(monkeypatch, caplog, kebele, status, refusal):
+    """The platform's own client, a geography of the real size and an answer time of a slow server: reading
+    all of it takes longer than a check may, and Submit then refused every form."""
+    import sys
+    import types
+
+    import httpx
+    from openg2p_registry_core.helpers.master_data_client import MasterDataClient, MasterDataClientConfig
+    from openg2p_registry_core.testing.master_data_stub import BASE_URL, CatalogueStub
+
+    from openg2p_registry_farmer_extension.register_domain import models, services
+    from openg2p_registry_farmer_extension.register_domain.services import coded_values, form_integrity, master_data
+
+    async def load():
+        return {}, {}, {}
+
+    async def unique(*args, **kwargs):
+        return None
+
+    for name in ("openg2p_registry_extensions", "openg2p_registry_extensions.register_domain"):
+        monkeypatch.setitem(sys.modules, name, sys.modules.get(name) or types.ModuleType(name))
+    monkeypatch.setitem(sys.modules, "openg2p_registry_extensions.register_domain.models", models)
+    monkeypatch.setattr(services, "_load", load)
+    monkeypatch.setattr(form_integrity, "check_fayda_id_unique", unique)
+    monkeypatch.setattr(form_integrity, "check_rid_unique", unique)
+    monkeypatch.setattr(coded_values, "_down_until", 0.0)
+    monkeypatch.setattr(coded_values, "_cache", {})
+    monkeypatch.setattr(coded_values, "READ_SECONDS", 1)
+
+    stub = CatalogueStub(require_token=False)
+    stub.publish_list("GENDER", [{"value_code": "MALE", "display": "Male"}])
+    units = [{"unit_id": f"ET{n:08d}", "level_id": "k", "name": "Kebele"} for n in range(22718)]
+    units[-1]["status"] = status
+    stub.publish_geography([{"level_id": "k", "level_mnemonic": "kebele"}], units)
+
+    class Slow(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request):
+            await asyncio.sleep(0.05)
+            return stub._handle(request)
+
+    client = MasterDataClient(MasterDataClientConfig(base_url=BASE_URL), transport=Slow())
+    monkeypatch.setattr(master_data, "_platform_client", lambda: client)
+    farmer = models.G2PIntakeFormFarmer(internal_record_id="f-1", submission_id="s-1", is_household_head=False,
+                                        link_internal_record_id="hh-1", gender="MALE",
+                                        geo_lowest_level_value_id=kebele)
+    submit = hi.check_farmer_submission("s-1", _Rows([farmer], [], []), submission=SimpleNamespace(), required=[])
+    if refusal:
+        with pytest.raises(G2PRegistryException) as error:
+            _run(submit)
+        assert error.value.message.startswith(refusal)
+    else:
+        _run(submit)
+    assert stub.calls["/catalogue/get_geo_units"] == 0 and stub.calls["/catalogue/get_geo_unit"] == 1
+    assert not caplog.records
+
+
+def test_the_log_says_which_read_failed_and_why(monkeypatch, caplog):
+    from openg2p_registry_farmer_extension.register_domain.services import coded_values
+
+    class Silent(FakeMasterData):
+        async def geo_unit(self, unit_id):
+            await asyncio.sleep(1)
+
+    monkeypatch.setattr(coded_values, "_down_until", 0.0)
+    monkeypatch.setattr(coded_values, "READ_SECONDS", 0.01)
+    monkeypatch.setattr(coded_values, "_client", Silent)
+    assert _run(coded_values.known_location_ids({"ET01"})) is None
+    assert "Location check of ET01 skipped" in caplog.text and "TimeoutError: no answer within 0.01 s" in caplog.text
+
+
 def test_the_answers_beside_a_refused_one_are_still_saved(monkeypatch, ingest):
     """A bad RID took the valid Fayda ID of the same section with it."""
     service = object.__new__(hi.HouseholdCheckedIntakeFormDataService)
