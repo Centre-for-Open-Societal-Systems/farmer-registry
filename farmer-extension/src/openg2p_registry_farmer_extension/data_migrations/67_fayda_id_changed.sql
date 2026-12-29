@@ -26,6 +26,12 @@ BEGIN
      OR NEW.enrichment_remark IS DISTINCT FROM OLD.enrichment_remark THEN
     RETURN NEW;
   END IF;
+  -- A generated RID can change while a new farmer still has no national ID.
+  -- That is not an ID change that needs Fayda rechecking.
+  IF regexp_replace(coalesce(NEW.foundational_id, ''), '\s', '', 'g') = ''
+     AND regexp_replace(coalesce(NEW.fin, ''), '\s', '', 'g') = '' THEN
+    RETURN NEW;
+  END IF;
   NEW.fayda_validated := NULL;
   NEW.fayda_response := 'ID_CHANGED';
   NEW.enrichment_status := 'PENDING';

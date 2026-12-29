@@ -1139,6 +1139,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "farmer_map_pin": "Please capture farmer location",
  "fayda_fin_hint": "16-digit FAN",
  "fayda_response": "Fayda response",
+ "ID_CHANGED": "The national ID changed and needs to be checked again.",
  "fertilizer_use": "Do you use fertilizer on your farm?",
  "first_name_eng": "First name (English)",
  "fr_farmer_land": "Lands",
