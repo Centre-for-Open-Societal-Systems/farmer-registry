@@ -33,8 +33,10 @@ class ExtensionTestRunnerTests(unittest.TestCase):
     def test_parser_matches_pytest_842_junit_for_real_skip_shapes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            test_dir = root / "tests"
-            test_dir.mkdir()
+            # As in the repository: pytest's root folder is one level above the extension.
+            (root / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+            test_dir = root / "farmer-extension" / "tests"
+            test_dir.mkdir(parents=True)
             samples = {
                 "test_awe_process_settings.py": 'import pytest\npytest.skip("no platform packages", allow_module_level=True)\n',
                 "test_dci_photo_search.py": 'import pytest\npytest.skip("no partner package", allow_module_level=True)\n',
@@ -55,7 +57,7 @@ class ExtensionTestRunnerTests(unittest.TestCase):
             result = subprocess.run(
                 [sys.executable, "-m", "pytest", "-q", "--junitxml", str(report),
                  *[f"tests/{name}" for name in samples]],
-                cwd=root, capture_output=True, text=True, check=False,
+                cwd=test_dir.parent, capture_output=True, text=True, check=False,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             cases = runner.skipped_cases(report)
@@ -72,7 +74,7 @@ class ExtensionTestRunnerTests(unittest.TestCase):
 
     def test_suite_skip_exceptions_are_allowed_but_unlisted_skips_fail(self):
         cases = [(nodeid, "other CI step") for nodeid in runner.EXPECTED_SKIPS]
-        cases.append(("test_partner_message_coordinates_native::test_native", "Requires isolated PostgreSQL"))
+        cases.append(("test_partner_message_coordinates_native.NativeTests::test_native", "Requires isolated PostgreSQL"))
         with patch("builtins.print"):
             runner.check_suite_skips(cases, {"test_partner_message_coordinates_native"})
             with self.assertRaisesRegex(RuntimeError, "Unexpected skip"):

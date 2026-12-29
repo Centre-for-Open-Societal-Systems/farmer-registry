@@ -65,7 +65,7 @@ jobs:
         if: matrix.component == 'staff-api'
         env:
           FARMER_EXTENSION_TEST_IMAGE: registry/staff-api:ci
-        run: python3 ci/validation/check_extension_tests.py
+        run: python3 -u ci/validation/check_extension_tests.py
       - name: Native DDL, metadata replay and reporting preservation
         if: matrix.component == 'staff-api'
         env:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess
 import sys
@@ -48,10 +49,12 @@ def skipped_cases(report: Path) -> list[tuple[str, str]]:
     for case in root.iter("testcase"):
         skipped = case.find("skipped")
         if skipped is not None:
-            classname = case.get("classname", "").removeprefix("tests.")
+            # pytest writes the path from its root folder first: "farmer-extension.tests.test_x".
+            classname = case.get("classname", "").split("tests.", 1)[-1]
             name = case.get("name", "")
-            nodeid = f"{classname}::{name}" if classname else name.removeprefix("tests.")
-            cases.append((nodeid, skipped.get("message") or skipped.text or ""))
+            # A module that is skipped as a whole has no class name, and its reason only in the text.
+            nodeid = f"{classname}::{name}" if classname else name.split("tests.", 1)[-1]
+            cases.append((nodeid, (skipped.text if not classname else "") or skipped.get("message", "")))
     return cases
 
 
@@ -77,13 +80,13 @@ def check_result(result, label: str, password: str = "") -> None:
 
 
 def check_suite_skips(cases: list[tuple[str, str]], db_stems: set[str]) -> None:
-    seen = set()
     for nodeid, reason in cases:
         print(f"SKIP {nodeid}: {reason}")
-        if nodeid in EXPECTED_SKIPS:
-            seen.add(nodeid)
-        elif nodeid.split("::", 1)[0] not in db_stems:
-            raise RuntimeError(f"Unexpected skip in Farmer extension suite: {nodeid}: {reason}")
+    seen = {nodeid for nodeid, _ in cases}
+    unexpected = [nodeid for nodeid in sorted(seen - set(EXPECTED_SKIPS))
+                  if re.split(r"::|\.", nodeid)[0] not in db_stems]
+    if unexpected:
+        raise RuntimeError("Unexpected skip(s) in Farmer extension suite: " + ", ".join(unexpected))
     stale = set(EXPECTED_SKIPS) - seen
     if stale:
         raise RuntimeError("Expected skip(s) no longer skipped; update the exception list: " + ", ".join(sorted(stale)))
