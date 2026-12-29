@@ -142,6 +142,10 @@ def is_pinned_image(image, component, commit=None):
 
 def tag(branch, build):
     """<version>-<branch>.<build>, as oan-helm's scripts/ci/oan_version.py gives the chart of the same build."""
+    if branch == "develop_agristack":
+        if not re.fullmatch(r"[1-9]\d*", str(build)):
+            raise ValueError("an image tag needs a branch and a build number")
+        return "%s-agristack.%s" % (chart_version(), build)
     slug = re.sub(r"[^a-z0-9]+", "-", branch.lower()).strip("-")
     if slug.isdigit():
         slug = "b" + slug

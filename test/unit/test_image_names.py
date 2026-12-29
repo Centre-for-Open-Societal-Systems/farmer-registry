@@ -59,6 +59,13 @@ def test_tag_is_the_chart_version_branch_and_build_number():
     assert image_names.tag("develop", 300) == VERSION + "-develop.300"
 
 
+def test_agristack_tag_has_a_separate_immutable_name_for_each_build():
+    tag = image_names.tag("develop_agristack", 300)
+    assert tag == VERSION + "-agristack.300"
+    assert tag != image_names.tag("develop", 300)
+    assert image_names.is_tag(tag)
+
+
 @pytest.mark.parametrize("branch, expected", [("PR-42", "pr-42"), ("feature/New_Field", "feature-new-field")])
 def test_tag_turns_any_branch_into_a_docker_tag(branch, expected):
     assert image_names.tag(branch, "7") == "%s-%s.7" % (VERSION, expected)

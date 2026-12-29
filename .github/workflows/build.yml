@@ -2,7 +2,7 @@ name: Build registry images
 on:
   pull_request:
   push:
-    branches: [develop, 'deploy/**']
+    branches: [develop, develop_agristack, 'deploy/**']
   workflow_dispatch:
 permissions:
   contents: read
