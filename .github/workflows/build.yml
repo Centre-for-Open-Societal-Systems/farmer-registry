@@ -63,8 +63,9 @@ jobs:
             bash /tmp/r/ui/staff-ui/scripts/test-client.sh'
       - name: Installed Farmer extension regression checks
         if: matrix.component == 'staff-api'
-        run: |
-          docker run --rm -v "$PWD:/repo:ro" -w /repo/farmer-extension -e PYTHONPATH=/repo/farmer-extension/tests --entrypoint sh registry/staff-api:ci -c 'pip install --quiet pytest==8.4.2 && python -m pytest -q -p no:cacheprovider tests'
+        env:
+          FARMER_EXTENSION_TEST_IMAGE: registry/staff-api:ci
+        run: python3 -u ci/validation/check_extension_tests.py
       - name: Native DDL, metadata replay and reporting preservation
         if: matrix.component == 'staff-api'
         env:
