@@ -492,6 +492,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.size_of_group",
+       "widget-data-validation": {"min": 1},
        "widget-data-format": {"minimum": 1, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","},
        "widget-data-helptext": "size_of_group_helptext"
       },
@@ -503,6 +504,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_children",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
@@ -519,6 +521,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_female_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       },
       {
@@ -529,6 +532,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_male_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
@@ -545,6 +549,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_elderly_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       },
       {
@@ -1022,6 +1027,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.size_of_group",
+       "widget-data-validation": {"min": 1},
        "widget-data-format": {"minimum": 1, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","},
        "widget-data-helptext": "size_of_group_helptext"
       },
@@ -1033,6 +1039,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_children",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
@@ -1049,6 +1056,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_male_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       },
       {
@@ -1059,6 +1067,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_female_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
@@ -4067,6 +4076,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.size_of_group",
+       "widget-data-validation": {"min": 1},
        "widget-data-format": {"minimum": 1, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","},
        "widget-data-helptext": "size_of_group_helptext"
       },
@@ -4078,6 +4088,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_children",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
@@ -4094,6 +4105,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_female_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       },
       {
@@ -4104,6 +4116,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_male_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
