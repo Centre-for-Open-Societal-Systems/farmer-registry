@@ -57,3 +57,8 @@ def test_partner_signature_and_consent_enforcement_stay_enabled():
     global_values = yaml.safe_load(VALUES.read_text(encoding="utf-8"))["global"]
     assert global_values["partnerSignatureValidationEnabled"] is True
     assert global_values["consentEnforcementEnabled"] is True
+
+
+def test_a_search_by_national_id_asks_for_the_consent_of_that_id():
+    global_values = yaml.safe_load(VALUES.read_text(encoding="utf-8"))["global"]
+    assert global_values["consentSubjectIdTypes"] == {"UIN": "FAYDA_FAN"}
