@@ -53,6 +53,9 @@ to be agreed. The baseline on 2026-11-23 was 12% of 4,553 statements, on Python 
 The figure is low because most of the extension needs the platform packages and runs only in the image checks of
 `build.yml`. That job runs `farmer-extension/tests`, which `validate.sh` does not.
 
+The staff API image check writes a JUnit report for the full Farmer extension suite, then reruns database-dependent
+test files separately against owned disposable PostgreSQL databases and fails on unexpected skips.
+
 ## Folders
 
 | Folder | Contents |
