@@ -43,6 +43,14 @@ class ScopedAweProxyControllerService(ScopedAweTasksMixin, G2PAweProxyController
         except AWEClientError as exc:
             raise self._wrap_awe_error(exc) from exc
 
+    async def _own_policy_keys(self):
+        """The platform opens and decides only tasks of these keys, so they must cover the tasks listed here.
+
+        Its own list holds the configured keys alone, not the seeded ones.
+        """
+        scope = await self._own_scope()
+        return sorted(scope.keys) if scope else await super()._own_policy_keys()
+
     async def _configured_policy_keys(self):
         try:
             async with get_async_session_maker()() as session:

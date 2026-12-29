@@ -278,6 +278,17 @@ class InstallTests(unittest.TestCase):
         first = next(i for i in self.registry if isinstance(i, self.core))
         self.assertIs(first, scoped[0])
 
+    def test_tasks_the_platform_lets_an_officer_decide_cover_the_listed_ones(self):
+        service = self.proxy.ScopedAweProxyControllerService()
+
+        async def configured():
+            return ["registry.change_request.legacy-key"]
+
+        service._configured_policy_keys = configured
+        keys = run(service._own_policy_keys())
+        self.assertLessEqual({*scope_module.seeded_policy_keys(PACKAGE), "registry.change_request.legacy-key"}, set(keys))
+        self.assertFalse(set(FOREIGN) & set(keys))
+
     def test_service_reads_this_packages_seed(self):
         self.assertEqual(self.proxy.ScopedAweProxyControllerService.scope_package_dir, PACKAGE)
 
