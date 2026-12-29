@@ -5,6 +5,11 @@ global:
   registryVariant: farmer-registry
   partnerSignatureValidationEnabled: true
   consentEnforcementEnabled: true
+  # DCI identifier types a partner may search by, and the subject ID types consents use for them. Used when a search
+  # carries no consent and the registry asks its Consent Manager for one: DCI calls the national ID UIN.
+  consentSubjectIdTypes:
+    UIN: FAYDA_FAN
+    FAN: FAYDA_FAN
   registryHostname: 'farmer-registry.{{ tpl .Values.global.baseDomain $ }}'
   # The S3 object store (Garage). The registry signs document links for this host, so browsers must reach it.
   s3ServiceName: 'garage.{{ tpl .Values.global.baseDomain $ }}'
