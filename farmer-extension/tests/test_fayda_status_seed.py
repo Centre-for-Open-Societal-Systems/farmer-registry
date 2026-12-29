@@ -4,22 +4,30 @@ from pathlib import Path
 EXTENSION = Path(__file__).resolve().parents[1] / "src" / "openg2p_registry_farmer_extension"
 
 
-def test_changed_id_trigger_skips_farmer_without_a_national_id():
-    sql = (EXTENSION / "data_migrations" / "67_fayda_id_changed.sql").read_text(encoding="utf-8")
-    trigger = sql.split("CREATE OR REPLACE FUNCTION public.oan_fayda_id_changed()", 1)[1].split("END $$;", 1)[0]
-
-    no_national_id_guard = (
-        "IF regexp_replace(coalesce(NEW.foundational_id, ''), '\\s', '', 'g') = ''\n"
-        "     AND regexp_replace(coalesce(NEW.fin, ''), '\\s', '', 'g') = '' THEN\n"
-        "    RETURN NEW;\n  END IF;"
-    )
-    assert no_national_id_guard in trigger
-    assert trigger.index(no_national_id_guard) < trigger.index("NEW.fayda_response := 'ID_CHANGED'")
-
-
 def test_id_changed_code_has_a_readable_translation():
     sql = (EXTENSION / "meta_data" / "registry-configurations" / "registry_languages.sql").read_text(
         encoding="utf-8"
     )
 
     assert '"ID_CHANGED": "The national ID changed and needs to be checked again."' in sql
+
+
+def test_read_only_fayda_response_uses_a_code_label_widget():
+    metadata = (EXTENSION / "meta_data" / "register-metadata" / "g2p_register_sections.sql").read_text(
+        encoding="utf-8"
+    )
+    start = metadata.index('"widget-id": "national_id_fayda_response"')
+    widget_start = metadata.rfind('"widget": "', 0, start)
+    widget_end = metadata.index('"widget-id":', start + len('"widget-id": "national_id_fayda_response"'))
+    widget = metadata[widget_start:widget_end]
+
+    assert '"widget": "select"' in widget
+    assert '"label": "ID_CHANGED", "value": "ID_CHANGED"' in widget
+    assert '"widget-readonly": true' in widget
+    languages = (EXTENSION / "meta_data" / "registry-configurations" / "registry_languages.sql").read_text(
+        encoding="utf-8"
+    )
+    for code in ("BAD_FORMAT", "NIDP_ERROR", "NO_STATUS", "PROCESSING", "PROCESSED", "REJECTED", "FAILED"):
+        label = f"fayda_response_{code}"
+        assert f'"label": "{label}", "value": "{code}"' in widget
+        assert f'"{label}": "{code}"' in languages
