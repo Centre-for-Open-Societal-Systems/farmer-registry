@@ -85,6 +85,8 @@ class PartnerMessageCoordinatesNativeTests(unittest.IsolatedAsyncioTestCase):
                     models.G2PIntakeFormFarmer.submission_id == saved.submission_id))).scalar_one()
                 record_id = row.internal_record_id
                 self.assertEqual(row.geo_code_hierarchy_json, hierarchy)
+                self.assertEqual((row.region_name, row.zone_name, row.woreda_name, row.kebele_name),
+                                 ("Oromia", "East Shewa", "Ada", "Dire 01"))
                 self.assertEqual((row.language_spoken, row.local_language), ("Amharic", "Afaan Oromoo"))
                 self.assertEqual((row.latitude, row.longitude), (0, 38.7469))
 
@@ -98,6 +100,9 @@ class PartnerMessageCoordinatesNativeTests(unittest.IsolatedAsyncioTestCase):
         location = next(record for section in submission.section_payloads for record in section.records
                         if section.section_register_id == self.fixture.farmer_id)
         self.assertEqual(location["geo_code_hierarchy_json"], hierarchy)
+        self.assertEqual((location["region_name"], location["zone_name"],
+                          location["woreda_name"], location["kebele_name"]),
+                         ("Oromia", "East Shewa", "Ada", "Dire 01"))
         self.assertEqual((location["language_spoken"], location["local_language"]),
                          ("Amharic", "Afaan Oromoo"))
         self.assertEqual((location["latitude"], location["longitude"]), (0, 38.7469))
