@@ -36,6 +36,16 @@ CLI. Helpers provide Python dependencies in containers. Publishing uses
 Identity migration additionally requires explicit `APPLY_COMMONS_IDENTITY` and
 fresh `farmer-dev-identity-evidence`.
 
+## Open Agri Stack pipeline
+
+Pushes to `develop_agristack` run `ci/pipelines/agristack.groovy`. It checks the
+commit, builds and publishes images, and packages and publishes the chart to the
+`agristack` channel. Only the job in the Jenkins folder `Open Agri Stack` then
+deploys that run's archive, with `agristack-kubeconfig`. Chart work stays
+off both deployment agents; the deploy uses the values file from the resolved
+`oan-helm` main commit. A failed install leaves its Helm release available for
+inspection and reports `helm status`.
+
 `ci/deploy/deploy-dev.sh` requires an existing release, validates schema and
 resource preservation, uses the pinned chart, and keeps private values out of
 artifacts. A failed upgrade is recovered by another `deploy`; a database that

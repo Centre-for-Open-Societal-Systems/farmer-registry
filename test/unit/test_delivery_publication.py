@@ -116,34 +116,29 @@ def test_every_cluster_or_optional_stage_runs_for_develop_only():
     assert "RESET_ACTION" not in pipeline
 
 
-def test_agristack_publishes_only_after_green_checks_and_never_enters_deploy_stages():
-    pipeline = (ROOT / "ci/pipelines/dev.groovy").read_text()
-    checks = pipeline.split("stage('Checks green (Open Agri Stack)')", 1)[1].split("stage('Publish')", 1)[0]
-    assert "branch 'develop_agristack'" in checks and "not { changeRequest() }" in checks
-    assert "REQUIRE_DEVELOP_CHECKS=1" in checks
-    assert pipeline.index("stage('Checks green (Open Agri Stack)')") < pipeline.index("stage('Publish')")
-    for stage in ("Publish", "Package chart (Open Agri Stack)", "Publish chart (Open Agri Stack)"):
-        definition = pipeline.split("stage('" + stage + "')", 1)[1].split("steps {", 1)[0]
-        assert "branch 'develop_agristack'" in definition
-        assert "not { changeRequest() }" in definition
-    assert "PUBLISH_OPEN_AGRI_STACK_CHART = 'false'" in pipeline
-    assert "env.PUBLISH_OPEN_AGRI_STACK_CHART == 'true'" in pipeline
-    assert "agent { label '!oan-ci-deploy && !ati-prod-deploy' }" in pipeline.split("stage('Package chart (Open Agri Stack)')", 1)[1].split("steps {", 1)[0]
-    assert "agent { label '!oan-ci-deploy && !ati-prod-deploy' }" in pipeline.split("stage('Publish chart (Open Agri Stack)')", 1)[1].split("steps {", 1)[0]
-    for stage, following in (("Publish", "Package chart"), ("Package chart (Open Agri Stack)", "Checks green"),
-                             ("Publish chart (Open Agri Stack)", "    post {")):
-        body = pipeline.split("stage('" + stage + "')", 1)[1].split(f"stage('{following}')", 1)[0]
-        assert "KUBECONFIG" not in body
-        assert "kubectl" not in body
-        assert "helm install" not in body and "helm upgrade" not in body
-        assert "build job:" not in body
-    publish_chart = pipeline.split("stage('Publish chart (Open Agri Stack)')", 1)[1]
-    assert "OAN_HELM_CHANNEL" not in publish_chart
-    for stage in ("Package chart (Open Agri Stack)", "Publish chart (Open Agri Stack)"):
-        body = pipeline.split("stage('" + stage + "')", 1)[1].split("    post {", 1)[0]
-        assert 'docker build -t "oan-ci/chart-packaging:$IMAGE_TAG" ci/packaging' in body
-        assert '"oan-ci/chart-packaging:$IMAGE_TAG" python ci/deploy/package_chart.py' in body
-        assert "-e HOME=/tmp" in body
+def test_agristack_has_its_own_ordered_pipeline_and_only_its_deploy_target():
+    pipeline = (ROOT / "ci/pipelines/agristack.groovy").read_text()
+    stages = ["Test", "Build", "Checks green", "Publish images", "Package chart", "Publish chart", "Deploy"]
+    positions = [pipeline.index("stage('" + stage + "')") for stage in stages]
+    assert positions == sorted(positions) and pipeline.count("stage('") == len(stages)
+    assert "REQUIRE_DEVELOP_CHECKS=1" in pipeline
+    assert "catchError" not in pipeline
+    assert pipeline.count("agent { label '!oan-ci-deploy && !ati-prod-deploy' }") == 2
+    before, deploy = pipeline.split("stage('Deploy')", 1)
+    assert "kubeconfig" not in before.lower() and "deploy-agristack.sh" not in before
+    assert "environment name: 'DEPLOYS', value: 'true'" in deploy and "beforeAgent true" in deploy
+    assert "unstash 'agristack-built-chart'" in deploy
+    assert deploy.count("credentialsId:") == 1 and "file(credentialsId: 'agristack-kubeconfig'" in deploy
+    assert "bash ci/deploy/deploy-agristack.sh farmer-registry agristack farmer.yaml" in deploy
+    publishing, deploying = worker.JENKINS_JOBS["develop_agristack"]
+    assert "def deploys = env.JOB_NAME == '" + deploying + "'\n" in pipeline
+    assert publishing not in pipeline
+    for other_target in ("farmer-dev-kubeconfig", "staging-farmer-kubeconfig", "prod-farmer-kubeconfig",
+                         "farmer-new-dev-backup-ssh", "deploy-dev.sh", "deploy-prod.sh", "10.0.1."):
+        assert other_target not in pipeline
+    assert "env.BRANCH_NAME == 'develop_agristack' && !env.CHANGE_ID ? 'agristack' : 'dev'" in (ROOT / "Jenkinsfile").read_text()
+    for name in ("dev", "staging", "main", "operator"):
+        assert "agristack" not in (ROOT / "ci/pipelines" / (name + ".groovy")).read_text().lower()
     packaging = (ROOT / "ci/packaging/Dockerfile").read_text()
     assert "ARG HELM_VERSION=v3.16.4" in packaging and "sha256sum --check" in packaging
     assert (ROOT / "ci/validation/Dockerfile").read_text() == \
@@ -152,12 +147,73 @@ def test_agristack_publishes_only_after_green_checks_and_never_enters_deploy_sta
     checks_workflow = (ROOT / ".github/workflows/checks.yml").read_text()
     assert "branches: [develop, develop_agristack, 'deploy/**']" in build_workflow
     assert 'branches: ["**", "!dependabot/**"]' in checks_workflow
-    for stage in ("Checks green", "Deploy (package)", "Deploy (registry)", "Build (services)", "Deploy (services)"):
-        definition = pipeline.split("stage('" + stage + "')", 1)[1].split("steps {", 1)[0]
-        assert "branch 'develop_agristack'" not in definition
-    assert "KUBECONFIG_CREDENTIAL" not in pipeline.split("stage('Publish')", 1)[1].split("stage('Checks green')", 1)[0]
     connector = (ROOT / "ci/deploy/connector-staging.sh").read_text()
     assert "PROMOTION_TAG_PATTERN='^[0-9]+\\.[0-9]+\\.[0-9]+-(rc|staging|agristack)\\.[0-9]+$'" in connector
+
+
+def test_deploy_agristack_script_rejects_wrong_or_ambiguous_inputs_and_runs_pinned_helm(tmp_path):
+    import os
+    import subprocess
+
+    if os.name != "posix":
+        pytest.skip("deploy shell harness runs on Linux CI; this host has no POSIX shell")
+
+    script = ROOT / "ci/deploy/deploy-agristack.sh"
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    calls = tmp_path / "docker-calls"
+    curl = bindir / "curl"
+    curl.write_text("""#!/bin/sh
+while [ $# -gt 0 ]; do
+  if [ "$1" = -o ]; then output=$2; shift 2; else url=$1; shift; fi
+done
+printf '%s\\n' "$url" > "$output"
+""", encoding="utf-8")
+    git = bindir / "git"
+    git.write_text("#!/bin/sh\nprintf '0123456789abcdef0123456789abcdef01234567\\trefs/heads/main\\n'\n", encoding="utf-8")
+    git.chmod(0o755)
+    docker = bindir / "docker"
+    docker.write_text("""#!/bin/sh
+printf '%s\\n' \"$*\" >> \"$DOCKER_CALLS\"
+case \" $* \" in *' upgrade '*) [ \"${DOCKER_FAIL_UPGRADE:-0}\" = 0 ] ;; *) exit 0 ;; esac
+""", encoding="utf-8")
+    curl.chmod(0o755)
+    docker.chmod(0o755)
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "built-chart").mkdir()
+    archive = work / "built-chart/chart.tgz"
+    archive.write_bytes(b"chart")
+    kubeconfig = tmp_path / "kubeconfig"
+    good_server = "apiVersion: v1\nclusters:\n- cluster:\n    server: https://10.0.1.170:6443\n"
+
+    def run(config=good_server, archives=1, extra=None):
+        kubeconfig.write_text(config, encoding="utf-8")
+        for item in (work / "built-chart").glob("*.tgz"):
+            item.unlink()
+        for number in range(archives):
+            (work / "built-chart" / ("chart-%s.tgz" % number)).write_bytes(b"chart")
+        env = {**os.environ, "PATH": str(bindir) + os.pathsep + os.environ["PATH"],
+               "KUBECONFIG": str(kubeconfig), "DOCKER_CALLS": str(calls), **(extra or {})}
+        return subprocess.run(["bash", str(script).replace("\\", "/"), "farmer-registry", "agristack", "farmer.yaml"], cwd=work,
+                              env=env, text=True, capture_output=True)
+
+    assert run(config="apiVersion: v1\nclusters:\n- cluster:\n    server: https://other.invalid:6443\n").returncode != 0
+    assert run(config=good_server + "- cluster:\n    server: https://10.0.1.170:6443\n").returncode != 0
+    assert run(archives=0).returncode != 0
+    assert run(archives=2).returncode != 0
+    calls.unlink(missing_ok=True)
+    result = run()
+    assert result.returncode == 0, result.stderr
+    command = calls.read_text(encoding="utf-8")
+    assert "alpine/helm:3.19.0 upgrade --install farmer-registry built-chart/chart-0.tgz -n agristack -f " in command
+    assert "--wait --timeout 20m" in command
+    assert "HOME=/tmp" in command and ":/kubeconfig:ro" in command
+    assert "0123456789abcdef0123456789abcdef01234567" in result.stdout
+    calls.unlink()
+    failed = run(extra={"DOCKER_FAIL_UPGRADE": "1"})
+    assert failed.returncode != 0
+    assert "status farmer-registry -n agristack" in calls.read_text(encoding="utf-8")
 
 
 def test_develop_registers_delivery_choice_without_requiring_a_parameter_value():
@@ -198,6 +254,12 @@ def test_native_worker_probe_accepts_existing_hosted_ci_and_jenkins_only():
 def test_native_worker_probe_accepts_the_main_job_that_builds_for_prod():
     # main runs ci/build/images.sh in ci/pipelines/main.groovy, which builds and deploys prod.
     assert worker.permitted_ci("linux", {**JENKINS, "JOB_NAME": "OAN Registries/farmer-registry/main", "BRANCH_NAME": "main"})
+
+
+@pytest.mark.parametrize("job", worker.JENKINS_JOBS["develop_agristack"])
+def test_native_worker_probe_accepts_the_agristack_jobs_for_their_branch_only(job):
+    assert worker.permitted_ci("linux", {**JENKINS, "JOB_NAME": job, "BRANCH_NAME": "develop_agristack"})
+    assert not worker.permitted_ci("linux", {**JENKINS, "JOB_NAME": job, "BRANCH_NAME": "develop"})
 
 
 @pytest.mark.parametrize("key,value", [
@@ -272,6 +334,9 @@ def test_the_charts_own_values_take_the_image_addresses_of_the_build():
 def test_open_agri_stack_chart_omits_the_new_dev_values_overlay_annotation():
     package = module("package_chart_annotations", "ci/deploy/package_chart.py")
     source = {"SOURCE_COMMIT": COMMIT, "BRANCH_NAME": "develop_agristack"}
+    assert package.target_environment(source) == ("agristack", "environments/agristack/values/farmer.yaml")
+    assert package.chart_annotations(source)["oan.org/release-namespace"] == "agristack"
+    assert package.chart_annotations({**source, "BRANCH_NAME": "develop"})["oan.org/release-namespace"] == "farmer"
     assert "oan.org/values-overlay" not in package.chart_annotations(source)
     assert package.chart_annotations({**source, "BRANCH_NAME": "develop"})["oan.org/values-overlay"] == \
         "environments/dev/values/farmer.yaml"

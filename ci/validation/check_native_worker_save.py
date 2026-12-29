@@ -268,20 +268,25 @@ def probe(host, mode):
         asyncio.run(check_worker())
 
 
+# The Jenkins jobs of each branch that builds. develop_agristack publishes in the first and deploys in the second.
+JENKINS_JOBS = {"develop": ("OAN Registries/farmer-registry/develop",), "main": ("OAN Registries/farmer-registry/main",),
+                "develop_agristack": ("OAN Registries/farmer-registry/develop_agristack",
+                                      "Open Agri Stack/farmer-registry/develop_agristack")}
+
+
 def permitted_ci(platform, environment):
-    """Keep local Docker off; allow the existing hosted CI and the Jenkins develop and main jobs."""
+    """Keep local Docker off; allow the existing hosted CI and the Jenkins jobs of JENKINS_JOBS."""
     github = environment.get("GITHUB_ACTIONS") == "true"
     branch = environment.get("BRANCH_NAME")
     jenkins = (bool(environment.get("JENKINS_URL"))
-               and branch in ("develop", "main")
-               and environment.get("JOB_NAME") == "OAN Registries/farmer-registry/" + branch
+               and environment.get("JOB_NAME") in JENKINS_JOBS.get(branch, ())
                and str(environment.get("BUILD_NUMBER", "")).isdigit()
                and not environment.get("CHANGE_ID"))
     return platform == "linux" and (github or jenkins)
 
 
 def run():
-    assert permitted_ci(sys.platform, os.environ), "Hosted Linux CI or the Farmer develop or main Jenkins job only; no local Docker fallback"
+    assert permitted_ci(sys.platform, os.environ), "Hosted Linux CI or the Farmer Jenkins jobs of JENKINS_JOBS only; no local Docker fallback"
     suffix = uuid.uuid4().hex
     owner = "oan.native-worker-save.owner"
     network_name = "worker-save-" + suffix

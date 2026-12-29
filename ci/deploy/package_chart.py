@@ -42,7 +42,10 @@ OAN_HELM = "https://github.com/Centre-for-Open-Societal-Systems/oan-helm.git"
 ALREADY_PUBLISHED = 4
 OUTPUT = ROOT / "built-chart"
 # The environment each branch's chart is made for, and the oan-helm values file recorded as its overlay.
-ENVIRONMENTS = {"main": ("prod", "environments/ati/values/farmer.yaml")}
+ENVIRONMENTS = {
+    "main": ("prod", "environments/ati/values/farmer.yaml"),
+    "develop_agristack": ("agristack", "environments/agristack/values/farmer.yaml"),
+}
 DEFAULT_ENVIRONMENT = ("dev", "environments/dev/values/farmer.yaml")
 
 
@@ -80,13 +83,17 @@ def target_environment(env):
     return ENVIRONMENTS.get(env.get("BRANCH_NAME"), DEFAULT_ENVIRONMENT)
 
 
+def release_namespace(env):
+    return "agristack" if target_environment(env)[0] == "agristack" else "farmer"
+
+
 def chart_annotations(env):
     notes = {
         "oan.org/source-repository": "Centre-for-Open-Societal-Systems/farmer-registry",
         "oan.org/source-commit": env["SOURCE_COMMIT"],
         "oan.org/source-subject": env.get("COMMIT_SUBJECT", "")[:200],
         "oan.org/release-name": "farmer-registry",
-        "oan.org/release-namespace": "farmer",
+        "oan.org/release-namespace": release_namespace(env),
     }
     if env.get("BRANCH_NAME") != "develop_agristack":
         notes["oan.org/values-overlay"] = target_environment(env)[1]
@@ -119,7 +126,7 @@ def pin(archive, version, env=None):
         "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
         "platformVersion": image_names.platform_version(),
         "environment": target_environment(env or {})[0],
-        "namespace": "farmer",
+        "namespace": release_namespace(env or {}),
         "release": "farmer-registry",
     }
 
