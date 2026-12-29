@@ -4,6 +4,8 @@ import json
 import os
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+from uuid import uuid4
 
 from jinja2 import Environment
 from sqlalchemy import select
@@ -15,10 +17,24 @@ class PartnerMessageCoordinatesNativeTests(unittest.IsolatedAsyncioTestCase):
         self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
         from openg2p_fastapi_common.context import dbengine
-        native = importlib.import_module("openg2p_registry_extensions.awe_proxy")
-        self.service = native.G2PIntakeFormDataService.get_component()
+        from openg2p_registry_core.models import G2PIntakeFormDefinition, G2PIntakeFormUITab, G2PIntakeFormUITabSection
+        from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
+        self.service = G2PIntakeFormDataService.get_component() or G2PIntakeFormDataService()
         self.previous_engine = dbengine.get()
         dbengine.set(self.fixture.engine)
+        # The default reference can repeat for drafts saved in the same second.
+        references = patch("openg2p_registry_core.helpers.application_reference_generator.generate_application_reference",
+                           side_effect=lambda now=None: "TEST-" + uuid4().hex[:12].upper())
+        references.start()
+        self.addCleanup(references.stop)
+        async with self.fixture.sessions.begin() as session:
+            session.add_all([
+                G2PIntakeFormDefinition(form_id="form", register_id=self.fixture.farmer_id, form_mnemonic="synthetic",
+                                        number_of_verifications=0, used_only_in_ingestion_pipeline=False),
+                G2PIntakeFormUITab(tab_id="tab", form_id="form", tab_label="Synthetic", tab_order=1)])
+            await session.flush()
+            session.add(G2PIntakeFormUITabSection(tab_section_id="b1", tab_id="tab",
+                                                  section_id=self.fixture.section_id, section_order=1))
 
     async def asyncTearDown(self):
         from openg2p_fastapi_common.context import dbengine
