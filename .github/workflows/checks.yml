@@ -58,37 +58,16 @@ jobs:
             sleep 1
           done
           python -m pytest -q -p no:cacheprovider farmer-extension/tests/test_partner_signature_http.py --junitxml="$RUNNER_TEMP/signature-tests.xml"
-          python - "$RUNNER_TEMP/signature-tests.xml" <<'PY'
-          import sys
-          import xml.etree.ElementTree as ET
-          root = ET.parse(sys.argv[1]).getroot()
-          skipped = [case.get("name", "") for case in root.iter("testcase") if case.find("skipped") is not None]
-          assert not skipped, f"Signature tests skipped: {skipped}"
-          assert sum(int(suite.get("tests", "0")) for suite in root.iter("testsuite")) > 0
-          PY
+          python ci/validation/check_extension_tests.py "$RUNNER_TEMP/signature-tests.xml"
           python -m pytest -q -p no:cacheprovider farmer-extension/tests/test_name_rules.py --junitxml="$RUNNER_TEMP/name-rule-tests.xml"
-          python - "$RUNNER_TEMP/name-rule-tests.xml" <<'PY'
-          import sys
-          import xml.etree.ElementTree as ET
-          root = ET.parse(sys.argv[1]).getroot()
-          skipped = [case.get("name", "") for case in root.iter("testcase") if case.find("skipped") is not None]
-          assert not skipped, f"Node name-rule tests skipped: {skipped}"
-          assert sum(int(suite.get("tests", "0")) for suite in root.iter("testsuite")) > 0
-          PY
+          python ci/validation/check_extension_tests.py "$RUNNER_TEMP/name-rule-tests.xml"
           python -m pytest -q -p no:cacheprovider test/unit/test_reporting_geography.py test/unit/test_sample_approver_password.py test/unit/test_sample_sections_in_seed.py test/unit/test_sample_required_fields.py
       - name: Platform AWE settings tests
         run: |
           docker build -f ci/refactor/profile-tests.Dockerfile -t farmer-registry-profile-tests .
           mkdir -p "$RUNNER_TEMP/farmer-profile-tests"
           docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/farmer-profile-tests:/reports" -w /repo/farmer-extension -e PYTHONPATH=/repo/farmer-extension/src farmer-registry-profile-tests -m pytest -q -p no:cacheprovider --junitxml=/reports/platform-tests.xml tests/test_awe_process_settings.py tests/test_dci_photo_search.py tests/test_farmer_notice_publish.py
-          python - "$RUNNER_TEMP/farmer-profile-tests/platform-tests.xml" <<'PY'
-          import sys
-          import xml.etree.ElementTree as ET
-          root = ET.parse(sys.argv[1]).getroot()
-          skipped = [case.get("name", "") for case in root.iter("testcase") if case.find("skipped") is not None]
-          assert not skipped, f"Platform profile tests skipped: {skipped}"
-          assert sum(int(suite.get("tests", "0")) for suite in root.iter("testsuite")) > 0
-          PY
+          python ci/validation/check_extension_tests.py "$RUNNER_TEMP/farmer-profile-tests/platform-tests.xml"
 
 
   chart:

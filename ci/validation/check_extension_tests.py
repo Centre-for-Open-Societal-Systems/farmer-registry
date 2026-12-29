@@ -89,14 +89,14 @@ def check_suite_skips(cases: list[tuple[str, str]], db_stems: set[str]) -> None:
         raise RuntimeError("Expected skip(s) no longer skipped; update the exception list: " + ", ".join(sorted(stale)))
 
 
-def check_database_report(report: Path, filename: str) -> None:
+def check_no_skips(report: Path, label: str) -> None:
     cases = skipped_cases(report)
     for nodeid, reason in cases:
         print(f"SKIP {nodeid}: {reason}")
     if cases:
-        raise RuntimeError(f"Database tests skipped in {filename}: " + ", ".join(x[0] for x in cases))
+        raise RuntimeError(f"Tests skipped in {label}: " + ", ".join(x[0] for x in cases))
     if test_count(report) == 0:
-        raise RuntimeError(f"No database tests ran in {filename}")
+        raise RuntimeError(f"No tests ran in {label}")
 
 
 def print_pytest_last_line(label: str, result) -> None:
@@ -149,11 +149,10 @@ def run(image: str, docker=invoke) -> None:
                           "python -m pytest -q -p no:cacheprovider --junitxml=/reports/suite.xml tests"]
             suite_result = docker(suite_args)
             print_pytest_last_line("Farmer extension suite", suite_result)
-            if suite_report.exists():
-                check_suite_skips(skipped_cases(suite_report), db_stem)
             check_result(suite_result, "Farmer extension suite")
             if not suite_report.exists():
                 raise RuntimeError("Farmer extension suite did not write its JUnit report")
+            check_suite_skips(skipped_cases(suite_report), db_stem)
 
             password = secrets.token_hex(24)
             database = f"farmer-test-pg-{suffix}"
@@ -196,11 +195,10 @@ def run(image: str, docker=invoke) -> None:
                 result = docker(args, env=db_env)
                 print_pytest_last_line(f"Database tests {path.name}", result)
                 report_path = reports / f"database-{index}.xml"
-                if report_path.exists():
-                    check_database_report(report_path, path.name)
                 check_result(result, f"database tests in {path.name}", password)
                 if not report_path.exists():
                     raise RuntimeError(f"Database tests in {path.name} did not write a JUnit report")
+                check_no_skips(report_path, path.name)
     except Exception:
         if database_started:
             try:
@@ -214,12 +212,21 @@ def run(image: str, docker=invoke) -> None:
         cleanup_owned(docker, owner, network, network_created)
 
 
-if __name__ == "__main__":
+def main(arguments: list[str]) -> None:
+    if arguments:
+        # Other CI steps pass their JUnit reports here, so that a listed exception really runs there.
+        for report in arguments:
+            check_no_skips(Path(report), Path(report).name)
+        return
     image = os.environ.get("FARMER_EXTENSION_TEST_IMAGE")
     if not image:
-        raise SystemExit("FARMER_EXTENSION_TEST_IMAGE is required")
+        raise RuntimeError("FARMER_EXTENSION_TEST_IMAGE is required")
+    run(image)
+
+
+if __name__ == "__main__":
     try:
-        run(image)
+        main(sys.argv[1:])
     except (RuntimeError, subprocess.TimeoutExpired) as error:
         print(str(error), file=sys.stderr)
         raise SystemExit(1)

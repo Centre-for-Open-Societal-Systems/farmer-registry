@@ -118,12 +118,12 @@ class ExtensionTestRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "empty.xml"
             write_report(path, tests=0)
-            with self.assertRaisesRegex(RuntimeError, "No database tests ran"):
-                runner.check_database_report(path, "test_native.py")
+            with self.assertRaisesRegex(RuntimeError, "No tests ran"):
+                runner.main([str(path)])
             write_report(path, [("test_native::test_postgres", "Requires isolated PostgreSQL")])
             with patch("builtins.print"):
-                with self.assertRaisesRegex(RuntimeError, "Database tests skipped"):
-                    runner.check_database_report(path, "test_native.py")
+                with self.assertRaisesRegex(RuntimeError, "Tests skipped"):
+                    runner.main([str(path)])
 
     def test_database_timeout_removes_every_owned_container_before_network(self):
         calls = []
