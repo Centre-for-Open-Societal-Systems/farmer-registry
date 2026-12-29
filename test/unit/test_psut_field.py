@@ -39,5 +39,16 @@ def test_identity_is_on_normal_and_migration_intake_forms():
     assert "farmer_data_migration" in migration
 
 
+def test_the_source_ids_are_in_no_editable_section_of_the_record():
+    ids = {f"{FARMER}.{field}" for field in ("pula_id", "odk_farmer_id", "odk_member_id")}
+    sections = {key: definitions.sections()[key]["section_ui_schema"]
+                for key in definitions.attached("farmer_farmer_tab", "g2p_register_ui_tab_sections")}
+    holding = {key for key, schema in sections.items()
+               if ids & {str(w.get("widget-data-path")) for w in definitions.widgets(schema)}}
+    assert holding == {"farmer_import_information"}
+    assert sections["farmer_import_information"]["section-editable"] is False
+    assert [w["widget-id"] for w in definitions.widgets(sections["farmer_ids"])] == ["ids_psut"]
+
+
 def test_psut_has_a_label():
     assert definitions.translations()["psut"] == "PSUT"
