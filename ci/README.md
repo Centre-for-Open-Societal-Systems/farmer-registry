@@ -13,6 +13,11 @@ What checks a change to this repository, and where each check runs. How to run t
 | Jenkins, [`Jenkinsfile`](../Jenkinsfile) | one multibranch job | `staging` branch: [`pipelines/staging.groovy`](pipelines/staging.groovy). `main` branch: [`pipelines/main.groovy`](pipelines/main.groovy), which builds, deploys prod and publishes to oan-helm `repository/main/`. Everything else, including pull requests: [`pipelines/dev.groovy`](pipelines/dev.groovy). Both start with `validate.sh` in the [validation image](validation/Dockerfile). Only `develop` goes on to publish and deploy. Neither deploys until every GitHub check of the commit is green ([`deploy/require-green-checks.sh`](deploy/require-green-checks.sh)). |
 | Jenkins, [`Jenkinsfile.operator`](../Jenkinsfile.operator) | started by hand only | Operator actions such as fresh install ([`pipelines/operator.groovy`](pipelines/operator.groovy)). |
 
+The `develop_agristack` branch runs [`pipelines/agristack.groovy`](pipelines/agristack.groovy): once every GitHub check
+of the commit is green, it publishes the images and the chart. Only the job in the Jenkins folder `Open Agri Stack` then
+installs that chart on the Open Agri Stack server, with its own credential `agristack-kubeconfig`. Pull requests into this
+branch are validated by `pipelines/dev.groovy`, like all others.
+
 ## validation/validate.sh
 
 The offline gate, the same on GitHub and in Jenkins. It needs no cloud credentials, and Jenkins mounts the
