@@ -1,6 +1,7 @@
 """The native "Import from file" menu for the Farmer intake form: its own file-import data model whose key paths,
 pass-through pattern and Jinja template take one flat CSV or Excel row (docs/file-import.md). The ODK model is not
 touched."""
+import ast
 import json
 import re
 from pathlib import Path
@@ -79,9 +80,13 @@ def test_intake_templates_send_only_sections_on_their_seeded_form(filename, form
         if tab_id in tab_ids:
             form_section_ids.add(section)
     form_sections = {section_mnemonics[section] for section in form_section_ids}
+    # What the ODK transform writes and the connectors may send, farm inputs and documents included: the
+    # template has to leave out what this form does not have.
+    transform = (ROOT / 'odk' / 'transform.py').read_text(encoding='utf-8')
+    ingested = ast.literal_eval(re.search(r'^SECTIONS = (\(.*?\))$', transform, re.M | re.S).group(1))
     template = (ROOT / 'templates' / filename).read_text(encoding='utf-8')
     expanded = ({**BASE} if 'file_import' in filename else
-                {'oan_intake_sections': {section: [] for section in form_sections}})
+                {'oan_intake_sections': {section: [] for section in ingested}})
     sent = json.loads(Environment().from_string(template).render(expanded=expanded))
     assert set(sent) <= form_sections, f'{filename} sends sections absent from form {form_id}'
 
