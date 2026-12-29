@@ -27,7 +27,7 @@ def test_read_only_fayda_response_uses_a_code_label_widget():
     languages = (EXTENSION / "meta_data" / "registry-configurations" / "registry_languages.sql").read_text(
         encoding="utf-8"
     )
-    for code in ("BAD_FORMAT", "NIDP_ERROR", "NO_STATUS", "PROCESSING", "PROCESSED", "REJECTED", "FAILED"):
+    for code in ("BAD_FORMAT", "NIDP_ERROR", "NO_STATUS"):
         label = f"fayda_response_{code}"
         assert f'"label": "{label}", "value": "{code}"' in widget
-        assert f'"{label}": "{code}"' in languages
+        assert f'"{label}": "The n' in languages

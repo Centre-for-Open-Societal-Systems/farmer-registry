@@ -4871,11 +4871,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           {"label": "ID_CHANGED", "value": "ID_CHANGED"},
           {"label": "fayda_response_BAD_FORMAT", "value": "BAD_FORMAT"},
           {"label": "fayda_response_NIDP_ERROR", "value": "NIDP_ERROR"},
-          {"label": "fayda_response_NO_STATUS", "value": "NO_STATUS"},
-          {"label": "fayda_response_PROCESSING", "value": "PROCESSING"},
-          {"label": "fayda_response_PROCESSED", "value": "PROCESSED"},
-          {"label": "fayda_response_REJECTED", "value": "REJECTED"},
-          {"label": "fayda_response_FAILED", "value": "FAILED"}
+          {"label": "fayda_response_NO_STATUS", "value": "NO_STATUS"}
          ]},
        "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.fayda_response", "operator": "notEquals", "value": "__never__"}}]}
         },
