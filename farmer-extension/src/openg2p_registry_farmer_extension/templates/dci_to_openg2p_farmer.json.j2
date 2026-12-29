@@ -19,6 +19,12 @@
 {%- endmacro -%}
 {%- macro fayda_of(raw) -%}{{ fayda_ids(raw).split('|')[0] }}{%- endmacro -%}
 {%- macro fin_of(raw) -%}{{ fayda_ids(raw).split('|')[1] }}{%- endmacro -%}
+{#- A number of the message as a JSON number, or null when it is missing or not a number: the columns refuse empty text. -#}
+{%- macro number(value) -%}
+{%- set raw = (value if value is not none and value is not boolean else '') | string | trim -%}
+{%- set digits = (raw[1:] if raw[:1] in ['+', '-'] else raw).replace('.', '', 1) -%}
+{{- (raw | float) if digits.isdigit() and digits.isascii() else 'null' -}}
+{%- endmacro -%}
 {% set d = expanded if expanded is defined else {} %}
 {% set farmer = d.get("famer_personal_details", {}) %}
 {% set farmer_demo = farmer.get("demographic_info", {}) %}
@@ -90,8 +96,8 @@
   "farmer_location": [
     {
       "locality": "{{ first_place.get('name', '') }}",
-      "latitude": "{{ first_geo.get('latitude', '') }}",
-      "longitude": "{{ first_geo.get('longitude', '') }}",
+      "latitude": {{ number(first_geo.get('latitude')) }},
+      "longitude": {{ number(first_geo.get('longitude')) }},
       "registration_date": "{{ (d.get('registration_date', '') or '').split('T')[0] }}"
     }
   ],
@@ -157,12 +163,12 @@
     {
       "record_name": "{{ place.get('name', 'Farm') }}",
       "land_ownership_type": "owner",
-      "land_size": "",
+      "land_size": null,
       "unit": "HECTARE",
       "current_land_use": "AGRICULTURAL",
       "farming_type": "{{ land_farming_type }}",
-      "latitude": "{{ geo.get('latitude', '') }}",
-      "longitude": "{{ geo.get('longitude', '') }}"
+      "latitude": {{ number(geo.get('latitude')) }},
+      "longitude": {{ number(geo.get('longitude')) }}
     }{% if not loop.last %},{% endif %}
 {% endfor %}
   ],
