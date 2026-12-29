@@ -16,12 +16,14 @@ class PartnerMessageCoordinatesNativeTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
-        from openg2p_fastapi_common.context import dbengine
+        from openg2p_fastapi_common.context import async_session_maker, dbengine
         from openg2p_registry_core.models import G2PIntakeFormDefinition, G2PIntakeFormUITab, G2PIntakeFormUITabSection
         from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
         self.service = G2PIntakeFormDataService.get_component() or G2PIntakeFormDataService()
         self.previous_engine = dbengine.get()
         dbengine.set(self.fixture.engine)
+        # The platform keeps its session factory; without this it would still use the previous test's database.
+        async_session_maker.set(None)
         # The default reference can repeat for drafts saved in the same second.
         references = patch("openg2p_registry_core.helpers.application_reference_generator.generate_application_reference",
                            side_effect=lambda now=None: "TEST-" + uuid4().hex[:12].upper())
@@ -37,8 +39,9 @@ class PartnerMessageCoordinatesNativeTests(unittest.IsolatedAsyncioTestCase):
                                                   section_id=self.fixture.section_id, section_order=1))
 
     async def asyncTearDown(self):
-        from openg2p_fastapi_common.context import dbengine
+        from openg2p_fastapi_common.context import async_session_maker, dbengine
         dbengine.set(self.previous_engine)
+        async_session_maker.set(None)
         await self.fixture.asyncTearDown()
 
     async def test_rendered_partner_coordinates_save(self):
