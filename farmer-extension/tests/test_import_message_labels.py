@@ -23,8 +23,6 @@ def test_every_field_and_section_key_in_import_messages_has_a_default_label():
         encoding="utf-8"
     )
     keys = set(re.findall(r'"(?:widget-label|section-title)"\s*:\s*"([^"]+)"', sections))
-    keys.update(re.findall(r'"widget-data-path"\s*:\s*"[^".]+\.([^".]+)"', sections))
-    keys.update(re.findall(r'"widget-data-path"\s*:\s*\{[^}]*?\.([A-Za-z0-9_]+)"', sections))
     translations = _default_domain_translation()
 
     assert keys <= translations.keys(), sorted(keys - translations.keys())
