@@ -79,7 +79,8 @@ def test_pin_is_rebuilt_from_the_commit(bump):
     pin = bump.new_pin(COMMIT, fetch=oan.fetch)
     assert pin["version"] == "1.0.0-dev.21"                         # from releases/current.yaml, not the dashboard line
     assert pin["sha256"] == digest
-    assert pin["platformVersion"] == "1.2.2-rc.700"                 # read from the archive
+    assert pin["platformVersion"] == "1.3.2"                         # build platform remains pinned
+    assert pin["archivePlatformVersion"] == "1.2.2-rc.700"          # central archive platform read from archive
     assert pin["repository"].endswith("/oan-helm/" + COMMIT + "/repository/")
     assert bump.archive_url(pin) == pin["repository"] + CHART + "-1.0.0-dev.21.tgz"
     assert (pin["environment"], pin["namespace"], pin["release"], pin["name"]) == ("dev", "farmer", "farmer-registry", CHART)
@@ -186,10 +187,11 @@ def test_only_the_dev_pin_is_rewritten_even_for_a_new_platform(bump):
     oan = Published()
     oan.release("1.0.0-dev.22", "1.2.2-rc.700")
     new, _ = proposal(bump, old, oan)
-    assert new["platformVersion"] == "1.2.2-rc.700"
+    assert new["platformVersion"] == "1.3.2"
+    assert new["archivePlatformVersion"] == "1.2.2-rc.700"
     assert bump.update_companions(old, new, root=bump.ROOT) == []
     staging = (bump.ROOT / "ci/deploy/oan-chart-staging.json").read_text()
-    assert bump.apply_pin(old, new, bump.ROOT) == ["ci/deploy/oan-chart.json"]
+    assert [Path(path).as_posix() for path in bump.apply_pin(old, new, bump.ROOT)] == ["ci/deploy/oan-chart.json"]
     assert json.loads(bump.PROFILE.read_text())["version"] == "1.0.0-dev.22"
     assert (bump.ROOT / "ci/deploy/oan-chart-staging.json").read_text() == staging   # the staging pin is never touched
 

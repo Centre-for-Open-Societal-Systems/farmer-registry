@@ -53,7 +53,7 @@ FARMER = {
     "internal_record_id": "i-1", "functional_record_id": "FR-0000000123", "foundational_id": "1234 5678 9012 3456",
     "last_approved_at": "2026-11-01T10:00:00", "record_status": "ACTIVE",
     "record_image_document_id": "doc-1",
-    "record_image_url": "https://minio-farmer.example.org/documents/abc123?X-Amz-Signature=x",
+    "record_image_url": "https://garage-farmer.example.org/documents/abc123?X-Amz-Signature=x",
     "has_national_id": True, "rid": "12345678901234567890123456789", "odk_farmer_id": "ODK-1", "pula_id": "P-1",
     "first_name": "Abebe", "middle_name": "Kebede", "last_name": "Bekele",
     "language_spoken": "OROMO", "first_name_local": "Abbee", "middle_name_local": "Kabbadaa", "last_name_local": "Baqqalaa",
@@ -94,6 +94,19 @@ def test_block_carries_every_farmer_tab_field():
         assert block[key] == FARMER[key], key
     assert block["fan"] == "1234567890123456" and block["fin"] is None
     assert block["region_name"] == "Oromia" and block["woreda_id"] == "w-1"
+
+
+def test_text_location_is_omitted_from_search_and_profile_messages():
+    normal = _both_messages()
+    legacy = _both_messages(geo_code_hierarchy_json=json.dumps(FARMER["geo_code_hierarchy_json"]))
+    for expected, actual in zip(normal, legacy):
+        assert actual["geo_code_hierarchy_json"] is None
+        for level in ("region", "zone", "woreda", "kebele"):
+            assert actual[f"{level}_id"] is None
+            assert actual[f"{level}_name"] is None
+        for key in expected.keys() - {"geo_code_hierarchy_json", "region_id", "region_name", "zone_id",
+                                      "zone_name", "woreda_id", "woreda_name", "kebele_id", "kebele_name"}:
+            assert actual[key] == expected[key], key
 
 
 def test_local_names_go_to_other_unless_the_language_is_amharic():
@@ -162,7 +175,7 @@ def test_no_photo_without_url_function_or_readable_image():
     assert _block(FARMER, with_photo=False)["photo"] is None
     assert _block(FARMER, stored={})["photo"] is None
     assert _block(FARMER, stored={("documents", "abc123"): b"not an image"})["photo"] is None
-    other_bucket = {**FARMER, "record_image_url": "https://minio/templates/abc123"}
+    other_bucket = {**FARMER, "record_image_url": "https://garage/templates/abc123"}
     assert _block(other_bucket)["photo"] is None
 
 

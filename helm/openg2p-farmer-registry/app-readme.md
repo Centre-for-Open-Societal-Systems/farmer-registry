@@ -23,6 +23,16 @@ See [included services](https://github.com/Centre-for-Open-Societal-Systems/oan-
 [readiness](https://github.com/Centre-for-Open-Societal-Systems/oan-helm/blob/main/docs/readiness.md) and
 [Rancher instructions](https://github.com/Centre-for-Open-Societal-Systems/oan-helm/blob/main/docs/rancher-dev.md).
 
-Dev URLs use `<service>.development.oanstaging.com`. The environment-owned
-wildcard DNS/TLS and `istio-system/development` Gateway must be prepared first.
+Use a domain such as `example.org` in local examples. The target environment
+must provide matching DNS, TLS, and an Istio Gateway before installation.
 See the service onboarding and enablement guide in `docs/service-onboarding.md`.
+
+## Approval workflow prerequisites
+
+AWE policy data is loaded by db-seed on every installation. A fresh install does
+not create the approvers `alex.carter` and `nina.patel`; an administrator must
+create them in the `staff` realm, grant the needed AWE roles and policy tasks,
+and issue secure credentials. Partner API uses the Master Data client
+credentials and token endpoint; the Celery worker uses its own AWE-prefixed
+client settings. The chart leaves demo-user passwords empty and does not supply
+credentials for the approver accounts.

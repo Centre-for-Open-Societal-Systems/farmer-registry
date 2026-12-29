@@ -2,7 +2,8 @@
 kebele name and no invented crop end use."""
 
 import asyncio
-from unittest.mock import AsyncMock, patch
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from openg2p_registry_farmer_extension.odk.transform import intake_sections
 
@@ -58,13 +59,23 @@ _INDEX = {"140101101001": {"level_mnemonic": "kebele", "level_value_id": "140101
                            "level_value_mnemonic": "Kebele Ten", "parent_level_value_id": None}}
 
 
-def _land(kebele):
-    from openg2p_registry_core.helpers.master_data import MasterDataClient
+class _Catalogue:
+    """The platform's Master Data client, answering from _INDEX."""
 
-    from openg2p_registry_farmer_extension.register_domain.services import derivations
+    async def geo_unit(self, unit_id):
+        units, node = [], _INDEX.get(unit_id)
+        while node:
+            units.insert(0, SimpleNamespace(unit_id=node["level_value_id"], name=node["level_value_mnemonic"],
+                                            level_mnemonic=node["level_mnemonic"]))
+            node = _INDEX.get(node["parent_level_value_id"])
+        return SimpleNamespace(units=units) if units else None
+
+
+def _land(kebele):
+    from openg2p_registry_farmer_extension.register_domain.services import derivations, master_data
 
     record = {"land_kebele": kebele}
-    with patch.object(MasterDataClient, "_load_geo_index", AsyncMock(return_value=_INDEX)):
+    with patch.object(master_data, "_platform_client", lambda: _Catalogue()):
         asyncio.run(derivations.LandDerivations().derive([record]))
     return record["land_kebele"]
 

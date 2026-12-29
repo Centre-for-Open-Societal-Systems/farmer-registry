@@ -191,18 +191,20 @@ def _invalid(message: str) -> G2PRegistryException:
 
 
 class NrlaisIngestService(SignedIngestService):
-    async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
+    async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None,
+                          **platform_options):
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
             if data_model.data_model_id != NRLAIS_DATA_MODEL:
                 return await super().ingest_data(data_model_mnemonic, ingest_data,
-                                                 register_id=register_id, intake_form_id=intake_form_id)
+                                                 register_id=register_id, intake_form_id=intake_form_id,
+                                                 **platform_options)
             try:
                 check_size(ingest_data)
             except InvalidNrlaisMessage as error:
                 raise _invalid(str(error)) from None
             partner, _, _, key_path = await self._match_model_signature_pattern(
-                data_model.data_model_id, ingest_data, session)
+                data_model.data_model_id, ingest_data, session, **platform_options)
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:
                 raise _invalid("NRLAIS message: header.message_id is required")

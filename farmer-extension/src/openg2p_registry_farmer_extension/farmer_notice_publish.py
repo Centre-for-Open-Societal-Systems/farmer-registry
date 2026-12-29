@@ -18,7 +18,7 @@ FARMER_NOTICE_TOPICS = frozenset({
 
 
 class FarmerNoticePublisher(WebsubHelper):
-    def publish(self, topic: str, payload: dict | None):
+    async def publish(self, topic: str, payload: dict | None):
         if topic in FARMER_NOTICE_TOPICS:
             farmer_id = payload.get("farmer_id") if isinstance(payload, dict) else None
             if not is_publishable_farmer_id(farmer_id):
@@ -29,7 +29,7 @@ class FarmerNoticePublisher(WebsubHelper):
                 if not isinstance(reference, dict) or reference.get("farmer_id") != farmer_id:
                     _logger.info("Skipped Farmer notice with a mismatched profile ID on %s", topic)
                     return
-        return super().publish(topic, payload)
+        await super().publish(topic, payload)
 
 
 def install() -> None:

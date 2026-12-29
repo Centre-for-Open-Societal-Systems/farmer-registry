@@ -18,7 +18,7 @@ The photo reaches _persist_embedded_profile_photo by one of two routes:
 One field, one stored document_id, so a photo captured at intake is the same
 profile picture the detail view's header renders.
 
-The upload itself (MinIO + G2PRegistryDocument catalog row) is the platform's
+The upload itself (Garage + G2PRegistryDocument catalog row) is the platform's
 upload_embedded_file, exercised elsewhere; here it is stubbed so these tests
 assert only the routing/normalization contract.
 """
@@ -75,7 +75,7 @@ class TestEmbeddedProfilePhotoPersistence(unittest.TestCase):
         URL string; that is not a fresh pick and must not clobber the stored
         document_id -- but it still must not reach the insert."""
         record = {
-            "record_image_url": "https://minio.localtest.me/documents/abc?sig=x",
+            "record_image_url": "https://garage.localtest.me/documents/abc?sig=x",
             "record_image_document_id": "existing-doc",
         }
         upload = self._run(record)

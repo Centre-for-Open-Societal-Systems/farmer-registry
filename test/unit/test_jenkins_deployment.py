@@ -252,14 +252,19 @@ def test_prepare_uses_dev_config_and_keeps_awe_secret_refs_and_dashboard_image(r
     assert result["analytics"]["reportingViews"]["generate"] is False
 
 
-REFERENCE = "REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT"
+REFERENCE = {
+    "staff-portal-api": "REGISTRY_STAFF_PORTAL_API_APPLICATION_REFERENCE_FORMAT",
+    "partner-api": "REGISTRY_PARTNER_API_APPLICATION_REFERENCE_FORMAT",
+    "celery-worker": "REGISTRY_CELERY_WORKERS_APPLICATION_REFERENCE_FORMAT",
+}
 
 
 @pytest.mark.parametrize("suffix", ["staff-portal-api", "partner-api", "celery-worker"])
 def test_an_empty_installed_reference_format_may_be_filled(release, suffix):
     before, after = release
-    for documents, entry in ((before, {"name": REFERENCE}),
-                             (after, {"name": REFERENCE, "value": "{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}"})):
+    name = REFERENCE[suffix]
+    for documents, entry in ((before, {"name": name}),
+                             (after, {"name": name, "value": "{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}"})):
         for doc in documents:
             if doc["kind"] == "Deployment" and doc["metadata"]["name"] == "farmer-registry-" + suffix:
                 deployment.pod(doc)["containers"][0]["env"].append(entry)

@@ -35,13 +35,23 @@ _INDEX = {unit: {"level_mnemonic": level, "level_value_id": unit, "level_value_m
           for position, (level, unit, name) in enumerate(_UNITS)}
 
 
+class _Catalogue:
+    """The platform's Master Data client, answering from _INDEX."""
+
+    async def geo_unit(self, unit_id):
+        units, node = [], _INDEX.get(unit_id)
+        while node:
+            units.insert(0, SimpleNamespace(unit_id=node["level_value_id"], name=node["level_value_mnemonic"],
+                                            level_mnemonic=node["level_mnemonic"]))
+            node = _INDEX.get(node["parent_level_value_id"])
+        return SimpleNamespace(units=units) if units else None
+
+
 def _derive(record):
     """Through the platform's own Master Data client; only its read is replaced."""
-    from openg2p_registry_core.helpers.master_data import MasterDataClient
+    from openg2p_registry_farmer_extension.register_domain.services import derivations, master_data
 
-    from openg2p_registry_farmer_extension.register_domain.services import derivations
-
-    with patch.object(MasterDataClient, "_load_geo_index", AsyncMock(return_value=_INDEX)):
+    with patch.object(master_data, "_platform_client", lambda: _Catalogue()):
         asyncio.run(derivations.FarmerDerivations().derive([record]))
     return record
 
@@ -52,7 +62,7 @@ def test_location_names_and_parents_come_from_master_data():
                         "level_value_mnemonic": "999999"}]})})
     assert (record["region_name"], record["zone_name"], record["woreda_name"], record["kebele_name"]) == (
         "Addis Ababa", "Gulele Subcity", "Wereda 01", "1")
-    assert [u["level_value_id"] for u in json.loads(record["geo_code_hierarchy_json"])["hierarchy"]] == [
+    assert [u["level_value_id"] for u in record["geo_code_hierarchy_json"]["hierarchy"]] == [
         "ET", "ET14", "ET1401", "140101", "140101101001"]
 
 
@@ -60,6 +70,32 @@ def test_an_unknown_location_is_left_as_sent():
     sent = {"hierarchy": [{"level_mnemonic": "REGION", "level_value_id": "X", "level_value_mnemonic": "X"}]}
     record = _derive({"geo_lowest_level_value_id": "X", "geo_code_hierarchy_json": sent})
     assert record["geo_code_hierarchy_json"] == sent and record["region_name"] == "X"
+
+
+def test_a_text_location_is_replaced_by_the_master_data_object():
+    record = _derive({"geo_lowest_level_value_id": "140101101001", "geo_code_hierarchy_json": json.dumps(
+        {"hierarchy": [{"level_mnemonic": "WOREDA", "level_value_id": "999999",
+                        "level_value_mnemonic": "999999"}]})})
+    assert isinstance(record["geo_code_hierarchy_json"], dict)
+    assert [u["level_value_id"] for u in record["geo_code_hierarchy_json"]["hierarchy"]] == [
+        "ET", "ET14", "ET1401", "140101", "140101101001"]
+
+
+def test_an_odk_location_stays_an_object_through_the_real_farmer_models():
+    from openg2p_registry_core.services import G2PGeoHierarchyService
+    from openg2p_registry_farmer_extension.odk.transform import location
+    from openg2p_registry_farmer_extension.register_domain.models import G2PIntakeFormFarmer, G2PRegisterFarmer
+
+    hierarchy = {"hierarchy": [{"level_mnemonic": "KEBELE", "level_value_id": "140101101001",
+                                 "level_value_mnemonic": "1"}]}
+    service = SimpleNamespace(get_geo_hierarchy_sync=lambda unit_id: hierarchy)
+    with patch.object(G2PGeoHierarchyService, "get_component", return_value=service):
+        row = location({"region": "ET14", "zone": "ET1401", "woreda": "140101", "kebele": "140101101001"}, None)
+        intake = G2PIntakeFormFarmer(**row)
+        register = G2PRegisterFarmer(**{key: getattr(intake, key) for key in row})
+    assert isinstance(intake.geo_code_hierarchy_json, dict)
+    assert isinstance(register.geo_code_hierarchy_json, dict)
+    assert register.geo_code_hierarchy_json == row["geo_code_hierarchy_json"]
 
 
 def test_the_main_farmer_is_found_from_an_additional_farmer():

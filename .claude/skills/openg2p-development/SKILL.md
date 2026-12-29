@@ -205,7 +205,7 @@ schema → `WebsubHelper.publish()` POSTs to the hub, which fans out to
 subscribers. Default retry ceiling is 5 attempts before terminal failure.
 
 **Partner APIs:** async `POST /partner/ingest_data`
-(above), `POST /dci/sync/search` and `POST /dci/async/search` (DCI-standard envelope,
+(above), `POST /dci/registry/sync/search` and `POST /dci/registry/async/search` (DCI-standard envelope,
 `idtype-value` or MongoDB-style `expression` queries, paginated), and
 `GET /ping`. See the platform source for the full list of routes. Partner
 requests carry a JWS signature, not a staff session token; partner

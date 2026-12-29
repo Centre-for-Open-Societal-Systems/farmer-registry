@@ -109,20 +109,20 @@ def odk_submission(document_id):
 
 
 def test_odk_photo_gets_its_url_on_every_reader(photos):
-    photos.documents.urls = {"odk-doc": "https://minio/documents/odk-doc"}
+    photos.documents.urls = {"odk-doc": "https://garage/documents/odk-doc"}
     platform = photos.platform()
     for reader in ("get_intake_form_submission", "get_submission_payload", "get_tab_records"):
         submission = odk_submission("odk-doc")
         asyncio.run(getattr(platform, reader)(submission))
-        assert submission[1].records[0]["record_image_url"] == "https://minio/documents/odk-doc", reader
+        assert submission[1].records[0]["record_image_url"] == "https://garage/documents/odk-doc", reader
         assert "record_image_url" not in submission[0].records[0]
 
 
 def test_web_draft_photo_gets_its_url(photos):
-    photos.documents.urls = {"web-doc": "https://minio/documents/web-doc"}
+    photos.documents.urls = {"web-doc": "https://garage/documents/web-doc"}
     draft = [Payload([{"record_image_document_id": "web-doc"}])]
     asyncio.run(photos.platform().get_submission_payload(draft))
-    assert draft[0].records[0]["record_image_url"] == "https://minio/documents/web-doc"
+    assert draft[0].records[0]["record_image_url"] == "https://garage/documents/web-doc"
 
 
 def test_no_photo_asks_nothing(photos):

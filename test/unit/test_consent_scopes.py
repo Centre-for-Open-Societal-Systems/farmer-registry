@@ -21,15 +21,9 @@ ROOT = Path(__file__).resolve().parents[2]
 EXT = ROOT / "farmer-extension/src/openg2p_registry_farmer_extension"
 VALUES = ROOT / "helm/openg2p-farmer-registry/values.yaml"
 
-# Scope ids that are not top-level keys today. The sanity names are the section scopes of a later platform's data
-# scope service (test/integration/test_data_scopes.py); at the pinned platform the sanity image's own defaults are
-# farmer_personal_details, denying family_details, farm_details and machineries_details. Remove an entry once its
-# scope is corrected: the test fails while a listed gap no longer exists.
-KNOWN_INVALID = {
-    ("values.yaml registry.sanity.dataScopes", "personal_details"),
-    ("values.yaml registry.sanity.deniedScopes", "farmer_identifiers"),
-    ("values.yaml registry.sanity.deniedScopes", "contact"),
-}
+# Scope ids that are not top-level keys today. Remove an entry once its scope is corrected: the test fails while a
+# listed gap no longer exists.
+KNOWN_INVALID = set()
 
 
 def releasable_scopes():
@@ -57,3 +51,9 @@ def test_consent_scope_ids_are_releasable():
     invalid = {(where, scope) for where, scope in named if scope not in releasable}
     assert invalid == KNOWN_INVALID, {"new": sorted(invalid - KNOWN_INVALID),
                                       "fixed, remove from KNOWN_INVALID": sorted(KNOWN_INVALID - invalid)}
+
+
+def test_partner_signature_and_consent_enforcement_stay_enabled():
+    global_values = yaml.safe_load(VALUES.read_text(encoding="utf-8"))["global"]
+    assert global_values["partnerSignatureValidationEnabled"] is True
+    assert global_values["consentEnforcementEnabled"] is True

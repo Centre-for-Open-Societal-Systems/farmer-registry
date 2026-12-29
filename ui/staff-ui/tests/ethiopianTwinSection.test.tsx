@@ -67,6 +67,17 @@ async function openEdit(view: ReturnType<typeof render>) {
     await waitFor(() => expect(view.container.querySelector('[data-edit-mode="true"]')).not.toBeNull());
 }
 
+// The date widget has one box each for day, month and year; clearing is saved when it loses focus.
+const dateBox = (part: 'DD' | 'MM' | 'YYYY') => document.querySelector(`input[placeholder="${part}"]`) as HTMLInputElement;
+
+function enterDate(value: string) {
+    const [year, month, day] = value ? value.split('-') : ['', '', ''];
+    fireEvent.change(dateBox('YYYY'), { target: { value: year } });
+    fireEvent.change(dateBox('MM'), { target: { value: month } });
+    fireEvent.change(dateBox('DD'), { target: { value: day } });
+    if (!value) fireEvent.blur(dateBox('DD'));
+}
+
 it.each(['loaded before render', 'hydrated after first render'])(
     'keeps an old Farmer birth twin clean when the record is %s', async (arrival) => {
         const saved = { first_name: 'Synthetic', gender: 'FEMALE', knows_exact_birth_date: true, birth_date: '1990-01-02' };
@@ -97,12 +108,11 @@ it('uses the seeded date widget to enter, change, toggle to No, and clear agreei
         birth_date: null,
     }, true);
     await openEdit(view);
-    const birthDate = document.querySelector('input[type="date"]') as HTMLInputElement;
-    expect(birthDate).not.toBeNull();
+    expect(dateBox('DD')).not.toBeNull();
 
-    fireEvent.change(birthDate, { target: { value: '1990-01-02' } });
+    enterDate('1990-01-02');
     await waitFor(() => expect((store.getState().widget.values as any)[FARMER]?.birth_date_ec).toBe('1982-04-24'));
-    fireEvent.change(birthDate, { target: { value: '1990-01-03' } });
+    enterDate('1990-01-03');
     await waitFor(() => expect((store.getState().widget.values as any)[FARMER]?.birth_date_ec).toBe('1982-04-25'));
 
     const noBirthDate = document.querySelector('[data-widget-id="knows_exact_birth_date"] select');
@@ -111,7 +121,7 @@ it('uses the seeded date widget to enter, change, toggle to No, and clear agreei
     expect((store.getState().widget.values as any)[FARMER]?.birth_date).toBe('1990-01-03');
     expect((store.getState().widget.values as any)[FARMER]?.birth_date_ec).toBe('1982-04-25');
 
-    fireEvent.change(birthDate, { target: { value: '' } });
+    enterDate('');
     await waitFor(() => {
         const farmer = (store.getState().widget.values as any)[FARMER];
         expect(farmer.birth_date).toBeNull();
@@ -164,13 +174,12 @@ it('uses the seeded crop date widget in a Farmer crop row window', async () => {
     const addRecord = [...document.querySelectorAll('button')].find((button) => button.textContent?.includes('addRecord'));
     expect(addRecord).toBeDefined();
     fireEvent.click(addRecord!);
-    await waitFor(() => expect(document.querySelector('input[type="date"]')).not.toBeNull());
-    const plantedDate = document.querySelector('input[type="date"]') as HTMLInputElement;
+    await waitFor(() => expect(dateBox('DD')).not.toBeNull());
 
-    fireEvent.change(plantedDate, { target: { value: '2023-09-12' } });
+    enterDate('2023-09-12');
     await waitFor(() => expect(Object.entries(store.getState().widget.values).find(([key]) => key.includes('planted_date_ec'))?.[1]).toBe('2016-01-01'));
-    fireEvent.change(plantedDate, { target: { value: '2023-09-11' } });
+    enterDate('2023-09-11');
     await waitFor(() => expect(Object.entries(store.getState().widget.values).find(([key]) => key.includes('planted_date_ec'))?.[1]).toBe('2015-13-06'));
-    fireEvent.change(plantedDate, { target: { value: '' } });
+    enterDate('');
     await waitFor(() => expect(Object.entries(store.getState().widget.values).find(([key]) => key.includes('planted_date_ec'))?.[1]).toBeNull());
 });

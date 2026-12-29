@@ -31,7 +31,8 @@ _matched = contextvars.ContextVar("oan_signed_ingest_matched", default=None)
 
 
 class SignedIngestService(G2PIngestService):
-    async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
+    async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None,
+                          **platform_options):
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
             if data_model.data_model_id not in SIGNED_DATA_MODELS:
@@ -41,8 +42,14 @@ class SignedIngestService(G2PIngestService):
                         message="Partner message: sections are taken only from a signed data model",
                     )
                 return await super().ingest_data(data_model_mnemonic, ingest_data,
-                                                 register_id=register_id, intake_form_id=intake_form_id)
-            matched = await self._match_model_signature_pattern(data_model.data_model_id, ingest_data, session)
+                                                 register_id=register_id, intake_form_id=intake_form_id,
+                                                 **platform_options)
+            # Farmer senders use an RS256 token whose claims bind the sender,
+            # message id and expiry. Verify that token ourselves, then disable
+            # only the platform's different detached verifier for the inner call.
+            platform_options = {**platform_options, "verify_signature": False}
+            matched = await self._match_model_signature_pattern(data_model.data_model_id, ingest_data, session,
+                                                                **platform_options)
             partner, _, _, key_path = matched
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:
@@ -59,19 +66,19 @@ class SignedIngestService(G2PIngestService):
             token = _matched.set(matched)
             try:
                 result = await self._ingest_once(session, partner.partner_id, data_model, message_id,
-                                                 ingest_data, register_id, intake_form_id)
+                                                 ingest_data, register_id, intake_form_id, platform_options)
                 # After the signed message, and again on a retry, so a farmer
                 # left out by a failure is still ingested.
                 for envelope in member_envelopes(ingest_data) if odk else []:
                     await self._ingest_once(session, partner.partner_id, data_model,
                                             envelope["body"]["header"]["message_id"], envelope,
-                                            register_id, intake_form_id)
+                                            register_id, intake_form_id, platform_options)
                 return result
             finally:
                 _matched.reset(token)
 
     async def _ingest_once(self, session, partner_id, data_model, message_id, ingest_data,
-                           register_id, intake_form_id):
+                           register_id, intake_form_id, platform_options):
         # Session lock across the platform's transaction; key name kept from earlier releases.
         lock = (func.hashtext("farmer-odk:" + partner_id), func.hashtext(message_id))
         await session.execute(select(func.pg_advisory_lock(*lock)))
@@ -88,23 +95,35 @@ class SignedIngestService(G2PIngestService):
                 _logger.info("Message %s from %s already ingested; returning its correlation id",
                              message_id, partner_id)
                 return first.ingest_correlation_id, await self._response_store_id(session, data_model)
+            # The platform's own check is off for this call: the signature is already checked, and it is not in
+            # the detached form that check reads.
             return await super().ingest_data(data_model.data_model_mnemonic, ingest_data,
-                                             register_id=register_id, intake_form_id=intake_form_id)
+                                             register_id=register_id, intake_form_id=intake_form_id,
+                                             **platform_options)
         finally:
             await session.execute(select(func.pg_advisory_unlock(*lock)))
 
-    async def _match_model_signature_pattern(self, data_model_id, ingest_data, session):
+    async def _match_model_signature_pattern(self, data_model_id, ingest_data, session, **platform_options):
         cached = _matched.get()
         if cached is not None:
             return cached
-        matched = await super()._match_model_signature_pattern(data_model_id, ingest_data, session)
-        if data_model_id in SIGNED_DATA_MODELS:
-            partner, signature, signature_payload, _ = matched
-            try:
-                await verify_partner_signature(partner.partner_id, signature, signature_payload, ingest_data,
-                                               get_partner_mgmt_settings().partner_mgmt_api_url)
-            except InvalidPartnerSignature as error:
-                raise HTTPException(status_code=401, detail=str(error)) from None
+        if data_model_id not in SIGNED_DATA_MODELS:
+            return await super()._match_model_signature_pattern(data_model_id, ingest_data, session,
+                                                               **platform_options)
+        on_partner = platform_options.pop("on_partner", None)
+        platform_options.pop("verify_signature", None)
+        platform_options.pop("signature_verifier", None)
+        platform_options["require_signature"] = True
+        matched = await super()._match_model_signature_pattern(data_model_id, ingest_data, session,
+                                                               **platform_options)
+        partner, signature, signature_payload, _ = matched
+        try:
+            await verify_partner_signature(partner.partner_id, signature, signature_payload, ingest_data,
+                                           get_partner_mgmt_settings().partner_mgmt_api_url)
+        except InvalidPartnerSignature as error:
+            raise HTTPException(status_code=401, detail=str(error)) from None
+        if on_partner is not None:
+            on_partner(partner.partner_id)
         return matched
 
     @staticmethod

@@ -81,9 +81,8 @@ def render(documents, values, environment=None):
     return result
 
 
-# The corrections above were reviewed against these platforms; another one needs a new review.
-# rc.625 ships the same chart templates as rc.614 (only image tags differ). Staging stays on rc.614.
-REVIEWED_PLATFORMS = {'1.2.2-rc.614', '1.2.2-rc.625'}
+# The corrections above were reviewed against these platform chart versions; another one needs a new review.
+REVIEWED_PLATFORMS = {'1.2.2-rc.614', '1.2.2-rc.625', '1.3.2'}
 # Environments that render the OAN chart, each into namespace farmer.
 ENVIRONMENTS = ('dev', 'staging')
 

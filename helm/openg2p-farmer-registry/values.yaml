@@ -1,37 +1,38 @@
-# Istio gateways: the platform chart passes `istio.virtualservice.gateway` through
-# untouched (no tpl), so it cannot follow a global. An environment that does not
-# use istio-system/development sets every `gateway:` below (staffUi, staffApi,
-# partnerApi, beneApi, idgenerator).
+# Istio gateway values inherit the platform chart default unless an environment
+# explicitly selects a gateway.
 global:
-  baseDomain: development.oanstaging.com
+  baseDomain: '{{ .Release.Namespace }}.openg2p.org'
   registryVariant: farmer-registry
-  registryHostname: 'farmer-registry.{{ .Values.global.baseDomain }}'
-  minioHost: 'minio-farmer.{{ .Values.global.baseDomain }}'
-  minioSecure: true
-  postgresqlHost: commons-postgresql.commons.svc.cluster.local
+  partnerSignatureValidationEnabled: true
+  consentEnforcementEnabled: true
+  registryHostname: 'farmer-registry.{{ tpl .Values.global.baseDomain $ }}'
+  # The S3 object store (Garage). The registry signs document links for this host, so browsers must reach it.
+  s3ServiceName: 'garage.{{ tpl .Values.global.baseDomain $ }}'
+  s3Port: '443'
+  s3Secure: true
+  postgresqlHost: commons-postgresql
   registryDB: '{{ printf "%s" .Release.Name | replace "-" "_" }}'
   registryDBPort: 5432
   registryDBUser: '{{ printf "%s_user" .Release.Name | replace "-" "_" }}'
   registryDBSecret: '{{ .Release.Name }}'
   registryDBUserPasswordKey: '{{ .Release.Name }}-db-user'
-  keycloakBaseUrl: 'https://keycloak.{{ .Values.global.baseDomain }}'
+  keycloakBaseUrl: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}'
   keycloakRealm: staff
-  keycloakIssuerUrl: 'https://keycloak.{{ .Values.global.baseDomain }}/realms/staff'
-  masterDataApiUrl: http://commons-services-master-data-api.commons.svc.cluster.local
-  masterDataTokenUrl: 'https://keycloak.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token'
+  keycloakIssuerUrl: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}/realms/staff'
+  masterDataApiUrl: http://commons-services-master-data-api
+  masterDataTokenUrl: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}/realms/staff/protocol/openid-connect/token'
   authClientId: '{{ .Release.Name }}-staff-portal'
   authClientSecret: '{{ .Release.Name }}-staff-portal'
   authClientSecretKey: client_secret
-  keycloakInternalUrl: http://commons-keycloak.commons.svc.cluster.local:80
-  keycloakExternalIssuerUrl: 'https://keycloak.{{ .Values.global.baseDomain }}/realms/staff'
-  iamServiceUrl: http://commons-services-iam-staff-portal-api.commons.svc.cluster.local
-  partnerManagementApiUrl: http://commons-services-pm-partner-api.commons.svc.cluster.local
-  partnerManagementAdminApiUrl: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-  consentManagerUrl: http://commons-services-cm-partner-api.commons.svc.cluster.local
-  consentManagerStaffUrl: http://commons-services-cm-api.commons.svc.cluster.local
-  auditManagerUrl: http://commons-services-auditmanager.commons.svc.cluster.local:80
-  aweHostname: 'awe.{{ .Values.global.baseDomain }}'
-  aweBaseUrl: http://commons-services-awe.commons.svc.cluster.local
+  keycloakInternalUrl: http://commons-keycloak:80
+  keycloakExternalIssuerUrl: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}/realms/staff'
+  iamServiceUrl: http://commons-services-iam-staff-portal-api
+  partnerManagementApiUrl: http://commons-services-pm-partner-api
+  partnerManagementAdminApiUrl: http://commons-services-pm-staff-portal-api
+  consentManagerUrl: http://commons-services-cm-partner-api
+  auditManagerUrl: http://commons-services-auditmanager:80
+  aweHostname: 'awe.{{ tpl .Values.global.baseDomain $ }}'
+  aweBaseUrl: http://commons-services-awe
   aweDefaultCallbackUrl: http://{{ .Release.Name }}-staff-portal-api.{{ .Release.Namespace
     }}.svc.cluster.local/awe/webhooks/decision
   idGeneratorInternalUrl: http://{{ .Release.Name }}-id-generator.{{ .Release.Namespace
@@ -44,39 +45,40 @@ global:
   notificationBackendUrl: ''
   notificationWebsocketUrl: ''
   notificationProviderUrl: ''
-  staffPortalBaseUrl: 'https://farmer-registry.{{ .Values.global.baseDomain }}'
-  idGeneratorHostname: 'idgenerator-farmer.{{ .Values.global.baseDomain }}'
+  staffPortalBaseUrl: 'https://farmer-registry.{{ tpl .Values.global.baseDomain $ }}'
+  idGeneratorHostname: 'idgenerator-farmer.{{ tpl .Values.global.baseDomain $ }}'
+  aweApproverUserPassword: ''
+  agentUserPassword: ''
 registry:
   staffUi:
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/staff-ui
-      tag: 262e0d949a99@sha256:5307b599b6218bac8a406b9428f64f0eaf3e6d5153f620e74eb42a5c6323b6cb
-    iamPublicUrl: 'https://staff-iam.{{ .Values.global.baseDomain }}'
+      repository: eoan/farmer-registry/staff-ui-1.3.2
+      tag: 0.0.0-develop
+    iamPublicUrl: 'https://staff-iam.{{ tpl .Values.global.baseDomain $ }}'
     envVars:
-      COOKIE_DOMAIN: '.{{ .Values.global.baseDomain }}'
-      IAM_URL: 'https://staff-iam.{{ .Values.global.baseDomain }}'
-      KEYCLOAK_LOGOUT_URL: 'https://keycloak.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/logout'
-      APP_URL: 'https://farmer-registry.{{ .Values.global.baseDomain }}'
-      REDIRECT_URL: 'https://farmer-registry.{{ .Values.global.baseDomain }}'
-      VERIFY_SERVICE_URL: 'https://farmer-registry.{{ .Values.global.baseDomain }}/v1/verify'
-      CSP_SRC_IMG: 'self blob: data: https://minio-farmer.{{ .Values.global.baseDomain }}
+      COOKIE_DOMAIN: '.{{ tpl .Values.global.baseDomain $ }}'
+      IAM_URL: 'https://staff-iam.{{ tpl .Values.global.baseDomain $ }}'
+      KEYCLOAK_LOGOUT_URL: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}/realms/staff/protocol/openid-connect/logout'
+      APP_URL: 'https://farmer-registry.{{ tpl .Values.global.baseDomain $ }}'
+      REDIRECT_URL: 'https://farmer-registry.{{ tpl .Values.global.baseDomain $ }}'
+      VERIFY_SERVICE_URL: 'https://farmer-registry.{{ tpl .Values.global.baseDomain $ }}/v1/verify'
+      CSP_SRC_IMG: 'self blob: data: https://garage.{{ tpl .Values.global.baseDomain $ }}
         https://tile.openstreetmap.org'
-      CSP_SRC_FRAME: 'self blob: https://minio-farmer.{{ .Values.global.baseDomain }}'
+      CSP_SRC_FRAME: 'self blob: https://garage.{{ tpl .Values.global.baseDomain $ }}'
       CSP_SRC_OBJECT: 'self'
-      MASTERDATA_BACKEND_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      PARTNER_INGEST_URL: 'https://partner-farmer.{{ .Values.global.baseDomain }}/partner/ingest_data?data_model=dcivc'
+      MASTERDATA_BACKEND_API_URL: http://commons-services-master-data-api
+      PARTNER_INGEST_URL: 'https://partner-farmer.{{ tpl .Values.global.baseDomain $ }}/partner/ingest_data?data_model=dcivc'
       NOTIFICATION_BACKEND_URL: ''
       NOTIFICATION_WEBSOCKET_URL: ''
-    partnerIngestUrl: 'https://partner-farmer.{{ .Values.global.baseDomain }}/partner/ingest_data?data_model=dcivc'
-    hostname: 'farmer-registry.{{ .Values.global.baseDomain }}'
+    partnerIngestUrl: 'https://partner-farmer.{{ tpl .Values.global.baseDomain $ }}/partner/ingest_data?data_model=dcivc'
+    hostname: 'farmer-registry.{{ tpl .Values.global.baseDomain $ }}'
     istio:
       virtualservice:
-        host: 'farmer-registry.{{ .Values.global.baseDomain }}'
-        gateway: istio-system/development
+        host: 'farmer-registry.{{ tpl .Values.global.baseDomain $ }}'
       gateway:
-        host: 'farmer-registry.{{ .Values.global.baseDomain }}'
+        host: 'farmer-registry.{{ tpl .Values.global.baseDomain $ }}'
   staffApi:
-    # Startup mirrors the base image CMD of openg2p/openg2p-registry-staff-api 1.2.2 (docker/staff-api/Dockerfile in
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-staff-api 1.3.2 (docker/staff-api/Dockerfile in
     # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
     # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
     # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
@@ -96,40 +98,46 @@ registry:
           export PGPASSWORD="${REGISTRY_STAFF_PORTAL_API_DB_PASSWORD}"
           until [ "$(psql -h "${REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME}" -p "${REGISTRY_STAFF_PORTAL_API_DB_PORT:-5432}" -U "${REGISTRY_STAFF_PORTAL_API_DB_USERNAME}" -d "${REGISTRY_STAFF_PORTAL_API_DB_DBNAME:-registrydb}" -tAc "select has_schema_privilege(current_user,'public','CREATE')")" = t ]; do sleep 3; done
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/staff-api
-      tag: 262e0d949a99@sha256:f918c5cad9b80f811708c15a679b8c9a5b53dfe78d8579db8a20c217fe9e3bb0
+      repository: eoan/farmer-registry/staff-api-1.3.2
+      tag: 0.0.0-develop
     envVars:
       # Six random digits: the platform image's one digit collides when submissions arrive together.
-      REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}'
-      REGISTRY_STAFF_PORTAL_API_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
-      REGISTRY_CORE_REGISTRANT_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
-      REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
-      REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_TOKEN_URL: 'https://keycloak.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token'
-      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
-      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_TOKEN_URL: 'https://keycloak.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token'
-      REGISTRY_STAFF_PORTAL_API_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}'
+      REGISTRY_STAFF_PORTAL_API_AUTH_REDIS_URL: redis://commons-redis-master:6379/0
+      REGISTRY_STAFF_PORTAL_API_REGISTRANT_AUTH_REDIS_URL: redis://commons-redis-master:6379/0
+      REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME: commons-postgresql
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_API_URL: http://commons-services-master-data-api
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_TOKEN_URL: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}/realms/staff/protocol/openid-connect/token'
+      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api
+      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api
+      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_TOKEN_URL: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}/realms/staff/protocol/openid-connect/token'
+      REGISTRY_STAFF_PORTAL_API_AWE_BASE_URL: http://commons-services-awe
       REGISTRY_STAFF_PORTAL_API_AWE_DEFAULT_CALLBACK_URL: http://{{ .Release.Name
         }}-staff-portal-api.{{ .Release.Namespace }}.svc.cluster.local/awe/webhooks/decision
-      REGISTRY_STAFF_PORTAL_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager.commons.svc.cluster.local:80
-      COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager:80
+      COMMON_DB_HOSTNAME: commons-postgresql
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
-      KEYCLOAK_BASE_URL: 'https://keycloak.{{ .Values.global.baseDomain }}'
-      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_CORE_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      KEYCLOAK_BASE_URL: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}'
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_DB_HOSTNAME: commons-postgresql
       REGISTRY_STAFF_PORTAL_API_VALIDATE_ATTRIBUTE_VALUES: 'true'
-    hostname: 'staff-farmer.{{ .Values.global.baseDomain }}'
+      REGISTRY_EXTENSIONS_IMPORT_FILE_UPLOAD_ALLOWED_EXTENSIONS: csv,xlsx,xls
+    hostname: 'staff-farmer.{{ tpl .Values.global.baseDomain $ }}'
     istio:
       virtualservice:
-        host: 'staff-farmer.{{ .Values.global.baseDomain }}'
-        gateway: istio-system/development
+        host: 'staff-farmer.{{ tpl .Values.global.baseDomain $ }}'
       gateway:
-        host: 'staff-farmer.{{ .Values.global.baseDomain }}'
+        host: 'staff-farmer.{{ tpl .Values.global.baseDomain $ }}'
   partnerApi:
-    # Startup mirrors the base image CMD of openg2p/openg2p-registry-partner-api 1.2.2 (docker/partner-api/Dockerfile in
+    extraVolumes:
+      - name: dci-signing
+        secret:
+          secretName: farmer-registry-dci-signing
+    extraVolumeMounts:
+      - name: dci-signing
+        mountPath: /etc/dci-signing
+        readOnly: true
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-partner-api 1.3.2 (docker/partner-api/Dockerfile in
     # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
     # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
     # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
@@ -149,25 +157,30 @@ registry:
           export PGPASSWORD="${REGISTRY_PARTNER_API_DB_PASSWORD}"
           until [ "$(psql -h "${REGISTRY_PARTNER_API_DB_HOSTNAME}" -p "${REGISTRY_PARTNER_API_DB_PORT:-5432}" -U "${REGISTRY_PARTNER_API_DB_USERNAME}" -d "${REGISTRY_PARTNER_API_DB_DBNAME:-registrydb}" -tAc "select has_schema_privilege(current_user,'public','CREATE')")" = t ]; do sleep 3; done
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/partner-api
-      tag: 262e0d949a99@sha256:c650ba8b7e50bda7def4d3b8aa0c7e9399d498bb55676000e86af50342d8dff3
+      repository: eoan/farmer-registry/partner-api-1.3.2
+      tag: 0.0.0-develop
     envVars:
       # Six random digits: the platform image's one digit collides when submissions arrive together.
-      REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}'
-      REGISTRY_PARTNER_API_KEYMANAGER_API_BASE_URL: http://commons-services-keymanager.commons.svc.cluster.local/v1/keymanager
-      REGISTRY_PARTNER_API_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_PARTNER_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL: 'https://keycloak.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token'
-      REGISTRY_PARTNER_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
-      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_TOKEN_URL: 'https://keycloak.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token'
-      REGISTRY_PARTNER_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager.commons.svc.cluster.local:80
-      COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_PARTNER_API_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}'
+      REGISTRY_PARTNER_API_KEYMANAGER_API_BASE_URL: http://commons-services-keymanager/v1/keymanager
+      REGISTRY_PARTNER_API_DB_HOSTNAME: commons-postgresql
+      REGISTRY_PARTNER_API_MASTER_DATA_API_URL: http://commons-services-master-data-api
+      REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}/realms/staff/protocol/openid-connect/token'
+      REGISTRY_PARTNER_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api
+      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api
+      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_TOKEN_URL: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}/realms/staff/protocol/openid-connect/token'
+      REGISTRY_PARTNER_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager:80
+      REGISTRY_PARTNER_API_AWE_ENABLED: '{{ .Values.global.aweEnabled }}'
+      REGISTRY_PARTNER_API_AWE_BASE_URL: '{{ tpl .Values.global.aweBaseUrl $ }}'
+      REGISTRY_PARTNER_API_AWE_DEFAULT_CALLBACK_URL: '{{ tpl .Values.global.aweDefaultCallbackUrl $ }}'
+      REGISTRY_PARTNER_API_AWE_CALLBACK_SECRET_ID: '{{ tpl .Values.global.aweCallbackSecretId $ }}'
+      REGISTRY_PARTNER_API_AWE_HTTP_TIMEOUT_SECONDS: '{{ .Values.global.aweHttpTimeoutSeconds }}'
+      COMMON_DB_HOSTNAME: commons-postgresql
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
-      KEYCLOAK_BASE_URL: 'https://keycloak.{{ .Values.global.baseDomain }}'
-      REGISTRY_PARTNER_API_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      KEYCLOAK_BASE_URL: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}'
+      REGISTRY_PARTNER_API_MASTER_DATA_DB_HOSTNAME: commons-postgresql
+      REGISTRY_PARTNER_API_VALIDATE_ATTRIBUTE_VALUES: 'true'
       # The IDs a partner (Crop Sown, Livestock, and systems outside OpenG2P) may find a farmer
       # by, as DCI idtype-value types, and the columns a DCI query may name. The Farmer ID (FID,
       # or FARMER_ID, the type the DCI farmer record sends it under) is the key every farmer has; the Fayda ID is optional (UIN or FAN, the
@@ -179,57 +192,66 @@ registry:
       # platform defaults, so an image upgrade cannot change them.
       REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS: '{"FID": "functional_record_id", "FARMER_ID": "functional_record_id", "UIN": "foundational_id", "FAN": "foundational_id", "FIN": "foundational_id", "RID": "rid"}'
       REGISTRY_PARTNER_API_DCI_ALLOWED_SEARCH_FIELDS: '["functional_record_id", "foundational_id", "rid", "first_name", "middle_name", "last_name", "given_name", "gender", "birth_date", "record_name", "record_status", "search_text"]'
-    hostname: 'partner-farmer.{{ .Values.global.baseDomain }}'
+      REGISTRY_PARTNER_API_CRYPTO_SIGNING_KEY_PATH: /etc/dci-signing/signing.p12
+      REGISTRY_PARTNER_API_CRYPTO_SIGNING_KEY_KID: farmer-registry-dci-rsa
+    envVarsFrom:
+      REGISTRY_PARTNER_API_CRYPTO_SIGNING_KEY_PASSWORD:
+        secretKeyRef:
+          name: farmer-registry-dci-signing
+          key: password
+    hostname: 'partner-farmer.{{ tpl .Values.global.baseDomain $ }}'
     istio:
       virtualservice:
-        host: 'partner-farmer.{{ .Values.global.baseDomain }}'
-        gateway: istio-system/development
+        host: 'partner-farmer.{{ tpl .Values.global.baseDomain $ }}'
       gateway:
-        host: 'partner-farmer.{{ .Values.global.baseDomain }}'
+        host: 'partner-farmer.{{ tpl .Values.global.baseDomain $ }}'
   celeryWorker:
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/celery
-      tag: 262e0d949a99@sha256:f1ef7f4c5c60f9b0f7c54a726edcd094db511eb77b63b048d9aeec25e9386bd2
+      repository: eoan/farmer-registry/celery-1.3.2
+      tag: 0.0.0-develop
     envVars:
       # Six random digits: the platform image's one digit collides when submissions arrive together.
-      REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}'
-      REGISTRY_CELERY_WORKERS_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_CELERY_WORKERS_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      REGISTRY_CELERY_WORKERS_MASTER_DATA_TOKEN_URL: 'https://keycloak.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token'
-      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
-      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_TOKEN_URL: 'https://keycloak.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token'
-      REGISTRY_CELERY_WORKERS_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
-      REGISTRY_CELERY_WORKERS_AWE_DEFAULT_CALLBACK_URL: http://{{ .Release.Name }}-staff-portal-api.{{
-        .Release.Namespace }}.svc.cluster.local/awe/webhooks/decision
-      REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL: 'https://keycloak.{{ .Values.global.baseDomain }}'
-      REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL: 'https://keycloak.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token'
-      COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}'
+      REGISTRY_CELERY_WORKERS_DB_HOSTNAME: commons-postgresql
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_API_URL: http://commons-services-master-data-api
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_TOKEN_URL: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}/realms/staff/protocol/openid-connect/token'
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_TOKEN_URL: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}/realms/staff/protocol/openid-connect/token'
+      REGISTRY_CELERY_WORKERS_AWE_ENABLED: '{{ .Values.global.aweEnabled }}'
+      REGISTRY_CELERY_WORKERS_AWE_BASE_URL: '{{ tpl .Values.global.aweBaseUrl $ }}'
+      REGISTRY_CELERY_WORKERS_AWE_DEFAULT_CALLBACK_URL: '{{ tpl .Values.global.aweDefaultCallbackUrl $ }}'
+      REGISTRY_CELERY_WORKERS_AWE_CALLBACK_SECRET_ID: '{{ tpl .Values.global.aweCallbackSecretId $ }}'
+      REGISTRY_CELERY_WORKERS_AWE_HTTP_TIMEOUT_SECONDS: '{{ .Values.global.aweHttpTimeoutSeconds }}'
+      REGISTRY_CELERY_WORKERS_AWE_CLIENT_ID: '{{ tpl .Values.global.authClientId $ }}'
+      REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL: '{{ tpl .Values.global.keycloakBaseUrl $ }}'
+      REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL: '{{ tpl .Values.global.masterDataTokenUrl $ }}'
+      COMMON_DB_HOSTNAME: commons-postgresql
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
-      REGISTRY_CELERY_WORKERS_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_DB_HOSTNAME: commons-postgresql
+      REGISTRY_CELERY_WORKERS_VALIDATE_ATTRIBUTE_VALUES: 'true'
+    envVarsFrom:
+      REGISTRY_CELERY_WORKERS_AWE_CLIENT_SECRET:
+        secretKeyRef:
+          name: '{{ tpl .Values.global.authClientSecret $ }}'
+          key: '{{ tpl .Values.global.authClientSecretKey $ }}'
   celeryBeat:
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/celery
-      tag: 262e0d949a99@sha256:f1ef7f4c5c60f9b0f7c54a726edcd094db511eb77b63b048d9aeec25e9386bd2
+      repository: eoan/farmer-registry/celery-1.3.2
+      tag: 0.0.0-develop
     envVars:
-      COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      COMMON_DB_HOSTNAME: commons-postgresql
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
-      REGISTRY_CELERY_BEAT_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_CELERY_BEAT_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      REGISTRY_CELERY_BEAT_DB_HOSTNAME: commons-postgresql
+      REGISTRY_CELERY_BEAT_MASTER_DATA_DB_HOSTNAME: commons-postgresql
   dbSeed:
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/db-seed
-      tag: 262e0d949a99@sha256:f4afe983732edeabc4df87631c3f17006e8218fccd7a2d6fbab909dfadc91578
-    loadSampleData: false
-    loadImages: false
-    loadTemplates: true
+      repository: eoan/farmer-registry/db-seed-1.3.2
+      tag: 0.0.0-develop
     resources:
       requests:
-        cpu: 50m
         memory: 256Mi
       limits:
         memory: 1Gi
@@ -242,45 +264,22 @@ registry:
         idTypes:
           farmer:
             idLength: 10
-          household:
-            idLength: 10
       hostname: '{{ tpl .Values.global.idGeneratorHostname $ }}'
       istio:
         virtualservice:
           host: '{{ tpl .Values.global.idGeneratorHostname $ }}'
-          gateway: istio-system/development
         gateway:
           host: '{{ tpl .Values.global.idGeneratorHostname $ }}'
     postgres-init:
       postgresql:
-        host: commons-postgresql.commons.svc.cluster.local
+        host: commons-postgresql
   sanity:
-    enabled: true
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/sanity-tests
-      tag: 262e0d949a99@sha256:1e6fed7eea0b6f7f2efcee1195f7a15f11069fab6e57dd8d386f2f4237993f36
-    regType: Farmer
-    regRecordType: spdci-extensions-dci:Farmer
-    searchText: FR-9999990001
-    dataScopes: personal_details
-    deniedScopes: farmer_identifiers,contact
-    registerId: a1a4d25a-1cd4-4356-abac-985a0b3c6bcd
-    crTabId: farmer_farmer_tab
-    crSectionId: farmer_farmer_personal_identification_section_01
-  agentPortalApi:
-    enabled: false
-  agentPortalUi:
-    enabled: false
-  keycloak-init:
-    keycloak:
-      url: http://commons-keycloak.commons.svc.cluster.local:80
+      repository: eoan/farmer-registry/sanity-tests-1.3.2
+      tag: 0.0.0-develop
   postgres-init:
     postgresql:
-      host: commons-postgresql.commons.svc.cluster.local
-  beneApi:
-    istio:
-      virtualservice:
-        gateway: istio-system/development
+      host: commons-postgresql
 # Publish each approved Farmer change with the farmer's details on farmer-registry.farmer-profile.v1.
 # No consent check applies to this topic: enable it only where the subscribers may receive the details.
 farmerProfileNotice:
@@ -328,7 +327,7 @@ analytics:
       key: password
     supersetDatabaseName: FR
     superset:
-      url: http://commons-services-superset.commons.svc.cluster.local:8088
+      url: http://commons-services-superset:8088
       required: false
       waitAttempts: 60
       waitSeconds: 5
@@ -368,11 +367,10 @@ dashboardApi:
   enabled: false
   # The eoan/ image New Dev runs (built from farmer-registry-dashboard-api by
   # ci/services, non-root, answers chart requests without a token with 401).
-  # Promotions carry this default, so staging needs no hand pin of its own
-  # (G2R-864). The digest picks the image.
+  # CI promotes this neutral repository and supplies the environment image tag.
   image:
-    digest: sha256:fee4d5bfefd6cb16b1be0f4558b5170b21f0fdd3ac37c2789b4450d0a1385a97
-    repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/eoan/farmer-registry/dashboard-api
+    repository: eoan/farmer-registry/dashboard-api
+    tag: 0.0.0-develop
   replicas: 1
   workers: 2
   dbPool:
@@ -384,7 +382,6 @@ dashboardApi:
   virtualService:
     enabled: false
     host: ''
-    gateway: ''
   resources:
     requests:
       cpu: 100m
@@ -517,9 +514,9 @@ staffAccess:
 # bundle, password, public key, kid) and publishes the public key in ConfigMap
 # <release>-dci-signing-public. Mount the Secret on the partner API and set
 # REGISTRY_PARTNER_API_CRYPTO_SIGNING_KEY_PATH / _PASSWORD / _KID per
-# environment; see README "DCI response signing".
+# chart defaults; see README "DCI response signing".
 dciSigning:
-  enabled: false
+  enabled: true
   kid: farmer-registry-dci-rsa
   keySecret:
     name: farmer-registry-dci-signing
@@ -579,10 +576,9 @@ registrantAuth:
     requests: {cpu: 25m, memory: 64Mi}
     limits: {memory: 256Mi}
 
-# Sample approvers sign in with registry.global.aweApproverUserPassword (the platform default, `pass`).
-# keycloak-init creates them with it as a temporary password and never updates an existing user; this
-# post-install/upgrade hook makes it the permanent password for the users listed here
-# (templates/sample-approver-password.yaml). An empty aweApproverUserPassword turns it off.
+# Disable platform demo-user passwords on fresh installs. Supply credentials only
+# through a deliberate environment override when demo users are needed.
+# Optional permanent password hook for sample approvers.
 sampleApproverPassword:
   enabled: true
   realm: staff

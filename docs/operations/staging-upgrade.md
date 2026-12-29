@@ -56,7 +56,7 @@ host's known_hosts lines). These two names are proposed; create them or change t
 1. Commons on staging is healthy (Keycloak realm `staff` with clients `farmer-registry-staff-portal`,
    `staff-portal`, `openg2p-odk`, `registry-connector`, `registry-connector-ui`; AWE; Master Data with
    the ETH-OAN pack published; Partner Management with `farmer-partner`; consent manager;
-   websub; eSignet; MinIO; Redis).
+   websub; eSignet; Garage; Redis).
 2. Namespace `farmer` exists with `ecr-pull-secret` and a copy of Secret `commons-postgresql`.
 3. The pin names oan-helm commit `d7588ad` (chart `1.0.0-dev.20`, platform rc.614; dev follows oan-helm main through pin pull requests) and
    its `environments/staging/values/farmer.yaml` with sha256 in the `values` block of `oan-chart-staging.json`.

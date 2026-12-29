@@ -24,7 +24,7 @@ OAN_MODELS = EXT / "register_domain/models"
 # The platform base classes' columns (openg2p_registry_core.models, g2p_register.py and
 # g2p_register_authentication.py) at the pinned platform version. When scripts/bump-rp-version.sh moves the pin,
 # compare these with the new version's core models and update CORE_VERSION.
-CORE_VERSION = "1.2.2-rc.625"
+CORE_VERSION = "1.3.2"
 CORE_COLUMNS = {
     "G2PRegister": {
         "internal_record_id", "functional_record_id", "link_internal_record_id", "link_foundational_id",

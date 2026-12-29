@@ -1,5 +1,5 @@
 # OpenG2P partner-api with the OpenAgriNet Farmer Registry installed.
-ARG BASE_IMAGE_VERSION=1.2.2-rc.625
+ARG BASE_IMAGE_VERSION=1.3.2
 FROM openg2p/openg2p-registry-partner-api:${BASE_IMAGE_VERSION}
 
 # Selects this registry's domain extension; the platform publishes it as

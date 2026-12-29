@@ -168,10 +168,10 @@ userinfo and compares `individual_id` with the Fayda ID. Core keeps the sign-in
 transactions in Redis, so the staff API needs
 `REGISTRY_CORE_REGISTRANT_AUTH_REDIS_URL`.
 
-The pinned platform (`1.2.2-rc.625`) calls `get_async_session_maker` in the
-registrant authentication service without importing it;
-`register_domain/services/registrant_auth_compat.py` gives the module that name
-until a platform image does (a no-op then).
+Platforms up to `1.2.2-rc.625` call `get_async_session_maker` in the registrant
+authentication service without importing it;
+`register_domain/services/registrant_auth_compat.py` gives the module that name.
+The pinned platform (`1.3.2`) imports it, so this is a no-op now.
 
 ## Metadata layer
 

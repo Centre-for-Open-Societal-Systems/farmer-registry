@@ -1,9 +1,13 @@
 """Package helm/openg2p-farmer-registry with this build's images, and publish that same archive after the deploy.
 
-Two stages of every develop build run this script:
+Two stages of every develop build, and of every main build (ci/pipelines/main.groovy), run this script:
 
     package_chart.py package   before the deploy: writes built-chart/<chart>-<version>.tgz and built-chart/pin.json
     package_chart.py publish   after a successful deploy: adds that archive to repository/develop/ of oan-helm
+                               (repository/main/ for a main build; oan-helm picks the channel from the version)
+
+A main build is made for prod: its pin names environment prod and its archive records oan-helm's ATI values as
+its overlay. Every other branch is packaged for dev.
 
 The deploy installs built-chart/ (BUILT_CHART_DIR in deploy-rc.sh), so New Dev runs exactly the archive that is published.
 
@@ -37,6 +41,9 @@ CHART = "openg2p-farmer-registry"
 OAN_HELM = "https://github.com/Centre-for-Open-Societal-Systems/oan-helm.git"
 ALREADY_PUBLISHED = 4
 OUTPUT = ROOT / "built-chart"
+# The environment each branch's chart is made for, and the oan-helm values file recorded as its overlay.
+ENVIRONMENTS = {"main": ("prod", "environments/ati/values/farmer.yaml")}
+DEFAULT_ENVIRONMENT = ("dev", "environments/dev/values/farmer.yaml")
 
 
 def annotate(text, notes):
@@ -68,6 +75,11 @@ def chart_version(env):
     return version
 
 
+def target_environment(env):
+    """(environment, values overlay) of the build's branch: main is packaged for prod, everything else for dev."""
+    return ENVIRONMENTS.get(env.get("BRANCH_NAME"), DEFAULT_ENVIRONMENT)
+
+
 def chart_annotations(env):
     notes = {
         "oan.org/source-repository": "Centre-for-Open-Societal-Systems/farmer-registry",
@@ -77,7 +89,7 @@ def chart_annotations(env):
         "oan.org/release-namespace": "farmer",
     }
     if env.get("BRANCH_NAME") != "develop_agristack":
-        notes["oan.org/values-overlay"] = "environments/dev/values/farmer.yaml"
+        notes["oan.org/values-overlay"] = target_environment(env)[1]
     return notes
 
 
@@ -99,14 +111,14 @@ def package(env, version, work):
     return OUTPUT / ("%s-%s.tgz" % (CHART, version))
 
 
-def pin(archive, version):
+def pin(archive, version, env=None):
     """The pin of this archive, in the shape of ci/deploy/oan-chart.json: what ci/deploy/oan_chart.py verifies."""
     return {
         "name": CHART,
         "version": version,
         "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
         "platformVersion": image_names.platform_version(),
-        "environment": "dev",
+        "environment": target_environment(env or {})[0],
         "namespace": "farmer",
         "release": "farmer-registry",
     }
@@ -117,7 +129,7 @@ def package_build(env, work):
     OUTPUT.mkdir()
     version = chart_version(env)
     archive = package(env, version, work)
-    (OUTPUT / "pin.json").write_text(json.dumps(pin(archive, version), indent=2) + "\n", encoding="utf-8")
+    (OUTPUT / "pin.json").write_text(json.dumps(pin(archive, version, env), indent=2) + "\n", encoding="utf-8")
     print("packaged %s" % archive.name)
     return 0
 

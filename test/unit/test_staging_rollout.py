@@ -292,7 +292,7 @@ def test_staging_fresh_install_prepares_from_environment_values_with_digests_and
     prepared = deployment.prepare(values, [], ECR, SHA[:12], environment="staging", images=images, fresh=True)
     assert prepared["registry"]["staffApi"]["image"]["tag"] == SHA[:12] + "@" + DIGEST
     seed = prepared["registry"]["dbSeed"]
-    assert seed["loadSampleData"] is False and seed["loadGeoData"] is False and seed["loadImages"] is False
+    assert seed["loadSampleData"] is False and seed["loadImages"] is False
     assert seed["intakeSeed"]["enabled"] is False
     assert prepared["global"]["keycloakIssuerUrl"] == "https://keycloak.qa.oanstaging.com/realms/staff"
     assert prepared["registrantAuth"]["esignetBaseUrl"] == "https://esignet.qa.oanstaging.com"

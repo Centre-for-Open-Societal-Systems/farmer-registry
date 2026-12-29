@@ -288,7 +288,7 @@ def render_jobs(manifest, candidate, images, token):
         else:
             # rc.544's seed Job has legacy direct-MDS DB variables. Do not give
             # the isolated metadata Job credentials to shared databases.
-            env[:] = [e for e in env if not e['name'].startswith(('MD_PG', 'MDS_PG', 'AWE_', 'MINIO_'))]
+            env[:] = [e for e in env if not e['name'].startswith(('MD_PG', 'MDS_PG', 'AWE_', 'S3_'))]
             for flag in ('LOAD_GEO_DATA', 'LOAD_SAMPLE_DATA', 'LOAD_IMAGES', 'AWE_DB_SEED_ENABLED', 'SYNC_GEO_WIDGETS', 'LOAD_TEMPLATES'):
                 set_env(flag, 'false')
             container['command'] = ['python3', '/seed/coss_seed.py']

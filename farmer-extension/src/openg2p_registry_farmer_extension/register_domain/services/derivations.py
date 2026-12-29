@@ -239,9 +239,9 @@ GEO_READ_SECONDS = 30.0
 
 
 def _geo_client():
-    from openg2p_registry_core.helpers.master_data import MasterDataClient
+    from openg2p_registry_farmer_extension.register_domain.services.master_data import MasterDataReads
 
-    return MasterDataClient.get_component() or MasterDataClient()
+    return MasterDataReads()
 
 
 async def _locate(record: dict) -> None:
@@ -258,8 +258,7 @@ async def _locate(record: dict) -> None:
         return
     if not hierarchy:
         return
-    sent = record.get("geo_code_hierarchy_json")
-    record["geo_code_hierarchy_json"] = json.dumps(hierarchy, ensure_ascii=False) if isinstance(sent, str) else hierarchy
+    record["geo_code_hierarchy_json"] = hierarchy
 
 
 class FarmerDerivations(Derivations):

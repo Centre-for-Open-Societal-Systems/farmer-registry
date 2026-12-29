@@ -79,8 +79,8 @@ def test_dci_search_returns_the_consented_record(partner_client, cfg, priv, seed
     assert records, (
         f"no records returned for search_text '{cfg.search_text}'. The sanity farmer "
         f"{fixtures.FARMER_FUNCTIONAL_ID} should match. If the register is otherwise "
-        f"healthy, check that dbSeed.loadTemplates=true — without the DCI template in "
-        f"MinIO every record fails to render and the error surfaces as an empty 200."
+        f"healthy, check that the db-seed Job succeeded — without the DCI template in "
+        f"Garage every record fails to render and the error surfaces as an empty 200."
     )
 
     # Consent asked for the farmer_personal_details scope, so it must be present

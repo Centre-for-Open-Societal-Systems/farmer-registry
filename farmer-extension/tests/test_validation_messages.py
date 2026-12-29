@@ -10,6 +10,7 @@ import pytest
 
 pytest.importorskip("openg2p_registry_core")
 
+from definitions import FakeMasterData
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from openg2p_registry_core.schemas.intake_form import (
     IntakeSubmissionValidationIssue,
@@ -188,20 +189,10 @@ def _farmer_service(monkeypatch, lists, geo=None):
     from openg2p_registry_farmer_extension.register_domain import services as extension
     from openg2p_registry_farmer_extension.register_domain.services import coded_values
 
-    class Client:
-        async def _post(self, path, payload=None, pagination=None):
-            return {"attribute_values": [
-                {"attribute_id": a, "value_code": c, "value_display": t}
-                for a, d in lists.items() for c, t in d.items() if a == payload["attribute_id"]]}
-
-        async def _load_geo_index(self):
-            return geo or {}
-
     async def load():
         return {}, {}, {}
 
-    coded_values._cache.clear()
-    monkeypatch.setattr(coded_values, "_client", lambda: Client())
+    monkeypatch.setattr(coded_values, "_client", lambda: FakeMasterData(lists, geo or ()))
     monkeypatch.setattr(extension, "_load", load)
     return extension.G2PRegisterDomainServiceFarmer()
 

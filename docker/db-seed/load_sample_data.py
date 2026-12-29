@@ -648,6 +648,8 @@ def env(name: str, default: str | None = None) -> str:
 
 def main() -> dict | None:
     """Load the samples; returns run()'s counts, or None when Master Data holds no sample people."""
+    if not os.environ.get("INTAKE_SEED_PASSWORD", "").strip():
+        raise SettingMissing("INTAKE_SEED_PASSWORD is not set")
     # The platform Job carries this registry's client secret as STAFF_CLIENT_SECRET; Master Data's
     # token is the same client's (global.authClientSecret), so it is not passed a second time.
     if not os.environ.get("MDS_CLIENT_SECRET") and os.environ.get("STAFF_CLIENT_SECRET"):

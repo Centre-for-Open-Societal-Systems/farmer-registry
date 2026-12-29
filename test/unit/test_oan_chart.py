@@ -2,8 +2,11 @@
 import copy
 import hashlib
 import io
+import os
+import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tarfile
 
@@ -16,12 +19,78 @@ import oan_compat
 import deployment
 
 
+def test_rendered_partner_and_worker_have_awe_configuration():
+    chart = Path(__file__).resolve().parents[2] / 'helm/openg2p-farmer-registry'
+    dependencies = chart / 'charts'
+    if not (dependencies / 'openg2p-registry-1.3.2.tgz').exists() and not (dependencies / 'openg2p-registry').is_dir():
+        if os.environ.get('OAN_REQUIRE_CHART_DEPENDENCY') == '1':
+            pytest.fail('the chart job must build the platform chart dependency before this contract test')
+        pytest.skip('the platform chart dependency is not built; the chart job runs this test after helm dependency build')
+    rendered = subprocess.run(
+        ['helm', 'template', 'farmer-registry', str(chart), '--namespace', 'agri-farmer',
+         '--set', 'global.baseDomain=example.org'],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    workloads = {doc['metadata']['name']: doc for doc in yaml.safe_load_all(rendered)
+                 if isinstance(doc, dict) and doc.get('kind') == 'Deployment'}
+    required = {
+        'farmer-registry-partner-api': {
+            'REGISTRY_PARTNER_API_AWE_ENABLED', 'REGISTRY_PARTNER_API_AWE_BASE_URL',
+            'REGISTRY_PARTNER_API_AWE_DEFAULT_CALLBACK_URL', 'REGISTRY_PARTNER_API_AWE_CALLBACK_SECRET_ID',
+            'REGISTRY_PARTNER_API_AWE_HTTP_TIMEOUT_SECONDS', 'REGISTRY_PARTNER_API_VALIDATE_ATTRIBUTE_VALUES',
+            'REGISTRY_PARTNER_API_MASTER_DATA_CLIENT_ID', 'REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL',
+            'REGISTRY_PARTNER_API_MASTER_DATA_CLIENT_SECRET',
+        },
+        'farmer-registry-celery-worker': {
+            'REGISTRY_CELERY_WORKERS_AWE_ENABLED', 'REGISTRY_CELERY_WORKERS_AWE_BASE_URL',
+            'REGISTRY_CELERY_WORKERS_AWE_DEFAULT_CALLBACK_URL', 'REGISTRY_CELERY_WORKERS_AWE_CALLBACK_SECRET_ID',
+            'REGISTRY_CELERY_WORKERS_AWE_HTTP_TIMEOUT_SECONDS',
+            'REGISTRY_CELERY_WORKERS_AWE_CLIENT_ID', 'REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL',
+            'REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL',
+            'REGISTRY_CELERY_WORKERS_AWE_CLIENT_SECRET', 'REGISTRY_CELERY_WORKERS_VALIDATE_ATTRIBUTE_VALUES',
+        },
+    }
+    for name, expected in required.items():
+        env = workloads[name]['spec']['template']['spec']['containers'][0]['env']
+        assert expected <= {entry['name'] for entry in env}
+        if name.endswith('celery-worker'):
+            secret_name = 'REGISTRY_CELERY_WORKERS_AWE_CLIENT_SECRET'
+        else:
+            secret_name = 'REGISTRY_PARTNER_API_MASTER_DATA_CLIENT_SECRET'
+        secret = next(entry for entry in env if entry['name'] == secret_name)
+        assert secret['valueFrom']['secretKeyRef'] == {
+            'name': 'farmer-registry-staff-portal', 'key': 'client_secret'}
+    partner_env = {entry['name']: entry for entry in workloads['farmer-registry-partner-api']
+                   ['spec']['template']['spec']['containers'][0]['env']}
+    assert partner_env['REGISTRY_PARTNER_API_MASTER_DATA_CLIENT_ID']['value'] == 'farmer-registry-staff-portal'
+    assert partner_env['REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL']['value'] == (
+        'https://keycloak.example.org/realms/staff/protocol/openid-connect/token')
+    assert not any(name.startswith('REGISTRY_PARTNER_API_AWE_') and name.rsplit('_', 1)[-1] in {
+        'CLIENT_ID', 'CLIENT_SECRET', 'TOKEN_URL', 'TOKEN_ISSUER_BASE_URL'} for name in partner_env)
+
+
+def test_default_base_domain_is_fully_evaluated():
+    chart = Path(__file__).resolve().parents[2] / 'helm/openg2p-farmer-registry'
+    if not (chart / 'charts/openg2p-registry-1.3.2.tgz').exists() and not (chart / 'charts/openg2p-registry').is_dir():
+        if os.environ.get('OAN_REQUIRE_CHART_DEPENDENCY') == '1':
+            pytest.fail('the chart job must build the platform chart dependency before this contract test')
+        pytest.skip('the platform chart dependency is not built; the chart job runs this test after helm dependency build')
+    rendered = subprocess.run(
+        ['helm', 'template', 'farmer-registry', str(chart), '--namespace', 'agri-farmer'],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    assert '{{' not in rendered
+    assert 'keycloak.agri-farmer.openg2p.org' in rendered
+    assert 'staff-farmer.agri-farmer.openg2p.org' in rendered
+
+
 def archive(path, version=None, annotations=None):
     pin = oan_chart.profile()
-    version = version or pin['platformVersion']
-    chart = {'name': pin['name'], 'version': pin['version'], 'appVersion': pin['platformVersion'],
+    archive_platform = pin.get('archivePlatformVersion') or pin['platformVersion']
+    version = version or archive_platform
+    chart = {'name': pin['name'], 'version': pin['version'], 'appVersion': archive_platform,
              'dependencies': [{'alias': 'registry', 'name': 'openg2p-registry',
-                               'version': pin['platformVersion'], 'repository': 'https://openg2p.github.io/openg2p-helm'}]}
+                               'version': archive_platform, 'repository': 'https://openg2p.github.io/openg2p-helm'}]}
     if annotations is not None:
         chart['annotations'] = annotations
     with tarfile.open(path, 'w:gz') as target:
@@ -99,12 +168,16 @@ def test_pin_is_the_deployed_dev_chart_without_promotion_flags():
     assert (pin['environment'], pin['namespace'], pin['release']) == ('dev', 'farmer', 'farmer-registry')
     # The version moves with reviewed pin pull requests (ci/deploy/bump_pin.py); the platform only with the images.
     assert re.fullmatch(r'1\.0\.0-dev\.\d+', pin['version'])
-    assert pin['platformVersion'] in oan_compat.REVIEWED_PLATFORMS
+    assert pin['platformVersion'] == '1.3.2'
+    assert pin['archivePlatformVersion'] == '1.2.2-rc.625'
     assert 'promotionReady' not in pin and 'freshDatabaseEpoch' not in pin
 
 
 def test_deployment_requires_the_dev_pin_for_dev(monkeypatch):
     original = oan_chart.profile('dev')
+    with pytest.raises(ValueError, match='archive still packages platform 1.2.2-rc.625'):
+        oan_chart.require_deployable('dev')
+    monkeypatch.setattr(oan_chart, 'profile', lambda environment=None: {**original, 'archivePlatformVersion': None})
     oan_chart.require_deployable('dev')
     monkeypatch.setattr(oan_chart, 'profile', lambda environment=None: {**original, 'environment': 'staging'})
     with pytest.raises(ValueError, match='Deployment blocked'):
@@ -133,7 +206,8 @@ def test_staging_pin_is_the_dev_chart_made_for_staging():
 
 
 def test_staging_is_accepted_and_every_other_environment_rejected():
-    oan_chart.require_deployable('dev')
+    with pytest.raises(ValueError, match='archive still packages platform 1.2.2-rc.625'):
+        oan_chart.require_deployable('dev')
     oan_chart.require_deployable('staging')
     oan_chart.require_deployable('prod')
     for other in ('staging-legacy', 'production', '', 'Staging', 'Prod'):
@@ -265,3 +339,39 @@ def test_operator_scripts_check_the_running_chart_before_installing():
         assert check < text.index('guard verify "$CHART"')
         # A metadata read that fails for any reason other than a missing release stops the run.
         assert "grep -q 'not found'" in text
+
+
+def built_prod_pin(tmp_path, monkeypatch, version='1.0.15-main.3', environment='prod'):
+    built = {'name': 'openg2p-farmer-registry', 'version': version, 'sha256': 'a' * 64,
+             'platformVersion': oan_chart.profile('prod')['platformVersion'], 'environment': environment,
+             'namespace': 'farmer', 'release': 'farmer-registry'}
+    path = tmp_path / 'pin.json'
+    path.write_text(json.dumps(built))
+    monkeypatch.setenv('OAN_BUILT_CHART_PIN', str(path))
+    return built
+
+
+def test_prod_uses_the_built_pin_with_the_committed_ati_values(tmp_path, monkeypatch):
+    built_prod_pin(tmp_path, monkeypatch)
+    prod = oan_chart.profile('prod')
+    assert prod['version'] == '1.0.15-main.3'
+    assert prod['values'] == oan_chart.profile('prod', use_built=False)['values']
+    assert oan_chart.values_files('prod')                     # the ATI files still come from the reviewed pin
+
+
+def test_a_built_dev_pin_is_never_used_for_prod(tmp_path, monkeypatch):
+    built_prod_pin(tmp_path, monkeypatch, environment='dev')
+    with pytest.raises(ValueError, match='not for prod'):
+        oan_chart.profile('prod')
+
+
+def test_a_main_build_of_the_release_prod_already_runs_is_refused(tmp_path, monkeypatch):
+    # main sorts before staging at the same release, so 1.0.13-main.1 is older than 1.0.13-staging.31.
+    built_prod_pin(tmp_path, monkeypatch, version='1.0.13-main.1')
+    metadata = tmp_path / 'metadata.json'
+    metadata.write_text(json.dumps({'chart': 'openg2p-farmer-registry', 'version': '1.0.13-staging.31',
+                                    'appVersion': '1.2.2-rc.625'}))
+    with pytest.raises(ValueError, match='downgrade'):
+        oan_chart.require_current('prod', metadata)
+    built_prod_pin(tmp_path, monkeypatch, version='1.0.15-main.1')
+    assert 'not older' in oan_chart.require_current('prod', metadata)

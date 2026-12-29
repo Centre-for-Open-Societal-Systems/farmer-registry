@@ -10,11 +10,11 @@ How a Farmer Registry version is numbered, built and promoted. Where each versio
 | Repository version | `version` in [`init.yaml`](../init.yaml) | `1.0.1` |
 | Build version: image tag and chart version | `<version>-<branch>.<BUILD_NUMBER>` ([`ci/deploy/image_names.py`](../ci/deploy/image_names.py)) | `1.0.1-develop.57` |
 | Staging version | the rc of a develop build, added by the staging promotion | |
-| OpenG2P platform (`rpVersion`) | `ARG BASE_IMAGE_VERSION` in `docker/*/Dockerfile`, `Chart.yaml`, `Chart.lock` and the native contract | `1.2.2-rc.625` |
+| OpenG2P platform (`rpVersion`) | `ARG BASE_IMAGE_VERSION` in `docker/*/Dockerfile`, `Chart.yaml`, `Chart.lock` and the native contract | `1.3.2` |
 | Farmer extension package | `__version__` in `farmer-extension/src/openg2p_registry_farmer_extension/__init__.py` | `1.0.3+oan.1` |
 
 The six platform images carry `-<rpVersion>` in their repository name, so a platform bump starts new ECR repositories:
-`eoan/farmer-registry/staff-api-1.2.2-rc.625:1.0.1-develop.57`. ECR tags are immutable, and deployments pin images by
+`eoan/farmer-registry/staff-api-1.3.2:1.0.1-develop.57`. ECR tags are immutable, and deployments pin images by
 digest. The naming follows oan-helm `docs/release/naming-standard.md`, section 6.
 
 `helm/openg2p-farmer-registry/Chart.yaml` keeps `version: 0.0.0`. The build writes the real version into the archive
@@ -28,11 +28,10 @@ it packages.
 2. **Merge `develop` into `staging`.** The staging build promotes the chart develop built from the same tree. It adds
    the rc tag to the same image digests, deploys to staging and publishes the rc chart. Nothing is rebuilt. See
    [merge through develop and staging](operations/merge-develop-staging.md).
-3. **Production.** Merge `staging` into `main` by pull request, with `ci/deploy/oan-chart-prod.json` set to the
-   staging rc that staging runs: its oan-helm commit and SHA-256, `sourceCommit` and `promotedFrom` from the
-   archive's `oan.org/source-commit` and `oan.org/promoted-from` annotations. Nothing is rebuilt. After release
-   approval, the operator job on `main` runs `prod-dry-run`, then `prod-deploy`. See
-   [deployment](deployment.md#production).
+3. **Merge `staging` into `main`.** The main build validates, builds and publishes the images from `main`'s tree,
+   packages `<version>-main.<n>`, dry-runs and deploys it to prod, then publishes it to oan-helm `repository/main/`.
+   The images are built again from the tree staging ran, not re-tagged. The operator actions `prod-dry-run` and
+   `prod-deploy` stay for the chart pinned in `ci/deploy/oan-chart-prod.json`. See [deployment](deployment.md#production).
 
 Before step 2, add the changes to [CHANGELOG.md](../CHANGELOG.md) under a heading for the version being promoted.
 

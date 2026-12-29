@@ -2,7 +2,6 @@
 intakes and approved at both stages by the sample approvers."""
 
 import ast
-import hashlib
 import importlib.util
 import itertools
 import json
@@ -21,12 +20,25 @@ LOADER = ROOT / "docker/db-seed/load_sample_data.py"
 @pytest.fixture(scope="module")
 def loader():
     stubs = {"psycopg2": types.ModuleType("psycopg2")}
+    client = types.ModuleType("mds_client")
+    class MdsError(Exception):
+        def __init__(self, code, message):
+            self.code = code
+            self.message = message
+            super().__init__(code, message)
+    class MdsClient:
+        @classmethod
+        def from_env(cls, **_):
+            raise AssertionError("Master Data client should be stubbed in this test")
+    client.MdsError = MdsError
+    client.MdsClient = MdsClient
+    stubs["mds_client"] = client
     saved = {name: sys.modules.get(name) for name in stubs}
     sys.modules.update(stubs)
     try:
         spec = importlib.util.spec_from_file_location("farmer_sample_loader", LOADER)
         module = importlib.util.module_from_spec(spec)
-        # The seed image copies the platform client next to the loader.
+        # The platform db-seed base image supplies the client next to the loader.
         with pytest.MonkeyPatch.context() as env:
             env.syspath_prepend(str(SEED))
             spec.loader.exec_module(module)
@@ -54,15 +66,13 @@ def test_loader_signs_in_like_the_portal_and_never_changes_keycloak():
     imported = {a.name.split(".")[0] for node in ast.walk(ast.parse(source))
                 if isinstance(node, ast.Import) for a in node.names}
     assert not imported & {"requests", "httpx", "keycloak"}
-    client = (SEED / "mds_client.py").read_text(encoding="utf-8")
-    assert client.count('"grant_type"') == 1 and '"grant_type": "client_credentials"' in client
+    assert "import mds_client" in source
 
 
-def test_master_data_client_is_the_platforms_unchanged():
-    digest = hashlib.sha256((SEED / "mds_client.py").read_bytes()).hexdigest()
-    assert digest == "2ca03a9c4f40cceb91ad839b272335f47eabee3982685bdd20639dce6bc36c5b"
+def test_master_data_client_comes_from_the_pinned_platform_image():
     dockerfile = (SEED / "Dockerfile").read_text(encoding="utf-8")
-    assert "registry-platform docker/db-seed/mds_client.py at e7e6e269" in dockerfile
+    assert "FROM openg2p/openg2p-registry-db-seed:${BASE_IMAGE_VERSION}" in dockerfile
+    assert "COPY --chmod=755 docker/db-seed/mds_client.py /seed/" not in dockerfile
     assert "ARG OPENG2P_DATA_REPO=https://github.com/Centre-for-Open-Societal-Systems/openg2p-data.git" in dockerfile
 
 
@@ -471,6 +481,7 @@ def test_names_in_the_farmers_script_are_passed_and_empty_ones_skipped(loader):
 
 
 def test_a_missing_master_data_setting_ends_the_load_without_failing_the_upgrade(loader, monkeypatch, capsys):
+    monkeypatch.setenv("INTAKE_SEED_PASSWORD", "sample-login")
     for name in ("MDS_API_URL", "MDS_TOKEN_URL", "MDS_CLIENT_ID", "MDS_CLIENT_SECRET", "STAFF_CLIENT_SECRET"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(loader.mds_client.MdsClient, "from_env", lambda **_: pytest.fail("Master Data called"))
@@ -479,6 +490,7 @@ def test_a_missing_master_data_setting_ends_the_load_without_failing_the_upgrade
 
 
 def test_the_staff_client_secret_is_master_datas_secret(loader, monkeypatch):
+    monkeypatch.setenv("INTAKE_SEED_PASSWORD", "sample-login")
     for name, value in (("MDS_API_URL", "http://mds"), ("MDS_TOKEN_URL", "http://kc/token"), ("MDS_CLIENT_ID", "farmer")):
         monkeypatch.setenv(name, value)
     monkeypatch.delenv("MDS_CLIENT_SECRET", raising=False)
@@ -495,6 +507,7 @@ def test_the_staff_client_secret_is_master_datas_secret(loader, monkeypatch):
 
 
 def test_a_master_data_refusal_is_reported_but_never_fails_the_upgrade(loader, monkeypatch, capsys):
+    monkeypatch.setenv("INTAKE_SEED_PASSWORD", "sample-login")
     for name in ("MDS_API_URL", "MDS_TOKEN_URL", "MDS_CLIENT_ID", "MDS_CLIENT_SECRET"):
         monkeypatch.setenv(name, "set")
 
@@ -504,6 +517,13 @@ def test_a_master_data_refusal_is_reported_but_never_fails_the_upgrade(loader, m
     monkeypatch.setattr(loader.mds_client.MdsClient, "from_env", from_env)
     assert loader.run() == 0
     assert "[load-sample-data] FAILED, the upgrade goes on:" in capsys.readouterr().err
+
+
+def test_missing_sample_login_password_skips_before_master_data(loader, monkeypatch, capsys):
+    monkeypatch.delenv("INTAKE_SEED_PASSWORD", raising=False)
+    monkeypatch.setattr(loader.mds_client.MdsClient, "from_env", lambda **_: pytest.fail("Master Data called"))
+    assert loader.run() == 0
+    assert "SKIPPED, nothing loaded: INTAKE_SEED_PASSWORD is not set" in capsys.readouterr().err
 
 
 def test_any_other_error_is_reported_but_never_fails_the_upgrade(loader, monkeypatch, capsys):

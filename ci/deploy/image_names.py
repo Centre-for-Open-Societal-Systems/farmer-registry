@@ -2,7 +2,7 @@
 
     eoan/farmer-registry/<image>[-<rpVersion>]:<version>-<branch>.<build>
 
-    eoan/farmer-registry/staff-api-1.2.2-rc.625:1.0.0-develop.57     an OpenG2P platform role
+    eoan/farmer-registry/staff-api-1.3.2:1.0.0-develop.57     an OpenG2P platform role
     eoan/farmer-registry/registry-connector-api:1.0.0-develop.57     any other image
 
 <version> is in init.yaml at the root of this repository. <rpVersion>, the OpenG2P registry platform the images are

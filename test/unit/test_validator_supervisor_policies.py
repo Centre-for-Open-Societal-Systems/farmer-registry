@@ -80,4 +80,8 @@ def test_the_bindings_use_the_policies_and_are_rewritten_on_every_seed():
     # the context the Pula and partner rules read follows the policies
     for key in ("registry.intake_form.farmer.validator-supervisor", "registry.change_request.farmer.validator-supervisor"):
         assert sql.count(f"'{key}'") >= 3
-    assert ".default'" not in "".join(re.findall(r"'registry\.(?:change_request|intake_form)\.household[^']*'", sql))
+    # The earlier policies are named for the task list only, in rows no submission can select.
+    binding_sql = "".join(s for s in sql.split(";") if "'earlier-policy'" not in s)
+    assert ".default'" not in "".join(re.findall(r"'registry\.(?:change_request|intake_form)\.household[^']*'", binding_sql))
+    listed_only = re.findall(r"\('[0-9a-f-]{36}', '(\w+)', '[^']+', '', '([^']*)', '[^']+', '[^']+\.default'", sql)
+    assert listed_only == [("SECTION", "earlier-policy")] * 4

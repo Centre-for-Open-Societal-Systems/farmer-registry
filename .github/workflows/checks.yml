@@ -56,6 +56,10 @@ jobs:
             sleep 1
           done
           python -m pytest -q -p no:cacheprovider farmer-extension/tests/test_partner_signature_http.py test/unit/test_reporting_geography.py test/unit/test_sample_approver_password.py test/unit/test_sample_sections_in_seed.py test/unit/test_sample_required_fields.py
+      - name: Platform AWE settings tests
+        run: |
+          docker build -f ci/refactor/profile-tests.Dockerfile -t farmer-registry-profile-tests .
+          docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" -w /repo/farmer-extension -e PYTHONPATH=/repo/farmer-extension/src farmer-registry-profile-tests -m pytest -q -p no:cacheprovider tests/test_awe_process_settings.py
 
 
   chart:
@@ -78,6 +82,12 @@ jobs:
         run: |
           pip install PyYAML==6.0.2
           python -m unittest discover -s ci/chart -v
+      - name: Rendered approval configuration
+        env:
+          OAN_REQUIRE_CHART_DEPENDENCY: '1'
+        run: |
+          pip install pytest==8.4.2 PyYAML==6.0.2
+          python -m pytest -q test/unit/test_oan_chart.py::test_rendered_partner_and_worker_have_awe_configuration test/unit/test_oan_chart.py::test_default_base_domain_is_fully_evaluated
       - name: Packaging container builds the chart as the pipeline's user
         run: |
           docker build -t oan-ci/chart-packaging:ci ci/packaging

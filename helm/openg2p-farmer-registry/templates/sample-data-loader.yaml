@@ -8,8 +8,8 @@ same Farmer db-seed image after it (weight 20 > 10) with every setting the loade
 reporting-views.yaml runs the reporting step. In the platform Job the same loader finds no Master
 Data settings, prints SKIPPED and exits 0.
 
-Rendered only when registry.dbSeed.loadSampleData is true (the LOAD_SAMPLE_DATA build option); the
-render fails if a setting would be empty.
+Rendered only when registry.dbSeed.loadSampleData is true (the LOAD_SAMPLE_DATA build option). If
+the approver password is empty, the job starts and reports that the sample load was skipped.
 */}}
 {{- $seed := .Values.registry.dbSeed | default dict }}
 {{- if $seed.loadSampleData }}
@@ -20,8 +20,7 @@ render fails if a setting would be empty.
   "MDS_API_URL" (tpl (.Values.global.masterDataApiUrl | default "") .)
   "MDS_TOKEN_URL" (tpl (.Values.global.masterDataTokenUrl | default "") .)
   "MDS_CLIENT_ID" (tpl (.Values.global.authClientId | default "") .)
-  "STAFF_IAM_URL" (tpl ($staffUi.iamPublicUrl | default "") .)
-  "INTAKE_SEED_PASSWORD" ($platform.global.aweApproverUserPassword | default "" | toString) }}
+  "STAFF_IAM_URL" (tpl ($staffUi.iamPublicUrl | default "") .) }}
 {{- range $name, $value := $settings }}
 {{- if not $value }}
 {{- fail (printf "registry.dbSeed.loadSampleData is true but the sample loader's %s would be empty" $name) }}
@@ -81,8 +80,10 @@ spec:
               value: {{ $intake.approver1 | default "alex.carter" | quote }}
             - name: INTAKE_SEED_APPROVER_2
               value: {{ $intake.approver2 | default "nina.patel" | quote }}
+            {{- with ($platform.global.aweApproverUserPassword | default "" | toString) }}
             - name: INTAKE_SEED_PASSWORD
-              value: {{ get $settings "INTAKE_SEED_PASSWORD" | quote }}
+              value: {{ . | quote }}
+            {{- end }}
           {{- with $seed.resources }}
           resources: {{- toYaml . | nindent 12 }}
           {{- end }}
