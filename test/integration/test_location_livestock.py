@@ -122,6 +122,12 @@ async def main():
         assert row["region_name"] == "Oromia" and row["zone_name"] == "East Shewa"
         assert row["language_spoken"] == "Amharic" and row["local_language"] == "Afaan Oromoo"
         assert len(row["geo_code_hierarchy_json"]["hierarchy"]) == 4
+        numeric_response = await save(LOCATION, FARMER, [{"latitude": 9.03, "longitude": 38.7469,
+            "language_spoken": "Amharic", "local_language": "Afaan Oromoo",
+            "geo_lowest_level_value_id": "kebele-test"}])
+        numeric_row = next(record for section in numeric_response.section_payloads for record in section.records
+                           if section.section_register_id == FARMER)
+        assert numeric_row["latitude"] == 9.03 and numeric_row["longitude"] == 38.7469
         await save("farmer_farmer_personal_identification_section_01", FARMER,
                    [{"internal_record_id": internal_id, "first_name": "Syntheticqa"}], submission_id)
         response = await service.get_intake_form_submission(submission_id)
