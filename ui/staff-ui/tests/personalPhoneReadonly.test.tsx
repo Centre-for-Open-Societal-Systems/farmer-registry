@@ -52,16 +52,18 @@ it('shows the derived phone answer read-only and saves other personal fields', a
     ));
 
     fireEvent.click(view.getByRole('button', { name: /edit/i }));
-    await waitFor(() => expect(view.container.querySelector('[data-edit-mode="true"]')).not.toBeNull());
+    const saveButton = await screen.findByRole('button', { name: 'common.save' });
+    const editPanel = saveButton.closest('[id$="-edit"]') as HTMLElement;
+    expect(editPanel).not.toBeNull();
 
-    const personalPhone = view.container.querySelector('[data-widget-id="has_personal_phone"] select') as HTMLSelectElement;
+    const personalPhone = editPanel.querySelector('[data-widget-id="has_personal_phone"] select') as HTMLSelectElement;
     expect(personalPhone).not.toBeNull();
     expect(personalPhone.disabled).toBe(true);
     expect(personalPhone.selectedOptions[0]?.textContent).toBe('YES');
-    const firstName = view.container.querySelector('[data-widget-id="first_name"] input') as HTMLInputElement;
+    const firstName = editPanel.querySelector('[data-widget-id="first_name"] input') as HTMLInputElement;
     expect(firstName).not.toBeNull();
     fireEvent.change(firstName, { target: { value: 'Abebe Changed' } });
-    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
+    fireEvent.click(saveButton);
 
     await waitFor(() => expect(changes).toHaveLength(1));
     expect(changes[0].records).toEqual([expect.objectContaining({
