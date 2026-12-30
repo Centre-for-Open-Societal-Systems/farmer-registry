@@ -219,6 +219,29 @@ describe('date entry protection around the package widget', () => {
         });
     }
 
+    it.each(['next', 'edit', 'table', 'submit'] as const)('%s: removes the stored date when all parts are deleted, though only the first deletion is reported', async (kind) => {
+        const page = await savePage(kind);
+        act(() => page.store.dispatch(setValues({ [ROOT]: { birth_date: '1985-10-05' } } as never)));
+        await act(async () => typeNativeValue(page.input, '', 'input', true));
+        // The browser sends nothing more while the other parts are deleted.
+        Object.defineProperty(page.input, 'validity', { configurable: true, value: { badInput: false } });
+        await act(async () => page.input.dispatchEvent(new Event('focusout', { bubbles: true })));
+        expect(page.input.value).toBe('');
+        expect((page.store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.birth_date).toBeFalsy();
+        expect(page.store.getState().widget.errors.birth_date ?? []).not.toContain('Enter the full date');
+        expect(await page.save()).toBe(true);
+    });
+
+    it('takes the message away when a half typed date in an empty field is deleted again', async () => {
+        const page = await savePage('next');
+        await act(async () => typeNativeValue(page.input, '', 'input', true));
+        await act(async () => page.input.dispatchEvent(new Event('focusout', { bubbles: true })));
+        expect(page.store.getState().widget.errors.birth_date).toContain('Enter the full date');
+        Object.defineProperty(page.input, 'validity', { configurable: true, value: { badInput: false } });
+        await act(async () => page.input.dispatchEvent(new Event('focusout', { bubbles: true })));
+        expect(page.store.getState().widget.errors.birth_date ?? []).toHaveLength(0);
+    });
+
     it('lets an optional empty date through after the one held click', async () => {
         const page = await savePage('next');
         await act(async () => typeNativeValue(page.input, '', 'input', true));
