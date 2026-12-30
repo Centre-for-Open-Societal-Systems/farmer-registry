@@ -80,6 +80,30 @@ describe('date entry protection around the package widget', () => {
         }
     });
 
+    it('takes the same date again after it was removed', async () => {
+        const store = createWidgetStore();
+        installDateEntry(store);
+        const input = await mountDate(store);
+        const saved = () => (store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.birth_date;
+        await act(async () => typeNativeValue(input, '1985-10-05'));
+        await act(async () => typeNativeValue(input, ''));
+        expect(saved()).toBeFalsy();
+        await act(async () => typeNativeValue(input, '0198-10-05'));
+        await act(async () => typeNativeValue(input, '1985-10-05'));
+        expect(saved()).toBe('1985-10-05');
+    });
+
+    it('empties a stored date whose year is left unfinished', async () => {
+        const store = createWidgetStore();
+        installDateEntry(store);
+        act(() => store.dispatch(setValues({ [ROOT]: { birth_date: '1985-10-05' } } as never)));
+        const input = await mountDate(store);
+        await act(async () => typeNativeValue(input, '0019-10-05'));
+        await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
+        expect(input.value).toBe('');
+        expect((store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.birth_date).toBeFalsy();
+    });
+
     it('clears an unfinished short year on focusout', async () => {
         const store = createWidgetStore();
         installDateEntry(store);
@@ -89,6 +113,19 @@ describe('date entry protection around the package widget', () => {
         await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
         expect(input.value).toBe('');
         expect((store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.birth_date).toBeFalsy();
+    });
+
+    it.each(['1700-01-01', '2030-01-01'])('shows one message for the pasted date %s and does not redraw without end', async (value) => {
+        const store = createWidgetStore();
+        installDateEntry(store);
+        const input = await mountDate(store);
+        let updates = 0;
+        store.subscribe(() => updates++);
+        await act(async () => typeNativeValue(input, value));
+        await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
+        expect(host!.querySelectorAll('.owt-field-error')).toHaveLength(1);
+        expect(store.getState().widget.errors.birth_date).toHaveLength(1);
+        expect(updates).toBeLessThan(8);
     });
 
     it.each(['1700-01-01', '2027-01-01', '2030-01-01'])('stabilizes package range error for loaded value %s', async (value) => {

@@ -6,18 +6,19 @@ type DateStore = {
     getState: () => { widget: { values?: Record<string, unknown>; errors?: Record<string, string[]> } };
 };
 
-type DateInput = HTMLInputElement & { value: string };
-
 const wrappedStores = new WeakSet<object>();
 let listenersInstalled = false;
-const unfinishedYears = new WeakMap<DateInput, string>();
 
 function sameMessages(a: unknown, b: unknown): boolean {
     return Array.isArray(a) && Array.isArray(b) && a.length === b.length &&
         a.every((message, index) => message === b[index]);
 }
 
-/** Install before widgets mount: Redux setError is the only filtered action. */
+/**
+ * Install before the widgets mount. A date outside the allowed range makes the package set the same error again on
+ * every render, without end; an error the store already has is not set again. Remove both parts when the package
+ * reads the year as typed and sets an error once.
+ */
 export function installDateEntry(store: DateStore): void {
     if (!wrappedStores.has(store)) {
         const original = store.dispatch.bind(store);
@@ -39,53 +40,28 @@ export function installDateEntry(store: DateStore): void {
     document.addEventListener('focusout', clearPartialYear, true);
 }
 
-function yearOf(input: DateInput): number | null {
-    const match = /^(\d{4})-\d{2}-\d{2}$/.exec(input.value);
-    return match ? Number(match[1]) : null;
+// A date box reports a date after every digit of the year: 0001, 0019, 0198, 1985. The package reads 0001 as
+// 1901 and writes it back into the box, so the browser starts the year again with the next digit. The page does
+// not see the date before the year has four digits; a year left unfinished empties the box.
+function hasUnfinishedYear(input: HTMLInputElement): boolean {
+    return /^0\d{3}-/.test(input.value);
 }
 
-function isPartialDateInput(target: EventTarget | null): target is DateInput {
-    return target instanceof HTMLInputElement && target.type === 'date';
+function dateBox(event: Event): HTMLInputElement | null {
+    const target = event.target;
+    return target instanceof HTMLInputElement && target.type === 'date' ? target : null;
 }
 
 function holdPartialYear(event: Event): void {
-    if (!isPartialDateInput(event.target)) return;
-    const input = event.target;
-    const year = yearOf(input);
-    if (year === null || year >= 1000) {
-        unfinishedYears.delete(input);
-        delete (input as unknown as { value?: string }).value;
-        return;
-    }
-    unfinishedYears.set(input, input.value);
-    protectControlledValue(input);
-    event.preventDefault();
-    event.stopPropagation();
-    event.stopImmediatePropagation();
-}
-
-function protectControlledValue(input: DateInput): void {
-    if (Object.prototype.hasOwnProperty.call(input, 'value')) return;
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-    if (!descriptor?.get || !descriptor.set) return;
-    Object.defineProperty(input, 'value', {
-        configurable: true,
-        get() { return descriptor.get!.call(this); },
-        set(next: string) {
-            if (unfinishedYears.has(input) && next !== descriptor.get!.call(input)) return;
-            descriptor.set!.call(this, next);
-        },
-    });
+    const input = dateBox(event);
+    if (input && hasUnfinishedYear(input)) event.stopImmediatePropagation();
 }
 
 function clearPartialYear(event: Event): void {
-    if (!isPartialDateInput(event.target)) return;
-    const input = event.target;
-    if (!unfinishedYears.has(input)) return;
-    unfinishedYears.delete(input);
-    delete (input as unknown as { value?: string }).value;
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-    descriptor?.set?.call(input, '');
+    const input = dateBox(event);
+    if (!input || !hasUnfinishedYear(input)) return;
+    // The prototype's setter, as a user's change: React keeps its own on the box to notice what the page wrote.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '');
     input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
