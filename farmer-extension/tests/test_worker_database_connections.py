@@ -105,7 +105,7 @@ def worker_process():
             farmer_id, key = f"FR-{number:010d}", f"change-{number}"
             session.add_all([
                 G2PRegisterFarmer(internal_record_id=f"farmer-{number}", functional_record_id=farmer_id,
-                    farmer_id=farmer_id, first_name="Synthetic", record_status="ACTIVE", record_name="Synthetic",
+                    first_name="Synthetic", record_status="ACTIVE", record_name="Synthetic",
                     search_text="synthetic", created_by="test", created_at=now, last_approved_at=now,
                     last_approved_by="test"),
                 IncomingClassifiedData(ingest_id=key, data_model_id="model", partner_id="PARTNER_TEST",
