@@ -55,3 +55,22 @@ def test_the_server_still_takes_true_and_false_and_refuses_text():
     assert widget_rules.check_record({"is_head": False}, field_rules, {}) == yes
     refused = widget_rules.check_record({"is_head": "maybe"}, field_rules, {})
     assert [p for p in refused if p not in yes] and all("maybe" not in p for p in yes)
+
+
+def test_a_member_has_the_birth_date_limits_of_the_farmer():
+    def widgets(node):
+        if isinstance(node, dict):
+            if node.get("widget-id") == "birth_date":
+                yield node
+            for value in node.values():
+                yield from widgets(value)
+        elif isinstance(node, list):
+            for value in node:
+                yield from widgets(value)
+
+    [farmer] = widgets(definitions.sections()["farmer_personal_details"]["section_ui_schema"])
+    limits = {key: farmer["widget-data-options"][key] for key in ("minDate", "maxDate")}
+    assert limits == {"minDate": "1900-01-01", "maxDate": "today"}
+    for schema in seed_sections().values():
+        [born] = [c for c in columns(schema) if c.get("column-key") == "birth_date"]
+        assert born["widget-data-options"] == limits

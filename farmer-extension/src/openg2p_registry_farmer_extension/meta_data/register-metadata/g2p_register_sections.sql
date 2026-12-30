@@ -787,6 +787,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-required": false,
          "widget-data-path": "birth_date",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
+         "widget-data-options": {"maxDate": "today", "minDate": "1900-01-01"},
          "widget-data-helptext": "member_birth_date_or_age",
          "widget-data-placeholder": "dd_mm_yyyy"
         },
@@ -4313,6 +4314,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-required": false,
          "widget-data-path": "birth_date",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
+         "widget-data-options": {"maxDate": "today", "minDate": "1900-01-01"},
          "widget-data-helptext": "member_birth_date_or_age",
          "widget-data-placeholder": "dd_mm_yyyy"
         },
