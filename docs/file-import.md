@@ -144,8 +144,8 @@ openg2p-data commit the registry seeds, so a code the workbook offers is a code 
   without an ID, or No with an ID, is rejected as inconsistent.
 - For a land, provide `land_kebele` (the Master Data code) or `other_land_kebele` (free text). Either is required
   when a land is given; the form accepts both. When `land_kebele` is used, also provide the farmer's row-level
-  `region`, `zone` and `woreda` so the land's full hierarchy is saved. These parent fields are copied to the land
-  only for its hierarchy; the farmer's own address remains separate.
+  `region`, `zone` and `woreda`; the land is saved in that woreda. For a land in another woreda use
+  `other_land_kebele`.
 - Numbers use a decimal point and no thousands separator. Dates are `YYYY-MM-DD`; a time after the date, as Excel
   writes it, is dropped.
 - Never put a Farmer ID in the file. The platform generates it on approval as `FR-` followed by ten digits, and the template ignores any such column.
@@ -222,10 +222,10 @@ blank data rows; the CSV contains only the header. Example values are on the **C
 
 A land is imported when any land column is given; it gets a new record id per row. For a coded land kebele, the
 mapping uses the row's `region`, `zone`, `woreda` and `land_kebele` to write that land's own
-`geo_lowest_level_value_id` and `geo_code_hierarchy_json`. Those parent fields must be supplied in the row; the
-mapping does not assume the farmer's address is the land's location. For another or unlisted kebele, use
-`other_land_kebele`; the registry stores that free text as the staff form does. The farmer address is checked
-against Master Data on submit; a land kebele code that is absent from Master Data is not currently refused.
+`geo_lowest_level_value_id` and `geo_code_hierarchy_json`. These three are also the farmer's own address, so
+`land_kebele` is only for a land in the farmer's woreda. For a land in another woreda, or a kebele that is not in
+Master Data, leave it empty and write the name in `other_land_kebele`. The farmer's address is checked against
+Master Data on submit; a land kebele code that does not exist there is not refused.
 
 ## Code lists
 
@@ -304,7 +304,7 @@ LIMIT 50;
 | Data model `file_import_to_farmer_intake` with its key paths (`$.headers.*`, payload `$.body`), its pass-through pattern, and its template and document rows | `meta_data/data-models/`, `registry-inbound-message-rules/`, `register-metadata/g2p_registry_documents.sql` |
 | Pass-through enricher | `ingestion_pipeline/enricher_services/pass_through.py` (`G2PPassThroughEnricherService`, the same name Livestock registers) |
 | Jinja template, with the generated code-list block | `templates/farmer_file_import_intake.j2` |
-| Template workbook, example CSV, code-list snapshot | `import-templates/` |
+| Template workbook, header-only CSV, code-list snapshot | `import-templates/` |
 | Workbook and code-list generator | `scripts/import_templates/build_import_template.py` |
 | Tests | `farmer-extension/tests/test_file_import.py` |
 

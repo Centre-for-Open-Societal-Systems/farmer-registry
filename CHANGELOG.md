@@ -8,7 +8,8 @@ the git log and the pull requests.
 
 ### Added
 
-- Staff can give mother tongue separately from language spoken and include a kebele for each land, along with the required intake answers and consent. The workbook keeps its import rows blank and shows examples on the Columns sheet; older files remain readable.
+- Farmer file import: the template has a column for every answer the form needs before Submit, among them mother
+  tongue, the Amharic names, consent and the kebele of the land. Older files are still read.
 
 - Farmer record page: partner and Fayda changes use the original sections again. Typed language and income answers stay
   in those sections. Location names typed before "Other" units existed appear in Additional fields; each location
