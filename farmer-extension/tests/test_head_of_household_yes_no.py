@@ -73,4 +73,4 @@ def test_a_member_has_the_birth_date_limits_of_the_farmer():
     assert limits == {"minDate": "1900-01-01", "maxDate": "today"}
     for schema in seed_sections().values():
         [born] = [c for c in columns(schema) if c.get("column-key") == "birth_date"]
-        assert born["widget-data-options"] == limits
+        assert born["oan-date-limits"] == limits

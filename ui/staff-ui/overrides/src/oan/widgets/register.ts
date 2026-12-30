@@ -17,6 +17,7 @@ import { LOCATION_OTHER_VARIANT, LocationOtherWidget } from './LocationOtherWidg
 import { PARCEL_SHAPE_VARIANT, ParcelShapeWidget } from './ParcelShapeWidget';
 import { installCalendarPopupPlacement } from './calendarPopup';
 import { installPanelSpacing } from './panelSpacing';
+import './dateWithLimits';
 import { recordWidgetConfigs } from '../intake/widgetConfigs';
 
 const CODED_READONLY_TEXT_VARIANT = 'oan-coded-readonly-text';

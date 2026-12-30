@@ -19,7 +19,7 @@ import { installSubmitOnce } from '../overrides/src/oan/intake/submitOnce';
 import { intakeText } from '../overrides/src/oan/intake/text';
 import { recordWidgetConfigs } from '../overrides/src/oan/intake/widgetConfigs';
 import '../overrides/src/oan/widgets/register';
-import { section } from './definitions';
+import { allSections, section } from './definitions';
 
 const ROOT = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';
 const translate = (key: string) => key === 'validation_date_full' ? 'Enter the full date' : key;
@@ -483,4 +483,59 @@ it('routes an unfinished date in the real table row portal to its store', async 
     expect(saves).toBe(1);
     expect((store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.date_rows?.[0]?.occurred_on).toBe('1990-01-02');
     removeGuard();
+});
+
+const rowTable = (node: any): any => node?.['widget-data-columns'] ? node : Object.values(node ?? {}).filter((value) => value && typeof value === 'object').map(rowTable).find(Boolean);
+const memberTables = allSections().map(rowTable).filter((table) => table?.['widget-data-columns'].some((column: any) => column['column-key'] === 'birth_date'));
+
+it('finds both tables of household members', () => expect(memberTables).toHaveLength(2));
+
+describe.each(memberTables.map((table, index) => [index + 1, table] as const))('birth date of a member in the row window of member table %s', (_number, table) => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const lower = 'Date must be on or after 1900-01-01';
+
+    let removeGuard = () => {};
+    afterEach(() => removeGuard());
+
+    async function openRow(stored?: string) {
+        const store = createWidgetStore();
+        host = document.createElement('div');
+        document.body.append(host);
+        mounted = createRoot(host);
+        installDateEntry(store, host);
+        removeGuard = installNextGuard(host, store, translate);
+        const columns = table['widget-data-columns'].filter((column: { 'column-key': string }) => column['column-key'] === 'birth_date');
+        if (stored) act(() => store.dispatch(setValues({ [ROOT]: { rows: [{ birth_date: stored }] } } as never)));
+        await act(async () => mounted!.render(createElement(WidgetProvider as never, { store, t: translate }, createElement(DialogTableWidget as never, { config: { ...table, 'widget-data-path': `${ROOT}.rows`, 'widget-data-columns': columns } }))));
+        const open = [...host.querySelectorAll('button')].find((button) => (stored ? /edit/i : /add/i).test(button.textContent ?? ''))!;
+        await act(async () => open.click());
+        const dialog = document.querySelector('.dialog-table-modal')!;
+        return {
+            input: dialog.querySelector('input[type="date"]') as HTMLInputElement,
+            message: () => dialog.querySelector('.owt-field-error')?.textContent,
+            save: async () => {
+                await act(async () => (dialog.querySelector('.mt-6 button:last-child') as HTMLButtonElement).click());
+                return document.querySelector('.dialog-table-modal') === null;
+            },
+        };
+    }
+
+    it.each([['1700-01-01', '1900-01-01', lower], ['1899-12-31', '1900-01-01', lower], ['2999-01-01', today, 'Date must be in the past']])('a new row: %s is held, %s goes through', async (outside, right, message) => {
+        const row = await openRow();
+        await act(async () => typeNativeValue(row.input, outside));
+        expect(await row.save()).toBe(false);
+        expect(await row.save()).toBe(false);
+        expect(row.message()).toContain(message);
+        await act(async () => typeNativeValue(row.input, right));
+        expect(await row.save()).toBe(true);
+    });
+
+    it('a stored row with a wrong date is held until the date is right', async () => {
+        const row = await openRow('1700-01-01');
+        expect(await row.save()).toBe(false);
+        expect(row.message()).toContain(lower);
+        await act(async () => typeNativeValue(row.input, '1985-10-05'));
+        expect(await row.save()).toBe(true);
+    });
 });
