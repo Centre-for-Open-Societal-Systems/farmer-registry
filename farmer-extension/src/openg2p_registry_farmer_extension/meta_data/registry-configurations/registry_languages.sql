@@ -1139,7 +1139,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "farmer_map_pin": "Please capture farmer location",
  "fayda_fin_hint": "16-digit FAN",
  "fayda_response": "Fayda response",
- "ID_CHANGED": "The national ID changed and needs to be checked again.",
+ "fayda_response_ID_CHANGED": "The national ID changed and needs to be checked again.",
  "fayda_response_BAD_FORMAT": "The number does not have a valid format.",
  "fayda_response_NIDP_ERROR": "The national ID service gave no usable answer.",
  "fayda_response_NO_STATUS": "The national ID service answered without a status.",
