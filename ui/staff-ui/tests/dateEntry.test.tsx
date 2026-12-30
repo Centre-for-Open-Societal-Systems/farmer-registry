@@ -16,6 +16,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { installDateEntry } from '../overrides/src/oan/widgets/dateEntry';
 import { installNextGuard } from '../overrides/src/oan/intake/nextGuard';
 import { installSubmitOnce } from '../overrides/src/oan/intake/submitOnce';
+import { intakeText } from '../overrides/src/oan/intake/text';
 import { recordWidgetConfigs } from '../overrides/src/oan/intake/widgetConfigs';
 import '../overrides/src/oan/widgets/register';
 import { section } from './definitions';
@@ -57,6 +58,11 @@ function typeNativeValue(input: HTMLInputElement, value: string, type = 'input',
     Object.defineProperty(input, 'validity', { configurable: true, value: { badInput } });
     input.dispatchEvent(new Event(type, { bubbles: true }));
 }
+
+it('uses readable English when the date message is missing from the translation database', () => {
+    const missing = Object.assign((key: string) => key, { has: () => false });
+    expect(intakeText(missing)('validation_date_full')).toBe('Enter the full date');
+});
 
 afterEach(() => {
     act(() => mounted?.unmount());
@@ -290,16 +296,29 @@ it('routes the unfinished-date message from the real section edit portal to its 
             sectionRegisterId: ROOT, schemaData: data, onSectionSave: () => undefined,
         }))));
     installDateEntry(store, view.container);
+    const removeGuard = installNextGuard(view.container, store, translate);
     fireEvent.click(view.getByRole('button', { name: /edit/i }));
     await waitFor(() => expect(document.querySelector('[data-edit-mode="true"]')).not.toBeNull());
-    const sectionEdit = document.querySelector('.section[data-edit-mode="true"]') as HTMLElement;
+    const sectionEdit = document.querySelector('.section[data-section-id$="-edit"]') as HTMLElement;
     const dateField = sectionEdit.querySelector('[data-widget-id="birth_date"]') as HTMLElement;
     const input = dateField.querySelector('input[type="date"]') as HTMLInputElement;
+    fireEvent.change(sectionEdit.querySelector('[data-widget-id="first_name"] input') as Element, { target: { value: 'Updated synthetic' } });
+    const saveButtons = sectionEdit.querySelectorAll('.edit-controls-container .edit-controls-buttons button');
+    const save = saveButtons[saveButtons.length - 1] as HTMLButtonElement;
+    let saves = 0;
+    save.addEventListener('click', () => { saves++; });
     await act(async () => typeNativeValue(input, '0019-01-03'));
     await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
     await waitFor(() => expect(store.getState().widget.errors[dateField.dataset.widgetId!]).toContain('Enter the full date'));
     expect(dateField.querySelector('.owt-field-error')?.textContent).toContain('Enter the full date');
+    expect(input.value).toBe('1990-01-02');
+    await act(async () => fireEvent.click(save));
+    expect(saves).toBe(0);
+    expect(input.value).toBe('1990-01-02');
+    await act(async () => fireEvent.click(save));
+    expect(saves).toBe(1);
     expect((store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.birth_date).toBe('1990-01-02');
+    removeGuard();
 });
 
 it('routes an unfinished date in the real table row portal to its store', async () => {
@@ -308,6 +327,7 @@ it('routes an unfinished date in the real table row portal to its store', async 
     document.body.append(host);
     mounted = createRoot(host);
     installDateEntry(store, host);
+    const removeGuard = installNextGuard(host, store, translate);
     const table = {
         widget: 'dialog-table', 'widget-id': 'date_rows', 'widget-label': 'Dates', 'widget-data-path': `${ROOT}.date_rows`,
         'widget-data-operations': { add: true, edit: true, remove: true },
@@ -318,12 +338,24 @@ it('routes an unfinished date in the real table row portal to its store', async 
         }],
     };
     await act(async () => mounted!.render(createElement(WidgetProvider as never, { store, t: (key: string) => key === 'table.addRecord' ? 'Add New Record' : translate(key) }, createElement(DialogTableWidget as never, { config: table }))));
-    act(() => store.dispatch(setValues({ [ROOT]: { date_rows: [] } } as never)));
-    const add = [...host!.querySelectorAll('button')].find((button) => /add new record/i.test(button.textContent ?? ''))!;
-    await act(async () => add.click());
+    act(() => store.dispatch(setValues({ [ROOT]: { date_rows: [{ occurred_on: '1990-01-02' }] } } as never)));
+    const edit = [...host!.querySelectorAll('tbody button')].find((button) => button.textContent === 'common.edit')!;
+    await act(async () => edit.click());
     const rowInput = document.querySelector('.dialog-table-modal input[type="date"]') as HTMLInputElement;
+    await waitFor(() => expect(rowInput.value).toBe('1990-01-02'));
     await act(async () => typeNativeValue(rowInput, '0019-10-05'));
     await act(async () => rowInput.dispatchEvent(new Event('focusout', { bubbles: true })));
     await waitFor(() => expect(Object.entries(store.getState().widget.errors).some(([id, errors]) => id.endsWith('-occurred_on') && errors.includes('Enter the full date'))).toBe(true));
     expect(document.querySelector('.dialog-table-modal .owt-field-error')?.textContent).toContain('Enter the full date');
+    expect(rowInput.value).toBe('1990-01-02');
+    const save = document.querySelector<HTMLButtonElement>('.dialog-table-modal .mt-6 button:last-child')!;
+    let saves = 0;
+    save.addEventListener('click', () => { saves++; });
+    await act(async () => fireEvent.click(save));
+    expect(saves).toBe(0);
+    expect(rowInput.value).toBe('1990-01-02');
+    await act(async () => fireEvent.click(save));
+    expect(saves).toBe(1);
+    expect((store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.date_rows?.[0]?.occurred_on).toBe('1990-01-02');
+    removeGuard();
 });

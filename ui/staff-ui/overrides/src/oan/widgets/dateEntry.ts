@@ -1,42 +1,33 @@
-import { getWidgetValue, setError, setTouched } from '@openg2p/registry-widgets';
-import { widgetConfig } from '../intake/widgetConfigs';
+import { setError } from '@openg2p/registry-widgets';
 
-type DateStore = {
-    dispatch: (action: unknown) => unknown;
-    getState: () => { widget: { values?: Record<string, unknown>; errors?: Record<string, string[]> } };
-};
+// Remove this compatibility layer once the package keeps partial date input and range errors stable.
+type DateStore = { dispatch: (action: unknown) => unknown; getState: () => { widget: { errors?: Record<string, string[]> } } };
 type Entry = { store: DateStore; message: string };
-
-const defaultMessage = 'Enter the full date';
-const wrappedStores = new WeakSet<object>();
-const stores = new Map<DateStore, Entry>();
+const wrapped = new WeakSet<object>();
 const roots = new Map<Element, Entry>();
 const unfinished = new WeakSet<HTMLInputElement>();
 let listenersInstalled = false;
 
 function sameMessages(a: unknown, b: unknown): boolean {
-    return Array.isArray(a) && Array.isArray(b) && a.length === b.length &&
-        a.every((message, index) => message === b[index]);
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((message, index) => message === b[index]);
 }
 
-export function installDateEntry(store: DateStore, root?: Element, message = defaultMessage): void {
-    const entry = { store, message };
-    stores.set(store, entry);
+export function installDateEntry(store: DateStore, root?: Element, message = 'Enter the full date'): void {
     if (root) {
-        stores.delete(store);
-        roots.set(root, entry);
+        roots.set(root, { store, message });
         root.setAttribute('data-oan-date-store', '');
     }
-    if (!wrappedStores.has(store)) {
+    if (!wrapped.has(store)) {
         const original = store.dispatch.bind(store);
         store.dispatch = (action: unknown) => {
             const value = action as { type?: unknown; payload?: { widgetId?: unknown; errors?: unknown } };
             const id = value?.payload?.widgetId;
+            // The package repeats equal errors on each redraw; dropping them prevents the update loop.
             if (value?.type === 'widget/setError' && typeof id === 'string' &&
                 sameMessages(store.getState().widget.errors?.[id], value.payload?.errors)) return action;
             return original(action);
         };
-        wrappedStores.add(store);
+        wrapped.add(store);
     }
     if (listenersInstalled || typeof document === 'undefined') return;
     listenersInstalled = true;
@@ -65,81 +56,73 @@ function entryFor(node: Element): Entry | undefined {
             [...root.querySelectorAll<HTMLElement>('[data-widget-id]')].some((field) => field.dataset.widgetId === id));
         if (matches.length === 1) return matches[0][1];
     }
-    if (roots.size === 1) return roots.values().next().value;
-    return roots.size === 0 && stores.size === 1 ? stores.values().next().value : undefined;
+    return roots.size === 1 ? roots.values().next().value : undefined;
 }
 
 function widgetId(input: HTMLInputElement): string | undefined {
     return input.closest<HTMLElement>('[data-widget-id]')?.dataset.widgetId;
 }
 
-function restoreInput(input: HTMLInputElement, entry: Entry): void {
+function showFullDate(input: HTMLInputElement, afterBlur = false): void {
+    const entry = entryFor(input);
     const id = widgetId(input);
-    if (!id) return;
-    const config = widgetConfig(id);
-    const path = config?.['widget-data-path'];
-    const saved = typeof path === 'string' ? getWidgetValue(entry.store.getState().widget.values ?? {}, path as never, id) : undefined;
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-    setter?.call(input, typeof saved === 'string' ? saved : '');
-}
-
-function showFullDate(input: HTMLInputElement, entry = entryFor(input)): void {
-    const id = widgetId(input);
-    if (entry && id) {
-        entry.store.dispatch(setTouched({ widgetId: id, touched: true }));
-        entry.store.dispatch(setError({ widgetId: id, errors: [entry.message] }));
-        restoreInput(input, entry);
-    }
-}
-
-function clearFullDate(entry: Entry | undefined, id: string | undefined): void {
-    if (!entry || !id || !sameMessages(entry.store.getState().widget.errors?.[id], [entry.message])) return;
-    entry.store.dispatch(setError({ widgetId: id, errors: [] }));
+    if (!entry || !id) return;
+    queueMicrotask(() => {
+        if ((afterBlur || unfinished.has(input)) && input.isConnected && entryFor(input) === entry)
+            entry.store.dispatch(setError({ widgetId: id, errors: [entry.message] }));
+    });
 }
 
 function holdUnfinished(event: Event): void {
     const input = dateBox(event);
     if (!input) return;
     if (isUnfinished(input)) {
+        // A year starting with 0 is still being typed; wait until the browser reports all four digits.
         unfinished.add(input);
         event.stopImmediatePropagation();
         return;
     }
     unfinished.delete(input);
-    clearFullDate(entryFor(input), widgetId(input));
 }
 
 function reportUnfinished(event: Event): void {
     const input = dateBox(event);
-    if (!input || !isUnfinished(input)) return;
+    if (!input || (!unfinished.has(input) && !isUnfinished(input))) return;
+    // Keep the browser's partial value out of the store; let the package restore its controlled value.
     unfinished.add(input);
     showFullDate(input);
-    event.stopImmediatePropagation();
 }
 
-/** Stop one save for an unfinished field; retain the package's existing range recheck behavior. */
+/** Stop one save after the package restores its controlled value; keep holding while the input is partial. */
 export function blockDateErrors(event: Event, store: DateStore, scope: Element): boolean {
-    const errorsOf = (id: string) => store.getState().widget.errors?.[id] ?? [];
     const before = document.activeElement;
-    for (const field of Array.from(scope.querySelectorAll<HTMLElement>('[data-widget-id]'))) {
-        const id = field.dataset.widgetId ?? '';
-        if (widgetConfig(id)?.widget !== 'date') continue;
-        const input = field.querySelector<HTMLInputElement>('input[type="date"]');
-        if (!input || input.disabled || input.readOnly) continue;
-        if (isUnfinished(input) || unfinished.has(input)) {
-            unfinished.delete(input);
-            const entry = stores.get(store) ?? { store, message: defaultMessage };
-            showFullDate(input, entry);
+    for (const input of Array.from(scope.querySelectorAll<HTMLInputElement>('input[type="date"]'))) {
+        const field = input.closest<HTMLElement>('[data-widget-id]');
+        const id = field?.dataset.widgetId;
+        const owner = entryFor(input);
+        if (!field || !id || !owner || owner.store !== store || input.disabled || input.readOnly) continue;
+        if (isUnfinished(input)) {
+            unfinished.add(input);
+            showFullDate(input);
             event.preventDefault();
             event.stopImmediatePropagation();
             field.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
             input.focus({ preventScroll: true });
             return true;
         }
-        if (!errorsOf(id).length || !input.value) continue;
+        if (unfinished.has(input)) {
+            showFullDate(input, true);
+            unfinished.delete(input);
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            field.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+            input.focus({ preventScroll: true });
+            return true;
+        }
+        if (!owner.store.getState().widget.errors?.[id]?.length || !input.value) continue;
         input.focus({ preventScroll: true });
         input.blur();
-        if (!errorsOf(id).length) continue;
+        if (!owner.store.getState().widget.errors?.[id]?.length) continue;
         event.preventDefault();
         event.stopImmediatePropagation();
         field.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
