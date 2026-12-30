@@ -56,6 +56,9 @@ in [`Jenkinsfile.operator`](../Jenkinsfile.operator). They need protected rehear
 In Actions, run **Promote branch** and pick `develop to staging` or `staging to main`. It moves the target branch to the
 newest commit of the source branch, without a pull request or a merge commit. It never forces.
 
+**`staging to main` installs on ATI production.** Moving `main` starts the production build, which deploys to ATI's
+oan-cluster without asking again ([Production](#production)). Pick it only after the release has been approved.
+
 - It refuses when a check of that commit is missing, running or red, and names it.
 - It refuses when the target branch has commits that the source branch lacks, and lists them. Merge the target branch
   back into the source branch first, with a merge commit.
@@ -67,13 +70,13 @@ newest commit of the source branch, without a pull request or a merge commit. It
 Production is ATI's oan-cluster, release `farmer-registry` in namespace `farmer`
 ([`helm/environments/prod/delivery.yaml`](../helm/environments/prod/delivery.yaml)).
 
-A push to `main` (an approved merge of `staging`) runs [`ci/pipelines/main.groovy`](../ci/pipelines/main.groovy):
+A push to `main` (the [promote button](#promote-button) with `staging to main`) runs [`ci/pipelines/main.groovy`](../ci/pipelines/main.groovy):
 validate, wait for every GitHub check of the commit, build the images from `main`'s tree as `<version>-main.<n>`,
 push them to ECR (`ci/build/publish-images.sh`, the same script develop uses), package the chart with them, then on
 the Jenkins controller, the only host ATI allows, run [`ci/deploy/deploy-prod.sh`](../ci/deploy/deploy-prod.sh) with
 `BUILT_CHART_DIR`: a server dry run, then `helm upgrade --atomic`. Last, the same archive is published to oan-helm
 `repository/main/`; a failed publish marks the build unstable, since prod already runs it. There is no approval step:
-the approved pull request into `main` is the approval. Publishing needs oan-helm to accept the `main` channel.
+get the release approved before you use the button. Publishing needs oan-helm to accept the `main` channel.
 
 The operator job ([`Jenkinsfile.operator`](../Jenkinsfile.operator)) stays on `main` for the chart pinned in
 `oan-chart-prod.json`: a person starts it and the `admin` user approves.
@@ -98,10 +101,10 @@ build takes only the values from it:
 Every push and pull request renders this pin for ATI without a cluster (`ci/validation/check_prod_pin.sh` in the
 `chart` check): checksums, source annotations, lint, oan-helm's hosts check and digest-pinned Farmer Registry images.
 
-To release: promote the change through `develop` and `staging`, then merge `staging` into `main` by pull request. The
+To release: promote the change through `develop` and `staging`, then to `main` with the [promote button](#promote-button). The
 deploy refuses a chart older than the one prod runs (`oan_chart.py require-current`). Versions sort as SemVer, so at
-the same release `1.0.15-main.3` is older than `1.0.15-staging.12`: the release bump of each staging promotion keeps
-`main` ahead. A change to the ATI values is a pull request that moves the `values` pin in `oan-chart-prod.json`.
+the same release `1.0.15-main.3` is older than `1.0.15-staging.12`: raise the version after each release to `main`
+([release](release.md#release-flow)), so that the next one is ahead of everything prod may run. A change to the ATI values is a pull request that moves the `values` pin in `oan-chart-prod.json`.
 
 Still to be decided:
 
