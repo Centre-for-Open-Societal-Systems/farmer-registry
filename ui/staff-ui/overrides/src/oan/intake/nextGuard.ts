@@ -29,7 +29,7 @@ import { widgetConfig, type WidgetConfig } from './widgetConfigs';
 // skipped, as the library skips them on Submit.
 
 type Store = {
-    getState: () => { widget: { values: Record<string, unknown> } };
+    getState: () => { widget: { values: Record<string, unknown>; errors?: Record<string, string[]> } };
     dispatch: (action: unknown) => unknown;
 };
 type Translate = (key: string) => string;
@@ -128,9 +128,29 @@ export function showProblems(store: Store, problems: Problem[], t: Translate): v
 export function installNextGuard(root: Element, store: Store, t: Translate): () => void {
     const onClick = (event: Event) => {
         const target = event.target as Element | null;
-        const button = target?.closest?.(NEXT_BUTTON);
-        if (!button || !root.contains(button)) return;
-        const content = button.closest(SECTION_CONTENT);
+        const button = target?.closest?.('button');
+        if (!button) return;
+        const editSave = !!button.closest('.edit-controls-container');
+        const dialog = button.closest('.dialog-table-modal');
+        const dialogSave = !!dialog && button.textContent?.trim().toLowerCase() === 'save';
+        const nextButton = button.closest(NEXT_BUTTON);
+        const saveScope = dialog ?? (editSave ? button.closest('.section') : nextButton?.closest('.intake-form-accordion-item')) ?? root;
+        const findField = (id: string) => Array.from(saveScope.querySelectorAll<HTMLElement>('[data-widget-id]'))
+            .find((element) => element.dataset.widgetId === id);
+        const dateErrors = Object.entries(store.getState().widget.errors ?? {}).filter(([id, errors]) =>
+            widgetConfig(id)?.widget === 'date' && errors.length > 0 && findField(id));
+        if ((editSave || dialogSave || nextButton) && dateErrors.length > 0) {
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            const first = dateErrors[0][0];
+            const field = findField(first);
+            field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            field?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true });
+            return;
+        }
+        if (!nextButton || !root.contains(nextButton)) return;
+        const content = nextButton.closest(SECTION_CONTENT);
         if (!content) return;
         const values = store.getState().widget.values;
         const problems = sectionProblems(content, values, t);
