@@ -6,7 +6,6 @@ import { DOCUMENT_SLOT_VARIANT, DOCUMENTS_VARIANT, DocumentsWidget } from './Doc
 import { EnumeratorPositionWidget } from './EnumeratorPositionWidget';
 import { FAYDA_ID_WIDGET, FaydaIdWidget } from './FaydaIdWidget';
 import { EthiopianTwinWidget } from './EthiopianTwinWidget';
-import { OanDateInputWidget } from './DateInputWidget';
 import { FileCellWidget } from './FileCellWidget';
 import { FARMER_PHOTO_VARIANT, FarmerPhotoWidget } from './FarmerPhotoWidget';
 import { GeoPointWidget } from './GeoPointWidget';
@@ -60,11 +59,6 @@ widgetRegistry.register({ widget: 'text', component: TextOrVariant });
 
 // Dates use upstream's date widget, set to the Gregorian calendar in metadata
 // ("widget-data-format": {"calendar": "gregory"}, register-metadata/g2p_register_sections.sql).
-// The upstream Gregorian parser constructs Date(year, month, day), which remaps
-// years 0..99 to 1900..1999; its constraint effect also dispatches on every
-// render for an out-of-range date. Keep native date entry, but parse the ISO
-// value directly and validate without a repeating effect.
-widgetRegistry.register({ widget: 'date', component: OanDateInputWidget as never });
 
 // OAN's own widget types. A widget with an object "widget-data-path" saves
 // every field it names (sectionSnapshot.ts), so each of these saves its pair
