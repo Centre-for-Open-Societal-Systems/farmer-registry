@@ -136,7 +136,8 @@
 {% for key in ['latitude', 'longitude'] %}{% if key in numbers %}{% set _ = geo.update({key: numbers[key]}) %}{% endif %}{% endfor %}
 
 {% set consent = {} %}
-{% if 'consent_form' in cell and 'consent_form' in yes_no %}{% set _ = consent.update({'consent_form': yes_no['consent_form']}) %}{% endif %}
+{#- Only agreement is recorded, as on the form: the required check takes a stored No as an answer. #}
+{% if yes_no.get('consent_form') %}{% set _ = consent.update({'consent_form': true}) %}{% endif %}
 {% set membership = {} %}
 {% for key in ['is_primary_cooperative_member', 'is_cooperative_union_member', 'is_farmer_cluster_member'] %}{% if key in yes_no %}{% set _ = membership.update({key: yes_no[key]}) %}{% endif %}{% endfor %}
 {% for key in ['primary_cooperative_name', 'cooperative_union_name'] %}{% if cell.get(key) %}{% set _ = membership.update({key: cell[key]}) %}{% endif %}{% endfor %}

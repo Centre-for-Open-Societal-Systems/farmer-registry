@@ -137,7 +137,7 @@ openg2p-data commit the registry seeds, so a code the workbook offers is a code 
   mother-tongue answer; the latter continues to record the language used for the farmer's names. Older files without
   the added columns retain their previous field mapping.
 - If `knows_exact_birth_date` is blank and `birth_date` is filled, the import answers Yes. A nonblank Yes/No answer
-  in that column always takes precedence. If the new `consent_form` column is empty or absent, consent remains
+  in that column always takes precedence. If the new `consent_form` column is `no`, empty or absent, consent remains
   unanswered and the intake is reported as incomplete.
 - `has_national_id` is an explicit answer when supplied; when Yes, provide the FAN or FIN in `fayda_id`. If that
   column is empty or absent, the previous behavior derives the answer from whether `fayda_id` is filled. A Yes
@@ -215,7 +215,7 @@ blank data rows; the CSV contains only the header. Example values are on the **C
 | `farmer_cluster_role` | Membership | No | `FARMER_CLUSTER_ROLE` code |
 | `primary_commodity` | Membership | No | `CROP_COMMODITY` code, for example `CROP_TEFF` |
 | `identity_document_type` | Documents (`farmer_documents`) | No | `IDENTITY_DOCUMENT_TYPE` code; the file itself is attached by staff |
-| `consent_form` | Consent (`farmer_consent`) | Yes | Yes/no; enter the farmer's answer. Blank or missing is not treated as consent |
+| `consent_form` | Consent (`farmer_consent`) | Yes | `yes` only when the farmer agreed. `no`, blank or missing leaves consent unanswered and the intake incomplete |
 | `enumerator_name` | Identity | No | Who collected the data |
 | `enumerator_user_id` | Identity | No | Their user id |
 | `data_collection_date` | Identity | No | YYYY-MM-DD |

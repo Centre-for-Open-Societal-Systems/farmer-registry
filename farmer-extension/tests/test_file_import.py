@@ -195,7 +195,7 @@ def test_new_example_maps_all_submit_answers_and_legacy_headers_keep_the_old_sha
         'first_name_amharic': 'አብነት', 'father_name_amharic': 'ምሳሌ',
         'grandfather_name_amharic': 'አርሶ', 'mother_tongue': 'Other',
         'knows_exact_birth_date': True, 'farming_type': 'crop_farming', 'marital_status': 'single'}
-    assert mapped['farmer_consent'] == [{'consent_form': False}]
+    assert mapped['farmer_consent'] == [{'consent_form': True}]
     assert mapped['household_information'][0]['other_farmer_in_household'] is False
     assert (mapped['farmer_lands'][0]['land_id'], mapped['farmer_lands'][0]['land_size'],
             mapped['farmer_lands'][0]['land_ownership_type'], mapped['farmer_lands'][0]['land_kebele'],
@@ -220,8 +220,8 @@ def test_new_example_maps_all_submit_answers_and_legacy_headers_keep_the_old_sha
 
 
 def test_empty_consent_stays_missing_and_exact_birth_date_uses_birth_date_only_when_blank():
-    consent_missing = render({**BASE, 'consent_form': ''})
-    assert consent_missing['farmer_consent'] == [{}]
+    for answer in ('', 'no', 'No', 'false', '0'):
+        assert render({**BASE, 'consent_form': answer})['farmer_consent'] == [{}], answer
 
     inferred = render({**BASE, 'birth_date': '1980-01-02', 'knows_exact_birth_date': ''})
     assert inferred['farmer_personal_details'][0]['knows_exact_birth_date'] is True
@@ -342,9 +342,9 @@ def test_new_template_example_passes_real_required_field_evaluator_and_old_row_f
                        ('grandfather_name_amharic', "Grandfather''s name in Amharic")):
         assert f'"{key}": "{label}"' in translations
     assert fi.required_problems(sections, rows_for(mapped), {}) == []
-    missing_consent = render({**example, 'consent_form': ''})
-    missing_consent_problems = fi.required_problems(sections, rows_for(missing_consent), {})
-    assert missing_consent_problems, repr(missing_consent)
+    for answer in ('', 'no'):
+        missing_consent = render({**example, 'consent_form': answer})
+        assert fi.required_problems(sections, rows_for(missing_consent), {}), answer
     date_fallback = render({**example, 'knows_exact_birth_date': ''})
     assert date_fallback['farmer_personal_details'][0]['knows_exact_birth_date'] is True
     assert fi.required_problems(sections, rows_for(date_fallback), {}) == []
