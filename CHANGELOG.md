@@ -8,6 +8,7 @@ the git log and the pull requests.
 
 ### Added
 
+- Farmer staff date fields keep unfinished keyboard dates out of saved values and show a translated field message.
 - Farmer record page: partner and Fayda changes use the original sections again. Typed language and income answers stay
   in those sections. Location names typed before "Other" units existed appear in Additional fields; each location
   name shows once.

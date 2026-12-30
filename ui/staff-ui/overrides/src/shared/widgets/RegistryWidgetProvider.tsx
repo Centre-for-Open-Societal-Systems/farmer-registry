@@ -53,11 +53,14 @@ export function RegistryWidgetProvider({
   const values = (props as { schemaData?: unknown }).schemaData;
   const translate = useMemo(() => intakeText(translations as never), [translations]);
   const translateRef = useRef(translate);
-  translateRef.current = translate;
+  useEffect(() => {
+    translateRef.current = translate;
+  }, [translate]);
   // Wrap setError before WidgetProvider renders any registered widget.
-  if (store) installDateEntry(store);
+  if (store) installDateEntry(store, undefined, translate('validation_date_full'));
   useEffect(() => {
     if (!store || !rootRef.current) return undefined;
+    installDateEntry(store, rootRef.current, translateRef.current('validation_date_full'));
     currentStore = store;
     installServerNotice(() => currentStore, () => translateRef.current);
     installSubmitOnce(rootRef.current, store);
