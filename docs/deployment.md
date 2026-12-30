@@ -53,16 +53,14 @@ in [`Jenkinsfile.operator`](../Jenkinsfile.operator). They need protected rehear
 
 ### Promote button
 
-Instead of merging the promotion pull request, run **Promote branch** in Actions with its number. It takes only an open
-pull request of this repository from `develop` to `staging` or from `staging` to `main`, wants the latest run of every
-workflow on its last commit to be green, and then moves the target branch to exactly that commit, without a merge
-commit. It never forces.
+In Actions, run **Promote branch** and pick `develop to staging` or `staging to main`. It moves the target branch to the
+newest commit of the source branch, without a pull request or a merge commit. It never forces.
 
-- It refuses when the target branch has commits that the source branch lacks, and names them. A pull request merged with
-  a merge commit leaves such a commit: bring the target branch back into the source branch first.
-- It refuses when the commit has no check at all.
-- The move starts no GitHub workflow that runs on a push.
-- A promotion that GitHub refuses because it changes a workflow file has to be pushed by hand.
+- It refuses when a check of that commit is missing, running or red, and names it.
+- It refuses when the target branch has commits that the source branch lacks, and lists them. Merge the target branch
+  back into the source branch first, with a merge commit.
+- With nothing to promote it says so and ends green.
+- The move starts no GitHub workflow that runs on a push. The checks of the commit are the ones it already has.
 
 ### Production
 
