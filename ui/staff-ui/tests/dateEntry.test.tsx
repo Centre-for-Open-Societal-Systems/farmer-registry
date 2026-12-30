@@ -140,89 +140,71 @@ describe('date entry protection around the package widget', () => {
         expect(updates).toBeLessThan(5);
     });
 
-    it('blocks Next when a date error is already in the store', async () => {
-        await blocksSave('next');
-    });
+    for (const kind of ['next', 'edit', 'table', 'submit'] as const) {
+        it(`${kind}: stops on a date outside the range and shows its message`, async () => {
+            const page = await savePage(kind);
+            await act(async () => typeNativeValue(page.input, '2099-01-01'));
+            expect(await page.save()).toBe(false);
+            expect(page.message()).toBeTruthy();
+            await act(async () => typeNativeValue(page.input, '1985-10-05'));
+            expect(await page.save()).toBe(true);
+        });
 
-    it('blocks edit Save when a date error is already in the store', async () => {
-        await blocksSave('edit');
-    });
+        it(`${kind}: goes through at the first click when the date became valid from outside the box`, async () => {
+            const page = await savePage(kind);
+            await act(async () => typeNativeValue(page.input, '2099-01-01'));
+            await act(async () => page.store.dispatch(setValues({ [ROOT]: { birth_date: '1985-10-05' } } as never)));
+            expect(page.store.getState().widget.errors.birth_date).toHaveLength(1);
+            expect(await page.save()).toBe(true);
+        });
 
-    it('blocks table-row Save when a date error is already in the store', async () => {
-        await blocksSave('table');
-    });
+        it(`${kind}: leaves alone a field that nobody can correct`, async () => {
+            const page = await savePage(kind);
+            await act(async () => typeNativeValue(page.input, '2099-01-01'));
+            page.input.disabled = true;
+            expect(await page.save()).toBe(true);
+        });
 
-    it('blocks Submit confirmation when a date error is already in the store', async () => {
-        const store = createWidgetStore();
-        installDateEntry(store);
-        const input = await mountDate(store);
-        act(() => store.dispatch(setError({ widgetId: 'birth_date', errors: ['Outside permitted range'] })));
-        const outer = document.createElement('div');
-        const content = document.createElement('div');
-        content.className = 'intake-form-accordion-content';
-        const field = document.createElement('div');
-        field.dataset.widgetId = 'birth_date';
-        field.append(host!);
-        content.append(field);
-        const modal = document.createElement('div');
-        modal.className = 'fixed inset-0';
-        const actions = document.createElement('div');
-        actions.className = 'flex gap-4 w-full justify-center';
-        const submit = document.createElement('button');
-        actions.append(submit);
-        modal.append(actions);
-        outer.append(content, modal);
-        document.body.append(outer);
-        let sent = false;
-        submit.addEventListener('click', () => { sent = true; });
-        installSubmitOnce(outer, store);
-        await act(async () => submit.click());
-        expect(sent).toBe(false);
-        expect(host?.querySelector('.owt-field-error')?.textContent).toBe('Outside permitted range');
-    });
+        it(`${kind}: leaves an empty field to the checks for required fields`, async () => {
+            const page = await savePage(kind);
+            act(() => { page.store.dispatch(setError({ widgetId: 'birth_date', errors: ['Required'] })); });
+            expect(await page.save()).toBe(true);
+        });
+    }
 });
 
-async function blocksSave(kind: 'next' | 'edit' | 'table') {
+/** The date field inside the markup of each place that saves, with a click on its save button. */
+async function savePage(kind: 'next' | 'edit' | 'table' | 'submit') {
     const store = createWidgetStore();
     installDateEntry(store);
     const input = await mountDate(store);
-    act(() => store.dispatch(setError({ widgetId: 'birth_date', errors: ['Outside permitted range'] })));
-    const field = document.createElement('div');
-    field.dataset.widgetId = 'birth_date';
-    field.append(host!);
-    const scope = document.createElement('div');
-    let save = document.createElement('button');
-    if (kind === 'next') {
-        scope.className = 'intake-form-accordion-item';
-        const content = document.createElement('div');
-        content.className = 'intake-form-accordion-content';
-        content.append(field);
-        save.className = 'intake-form-save-btn';
-        scope.append(content, save);
-    } else if (kind === 'edit') {
-        scope.className = 'section';
-        scope.append(field);
-        const controls = document.createElement('div');
-        controls.className = 'edit-controls-container';
-        const buttons = document.createElement('div');
-        buttons.className = 'edit-controls-buttons';
-        buttons.append(document.createElement('button'), save);
-        controls.append(buttons);
-        scope.append(controls);
-    } else {
-        scope.className = 'dialog-table-modal';
-        scope.append(field);
-        const actions = document.createElement('div');
-        actions.className = 'mt-6 flex shrink-0 flex-wrap justify-end gap-3';
-        actions.append(document.createElement('button'), save);
-        scope.append(actions);
-    }
-    document.body.append(scope);
+    const page = document.createElement('div');
+    page.innerHTML = {
+        next: `<div class="intake-form-accordion-item"><div class="intake-form-accordion-content"><div data-widget-id="birth_date"></div></div>
+               <button data-save class="intake-form-save-btn"></button></div>`,
+        edit: `<div class="section"><div data-widget-id="birth_date"></div><div class="edit-controls-container">
+               <div class="edit-controls-buttons"><button></button><button data-save></button></div></div></div>`,
+        table: `<div class="dialog-table-modal"><div data-widget-id="birth_date"></div>
+                <div class="mt-6 flex shrink-0 flex-wrap justify-end gap-3"><button></button><button data-save></button></div></div>`,
+        submit: `<div class="intake-form-accordion-content"><div data-widget-id="birth_date"></div></div>
+                 <div class="fixed inset-0"><div class="flex gap-4 w-full justify-center"><button data-save></button></div></div>`,
+    }[kind];
+    page.querySelector('[data-widget-id]')!.append(host!);
+    document.body.append(page);
+    const button = page.querySelector<HTMLButtonElement>('[data-save]')!;
     let sent = false;
-    save.addEventListener('click', () => { sent = true; });
-    const remove = installNextGuard(scope, store, translate);
-    await act(async () => save.click());
-    remove();
-    expect(sent).toBe(false);
-    expect(host?.querySelector('.owt-field-error')?.textContent).toBe('Outside permitted range');
+    button.addEventListener('click', () => { sent = true; });
+    if (kind === 'submit') installSubmitOnce(page, store);
+    return {
+        store,
+        input,
+        message: () => host!.querySelector('.owt-field-error')?.textContent,
+        save: async () => {
+            sent = false;
+            const remove = kind === 'submit' ? () => undefined : installNextGuard(page, store, translate);
+            await act(async () => button.click());
+            remove();
+            return sent;
+        },
+    };
 }

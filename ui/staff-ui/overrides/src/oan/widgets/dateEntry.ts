@@ -1,4 +1,3 @@
-import { setTouched } from '@openg2p/registry-widgets';
 import { widgetConfig } from '../intake/widgetConfigs';
 
 type DateStore = {
@@ -65,20 +64,30 @@ function clearPartialYear(event: Event): void {
     input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-/** Stop a save when a date field in its own UI scope already has an error. */
+/**
+ * Stop a save while a date field in `scope` holds a date outside its range, and go to that field.
+ *
+ * The package keeps an error when the date becomes valid from outside the box (Cancel, a calculated date, a
+ * corrected start date), so the field is entered and left first: the package then checks the date it has now.
+ * Left alone: an empty box (the checks for required fields cover it) and one that nobody can correct.
+ */
 export function blockDateErrors(event: Event, store: DateStore, scope: Element): boolean {
-    const visibleIds = new Set(Array.from(scope.querySelectorAll<HTMLElement>('[data-widget-id]'))
-        .map((element) => element.dataset.widgetId).filter((id): id is string => !!id));
-    const invalidId = Object.entries(store.getState().widget.errors ?? {}).find(([id, errors]) =>
-        errors.length > 0 && visibleIds.has(id) && widgetConfig(id)?.widget === 'date')?.[0];
-    if (!invalidId) return false;
-    store.dispatch(setTouched({ widgetId: invalidId, touched: true }));
-    event.preventDefault();
-    event.stopPropagation();
-    event.stopImmediatePropagation();
-    const field = Array.from(scope.querySelectorAll<HTMLElement>('[data-widget-id]'))
-        .find((element) => element.dataset.widgetId === invalidId);
-    field?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-    field?.querySelector<HTMLElement>('input, select, textarea, button')?.focus({ preventScroll: true });
-    return true;
+    const errorsOf = (id: string) => store.getState().widget.errors?.[id] ?? [];
+    const before = document.activeElement;
+    for (const field of Array.from(scope.querySelectorAll<HTMLElement>('[data-widget-id]'))) {
+        const id = field.dataset.widgetId ?? '';
+        if (!errorsOf(id).length || widgetConfig(id)?.widget !== 'date') continue;
+        const input = field.querySelector('input');
+        if (!input || !input.value || input.disabled || input.readOnly) continue;
+        input.focus({ preventScroll: true });
+        input.blur();
+        if (!errorsOf(id).length) continue;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        field.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        input.focus({ preventScroll: true });
+        return true;
+    }
+    if (before instanceof HTMLElement && before !== document.activeElement) before.focus({ preventScroll: true });
+    return false;
 }
