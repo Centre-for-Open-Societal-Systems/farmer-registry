@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 from .. import IMPORTED_RECORDS_ACTOR, IMPORTED_RECORDS_DATA_MODEL, PULA_ACTOR, PULA_DATA_MODEL
 from ..documents import store_document, store_documents
 from ..farmer_id import FARMER_ID_FORMAT, is_farmer_id
-from ...land_lookup import enrich_lands, message_id_of
-from ...nidp_lookup import enrich_fayda, fayda_id_holder
+from ...land_lookup import LANDS, enrich_lands, message_id_of, without_nrlais_result
+from ...nidp_lookup import enrich_fayda, fayda_id_holder, without_fayda_status
 
 _logger = logging.getLogger('g2p-payload-enricher-service')
 
@@ -64,7 +64,11 @@ def _rows(name, rows):
     for row in rows:
         if not isinstance(row, dict) or not all(isinstance(key, str) for key in row):
             raise ValueError(f"Intake {name}: each row must be an object")
-    return [{key: value for key, value in row.items() if key not in FORBIDDEN_KEYS} for row in rows]
+    # Only the registry's NIDP check writes a farmer's Fayda status (nidp_lookup.py), and only its
+    # NRLAIS lookup a land's NRLAIS result (land_lookup.py).
+    rows = [without_fayda_status({key: value for key, value in row.items() if key not in FORBIDDEN_KEYS})
+            for row in rows]
+    return [without_nrlais_result(row) for row in rows] if name == LANDS else rows
 
 
 # Who may send an update, and the actor its files are stored under (nidp_ingest.NIDP_ACTOR,
@@ -106,17 +110,20 @@ def prepare_update(raw):
 
 
 def match_child_rows(name, rows, farmer, current):
-    """Rows matched to the farmer's records: `current` maps CHILD_SECTIONS' field to a record id."""
+    """Rows matched to the farmer's records: `current` maps CHILD_SECTIONS' field to a record id.
+    A row without that field is refused: nothing could match it again, so each update would add it
+    once more."""
     key, out, seen = CHILD_SECTIONS[name], [], set()
     for row in rows:
         value = row.get(key)
         value = str(value) if value not in (None, "") else None
-        if value is None and name == "farmer_phones":
-            raise ValueError("Update farmer_phones: each phone needs its phone_number")
-        if value is not None:
-            if value in seen:
-                raise ValueError(f"Update {name}: {key} {value} is given twice")
-            seen.add(value)
+        if value is None:
+            if name == "farmer_phones":
+                raise ValueError("Update farmer_phones: each phone needs its phone_number")
+            raise ValueError(f"Update {name}: each row needs its {key}")
+        if value in seen:
+            raise ValueError(f"Update {name}: {key} {value} is given twice")
+        seen.add(value)
         if value in current:
             out.append({**row, "internal_record_id": current[value], "edit_action": "UPDATE"})
         else:

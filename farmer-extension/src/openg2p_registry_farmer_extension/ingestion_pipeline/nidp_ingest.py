@@ -26,7 +26,7 @@ from openg2p_registry_core.services.g2p_register_change_request_service import (
 )
 from sqlalchemy import func, select, text
 
-from ..awe_change_source import marked
+from ..awe_change_source import REGISTRY_SOURCE, marked
 from . import NIDP_DATA_MODEL
 from .documents import store_document
 from .worker_token import service_token
@@ -164,6 +164,7 @@ async def apply_result(result, partner_id: str | None, session) -> str:
         with marked("NIDP"):  # AWE approves it at once (awe_change_source.py)
             created = await G2PRegisterChangeRequestService.get_component().create_change_request(
                 payload, source_partner_id=partner_id, created_by=NIDP_ACTOR,
+                change_request_source=REGISTRY_SOURCE,  # its Fayda status is kept (derivations.py)
                 bearer_token=await service_token(), skip_awe_when_token_missing=True)
         ids.append(str(created.change_request_id))
     # After the change requests: one that is refused leaves the status as it was, so the

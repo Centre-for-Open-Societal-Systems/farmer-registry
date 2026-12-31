@@ -29,7 +29,7 @@ from openg2p_registry_core.services.g2p_register_change_request_service import (
 )
 from sqlalchemy import func, select, text
 
-from ..awe_change_source import marked
+from ..awe_change_source import REGISTRY_SOURCE, marked
 from ..register_domain.derived import hectares
 from ..register_domain.services.intake_datetimes import datetime_value
 from . import NRLAIS_DATA_MODEL
@@ -302,8 +302,9 @@ class NrlaisIngestService(SignedIngestService):
             change_payload=[ChangePayload(**row) for row in change.rows])
         with marked("NRLAIS"):  # AWE approves it at once (awe_change_source.py)
             created = await G2PRegisterChangeRequestService.get_component().create_change_request(
-                payload, source_partner_id=source_partner_id, created_by=created_by, bearer_token=bearer_token,
-                requester_sub=requester_sub, skip_awe_when_token_missing=True)
+                payload, source_partner_id=source_partner_id, created_by=created_by,
+                change_request_source=REGISTRY_SOURCE,  # its NRLAIS result is kept (derivations.py)
+                bearer_token=bearer_token, requester_sub=requester_sub, skip_awe_when_token_missing=True)
         return str(created.change_request_id)
 
 

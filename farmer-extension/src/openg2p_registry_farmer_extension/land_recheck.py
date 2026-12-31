@@ -1,22 +1,28 @@
-"""Look up in NRLAIS the lands of intakes submitted for approval that have no NRLAIS answer yet.
+"""Look up in NRLAIS every land on a form that has a Land ID and no NRLAIS answer: the one place
+that makes sure a land added or given another Land ID on a form is checked, whatever its source.
 
-A land arriving through the Partner API is looked up by its enricher (land_lookup.enrich_lands).
-A land entered in the staff UI is not: the staff API runs no enricher. This task, scheduled by
-beat on the worker every SCHEDULE_SECONDS like fayda_recheck.py, takes those lands from the
-view the land service reads (oan_land_enrichment_candidates, land_candidates.sql): lands of a
-form submitted and awaiting approval (record_status FINAL), with a Land ID, size and unit, and
-no nrlais_status.
+A land is due when it is on a form still draft or awaiting approval, has a Land ID and no
+nrlais_status. That covers every way a land comes onto a form or changes there:
 
-Each is looked up as Validate does (land_lookup.look_up: NRLAIS directly, then the land service)
-and a found or not-found answer is saved on the form as the land service's NRLAIS messages are
+- a land added by ODK, Pula, Imported Records, a file import or the staff UI has no NRLAIS result
+  of its own: only NRLAIS writes one (land_lookup.py), so a land the enrichers' inline lookup could
+  not answer is due too;
+- a land given another Land ID on a form loses its result when the form is saved
+  (g2p_intake_form_data_service_farmer.without_stale_nrlais).
+
+Other edits (size, unit, remark) keep NRLAIS's result. Lands of the register are not taken: the
+land service's sweep and Validate look those up and open the change request (a register land
+given another Land ID loses its result on approval, derivations.clear_stale_nrlais). A land on a
+form approved meanwhile is left to them too.
+
+Each land is looked up as Validate does (land_lookup.look_up: NRLAIS directly, then the land
+service) and a found or not-found answer is saved on the form as NRLAIS's messages are
 (NrlaisIngestService._save_on_form, with its Master Data check): the form's own approval covers
-the values. A land on a form approved meanwhile is left alone: for lands of the register the
-land service's sweep and Validate open the change request.
+the values.
 
-No answer, or Master Data down, leaves the land as it was; it is asked again after a delay that
-doubles up to RETRY_MAX_SECONDS (per worker process). A staff edit of the Land ID clears its
-nrlais_status (g2p_intake_form_data_service_farmer.without_stale_nrlais), so the land is due again.
-Off unless OAN_LAND_LOOKUP_ENABLED is true.
+No answer, a refused save or Master Data down leaves the land as it was; it is asked again after a
+delay that doubles up to RETRY_MAX_SECONDS (per worker process). Scheduled by beat on the worker
+every SCHEDULE_SECONDS, like fayda_recheck.py. Off unless OAN_LAND_LOOKUP_ENABLED is true.
 """
 import asyncio
 import logging
@@ -36,13 +42,27 @@ BATCH_SIZE = 10
 RETRY_SECONDS = 300
 RETRY_MAX_SECONDS = 6 * 3600
 
+# Lands with a Land ID and no NRLAIS answer on forms still draft or awaiting approval. Unlike the
+# land service's view (land_candidates.sql) a land needs no size or unit: NRLAIS is asked by Land
+# ID alone.
 DUE_SQL = """
-    SELECT land_internal_record_id, farmer_internal_record_id, land_id, farmer_id,
-           farmer_geo_code_hierarchy_json
-      FROM oan_land_enrichment_candidates
-     WHERE record_status = 'FINAL' AND COALESCE(btrim(nrlais_status), '') = ''
-       AND farmer_internal_record_id IS NOT NULL
-       AND NOT (land_internal_record_id::text = ANY(CAST(:skip AS text[])))
+    SELECT l.internal_record_id::text AS land_internal_record_id,
+           l.link_internal_record_id AS farmer_internal_record_id,
+           btrim(l.land_id) AS land_id,
+           coalesce(f.functional_record_id, s.application_reference) AS farmer_id,
+           f.geo_code_hierarchy_json AS farmer_geo_code_hierarchy_json
+      FROM g2p_intake_form_lands l
+      JOIN g2p_intake_form_submissions s ON s.submission_id = l.submission_id
+      LEFT JOIN g2p_intake_form_farmers f ON f.submission_id = l.submission_id
+                                         AND f.internal_record_id = l.link_internal_record_id
+     WHERE s.approval_status = 'PENDING'
+       AND l.record_status = 'ACTIVE'
+       AND NOT EXISTS (SELECT 1 FROM g2p_register_lands r WHERE r.internal_record_id = l.internal_record_id)
+       AND l.link_internal_record_id IS NOT NULL
+       AND COALESCE(btrim(l.land_id), '') <> ''
+       AND COALESCE(btrim(l.nrlais_status), '') = ''
+       AND NOT (l.internal_record_id::text = ANY(CAST(:skip AS text[])))
+     ORDER BY s.draft_status = 'FINAL' DESC
      LIMIT :limit
 """
 
@@ -74,7 +94,7 @@ class _Db:
 
     async def save(self, session, land: Land, fields: dict) -> str | None:
         """Save the values on the land's form; the form's submission id, or None when the land
-        is no longer on a form awaiting approval."""
+        is in the register now (left to the land service and Validate)."""
         from .ingestion_pipeline.nrlais_ingest import NrlaisIngestService, parse_change
 
         change = parse_change({"farmer_internal_record_id": land.farmer_internal_record_id,

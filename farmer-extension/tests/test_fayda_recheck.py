@@ -224,3 +224,44 @@ def test_write_guard_takes_an_unchecked_pending_row_but_not_a_registered_one():
     pending, registered = session.sql
     assert "fayda_response IS NULL" in pending and "submission_id::text = :submission" in pending
     assert "fayda_response IS NULL" not in registered and "fayda_response = 'ID_CHANGED'" in registered
+
+
+# --- Drafts: the status only; the details once submitted ---------------------------------------
+
+
+def test_a_verified_draft_takes_the_status_only_and_waits_for_submission():
+    values, photo = plan('pending', {'fin': FIN, 'oan_draft_status': 'DRAFT'}, entry())
+    assert photo is None
+    assert values['fayda_validated'] is True and values['enrichment_remark'] == r.DRAFT_REMARK
+    assert set(values) <= set(lookup.STATUS_FIELDS)
+    assert 'first_name' not in values and 'foundational_id' not in values
+
+
+def test_a_draft_not_verified_takes_its_status_as_a_submitted_form_would():
+    values, photo = plan('pending', {'fin': FIN, 'oan_draft_status': 'DRAFT'}, entry(status='REJECTED', data=None))
+    assert photo is None and values['fayda_validated'] is False
+    assert values['enrichment_remark'] != r.DRAFT_REMARK and set(values) <= set(lookup.STATUS_FIELDS)
+
+
+def test_once_submitted_a_verified_draft_takes_its_details():
+    values, photo = plan('pending', {'fin': FIN, 'oan_draft_status': 'FINAL',
+                                     'enrichment_remark': r.DRAFT_REMARK}, entry())
+    assert values['first_name'] == 'Abebe' and values['enrichment_remark'] == 'Fayda: verified'
+    assert photo['data'] == 'aGk='
+
+
+def test_due_takes_drafts_and_submitted_forms_whose_details_wait():
+    sql = ' '.join(r.PENDING_SQL.split())
+    assert "s.draft_status = 'FINAL' AND s.approval_status" not in sql  # drafts too
+    assert r.SUBMITTED_DUE in r.PENDING_SQL and ':draft_remark' in r.SUBMITTED_DUE
+    assert 's.draft_status AS oan_draft_status' in sql and "s.approval_status = 'PENDING'" in sql
+
+
+def test_write_guard_takes_a_submitted_form_waiting_for_its_details():
+    db = r._Db()
+    db._columns = {table: {'fayda_validated', 'first_name'} for table in r.TABLES.values()}
+    session = RecordingSession()
+    asyncio.run(db.write(session, 'pending', {'internal_record_id': 'P1', 'fin': FIN, 'oan_submission_id': 'S1'},
+                         {'first_name': 'Abebe'}))
+    assert 'enrichment_remark = :draft_remark' in session.sql[0]
+

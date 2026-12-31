@@ -1,17 +1,21 @@
-"""Ask NIDP for farmers whose Fayda ID changed (fayda_response ID_CHANGED), and for submitted
-intakes whose Fayda ID was never checked.
+"""Ask NIDP for farmers whose Fayda ID changed (fayda_response ID_CHANGED), and for intakes,
+draft or submitted, whose Fayda ID was never checked.
 
 67_fayda_id_changed.sql resets the Fayda status whenever a FAN, FIN or RID changes, by any
 path. This task, scheduled by beat on the worker every 30 seconds like fr_id_republish.py,
 takes those farmers and asks NIDP directly, as the arrival check does (nidp_lookup.py).
 
-It also takes intakes submitted for approval that have a FAN, FIN or RID but no Fayda status
-(fayda_response empty). The arrival check runs in the Partner API enrichers only, so an intake
-entered in the staff UI reaches approval unchecked; the trigger does not fire when a row is
-first saved with its ID. These intakes are checked as an ID_CHANGED intake is:
+It also takes intakes, draft or submitted for approval, that have a FAN, FIN or RID but no
+Fayda status (fayda_response empty). The arrival check runs in the Partner API enrichers only,
+so an intake entered in the staff UI is unchecked; the trigger does not fire when a row is
+first saved with its ID. Only NIDP's code writes the status (nidp_lookup.py), so an ID typed or
+changed on any form, by staff or a partner, comes here. These intakes are checked as an
+ID_CHANGED intake is:
 
-
-* pending intake: the answer is written on the intake row, details and photo included;
+* draft intake: the status only (DRAFT_STATUS_ONLY): staff may be editing the farmer, and a page
+  opened before the check would save its older details back under a verified status. A verified
+  draft gets DRAFT_REMARK, and once it is submitted it is asked again and its details written;
+* submitted intake: the answer is written on the intake row, details and photo included;
 * approved farmer: the status fields are written. When the verified details differ from the
   farmer's, or the farmer has no photo, they need a change request: the farmer is left
   unverified and the national ID dedup service, which signs its messages, sends it through
@@ -40,19 +44,24 @@ SCHEDULE_KEY = "farmer_fayda_recheck_beat_producer"
 SCHEDULE_SECONDS = 30
 BATCH_SIZE = 20
 ID_CHANGED = "ID_CHANGED"
-# A pending intake's row is due when its ID changed, or when it has an ID that was never checked.
+# A verified draft's remark: its details are written once it is submitted (plan, PENDING_SQL).
+DRAFT_REMARK = "Fayda: verified on the draft; the details are added when it is submitted"
+# An intake's row is due when its ID changed, or when it has an ID that was never checked.
 PENDING_DUE = """(f.fayda_response = 'ID_CHANGED' OR (f.fayda_response IS NULL AND COALESCE(
         NULLIF(REPLACE(f.foundational_id, ' ', ''), ''), NULLIF(REPLACE(f.fin, ' ', ''), ''),
         NULLIF(REPLACE(f.rid, ' ', ''), '')) IS NOT NULL))"""
+# ... or, once submitted, when it was verified as a draft and its details wait (DRAFT_REMARK).
+SUBMITTED_DUE = "(s.draft_status = 'FINAL' AND f.enrichment_remark = :draft_remark)"
 FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 PHOTO_FIELD = "record_image_document_id"
 ACTOR = "Fayda recheck"
 
 PENDING_SQL = """
-    SELECT f.*, s.submission_id::text AS oan_submission_id
+    SELECT f.*, s.submission_id::text AS oan_submission_id, s.draft_status AS oan_draft_status
       FROM g2p_intake_form_farmers f
       JOIN g2p_intake_form_submissions s ON s.submission_id::text = f.submission_id::text
-     WHERE """ + PENDING_DUE + """ AND s.draft_status = 'FINAL' AND s.approval_status = 'PENDING'
+     WHERE (""" + PENDING_DUE + " OR " + SUBMITTED_DUE + """) AND s.approval_status = 'PENDING'
+     ORDER BY s.draft_status = 'FINAL' DESC
      LIMIT :limit
 """
 REGISTERED_SQL = """
@@ -143,6 +152,8 @@ def plan(kind: str, row: Mapping[str, Any], entry: Mapping[str, Any] | None, pro
         photo = None  # a photo already taken is kept
 
     if kind == "pending":
+        if row.get("oan_draft_status") == "DRAFT":
+            return draft_status_only(values, verdict), None
         return values, photo
 
     status = {key: v for key, v in values.items() if key in message.STATUS_FIELDS}
@@ -155,6 +166,15 @@ def plan(kind: str, row: Mapping[str, Any], entry: Mapping[str, Any] | None, pro
         return {"fayda_validated": False, "fayda_response": values["fayda_response"], "enrichment_status": "FAILED",
                 "enrichment_remark": "Fayda: verified; the new details go to approval through the dedup service"}, None
     return status, None
+
+
+def draft_status_only(values: Mapping[str, Any], verdict: str) -> dict[str, Any]:
+    """What a draft takes from an answer: the status, no details or photo. A verified draft is
+    marked DRAFT_REMARK, so its details are written once it is submitted."""
+    status = {key: v for key, v in values.items() if key in _lookup().STATUS_FIELDS}
+    if verdict == "verified":
+        status["enrichment_remark"] = DRAFT_REMARK
+    return status
 
 
 def as_columns(values: Mapping[str, Any], columns: set[str]) -> dict[str, Any]:
@@ -175,7 +195,7 @@ class _Db:
 
     async def due(self, session, limit: int) -> list[tuple[str, dict]]:
         rows = [("pending", dict(r)) for r in (await session.execute(
-            self.text(PENDING_SQL), {"limit": limit})).mappings()]
+            self.text(PENDING_SQL), {"limit": limit, "draft_remark": DRAFT_REMARK})).mappings()]
         if len(rows) < limit:
             rows += [("registered", dict(r)) for r in (await session.execute(
                 self.text(REGISTERED_SQL), {"limit": limit - len(rows)})).mappings()]
@@ -202,8 +222,11 @@ class _Db:
         column, value = checked_id(row)
         guard = "fayda_response = 'ID_CHANGED'"
         if kind == "pending":
-            guard = "(fayda_response = 'ID_CHANGED' OR fayda_response IS NULL)"
-        params = {"record": str(row["internal_record_id"]), "checked": value}
+            guard = "(fayda_response = 'ID_CHANGED' OR fayda_response IS NULL OR enrichment_remark = :draft_remark)"
+            params_extra = {"draft_remark": DRAFT_REMARK}
+        else:
+            params_extra = {}
+        params = {"record": str(row["internal_record_id"]), "checked": value, **params_extra}
         if column:
             guard += f" AND REPLACE(COALESCE({column}, ''), ' ', '') = :checked"
         if kind == "pending":
