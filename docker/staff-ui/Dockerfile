@@ -43,7 +43,9 @@ COPY ui/staff-ui/overrides/ ./
 COPY import-templates/farmer_intake_import_template.xlsx ./public/import-templates/
 RUN rm -f .gitkeep
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
+RUN apk add --no-cache bash
+COPY ui/staff-ui/scripts/build-with-font-retry.sh /tmp/
+RUN STAFF_UI_APP_DIR=/app bash /tmp/build-with-font-retry.sh npm run build
 
 FROM base AS runner
 
