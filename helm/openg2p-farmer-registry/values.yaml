@@ -333,7 +333,7 @@ analytics:
     enabled: true
     image:
       repository: apachesuperset.docker.scarf.sh/apache/superset
-      tag: 4.0.1@sha256:ab9467fd712cbe3738d1a7d574d6230c0b04a88af5e5e11f3fbc38e2af305162
+      tag: 4.0.1
     supersetAdmin: svc-importer
     supersetAdminPasswordSecret:
       generate: true

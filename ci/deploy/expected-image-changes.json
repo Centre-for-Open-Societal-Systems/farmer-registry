@@ -1,1 +1,34 @@
-[]
+[
+  {
+    "environment": "dev",
+    "kind": "CronJob",
+    "name": "farmer-registry-ecr-refresh",
+    "container": "get-token",
+    "from": "amazon/aws-cli:2.36.43",
+    "to": "amazon/aws-cli:2.36.43@sha256:d948ee299a7ffcaec0d6052a00b9f4c513c61cacfaedfe68b098c85808394441"
+  },
+  {
+    "environment": "dev",
+    "kind": "CronJob",
+    "name": "farmer-registry-ecr-refresh",
+    "container": "write-secret",
+    "from": "alpine/k8s:1.31.1",
+    "to": "alpine/k8s:1.31.1@sha256:dfe8c7a06c41d0b6e8757da99531f8f302e9a2687fa0155af4c4087df585c9c8"
+  },
+  {
+    "environment": "staging",
+    "kind": "CronJob",
+    "name": "farmer-registry-ecr-refresh",
+    "container": "get-token",
+    "from": "amazon/aws-cli:2.36.43",
+    "to": "amazon/aws-cli:2.36.43@sha256:d948ee299a7ffcaec0d6052a00b9f4c513c61cacfaedfe68b098c85808394441"
+  },
+  {
+    "environment": "staging",
+    "kind": "CronJob",
+    "name": "farmer-registry-ecr-refresh",
+    "container": "write-secret",
+    "from": "alpine/k8s:1.31.1",
+    "to": "alpine/k8s:1.31.1@sha256:dfe8c7a06c41d0b6e8757da99531f8f302e9a2687fa0155af4c4087df585c9c8"
+  }
+]
