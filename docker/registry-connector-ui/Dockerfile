@@ -5,7 +5,7 @@
 # (integrations/registry-connector, admin_auth). Build context = repo root.
 ARG UPSTREAM_IMAGE=openg2p/registry-connector-ui:0.0.0-develop.11@sha256:4debf367c62869f96070b1f3fb1aa2df1065122424350b7346260f8dad11a6f4
 
-FROM node:20-alpine AS keycloak-js
+FROM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS keycloak-js
 WORKDIR /pkg
 RUN npm pack --silent keycloak-js@26.2.0 && tar -xzf keycloak-js-26.2.0.tgz
 

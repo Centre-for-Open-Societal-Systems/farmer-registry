@@ -5,7 +5,7 @@
 #   docker build -f docker/staff-ui/Dockerfile .
 # BASE_IMAGE_VERSION is the org.opencontainers.image.revision label of
 # openg2p/openg2p-registry-staff-ui:1.2.2-rc.625.
-FROM node:20-alpine AS base
+FROM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS base
 WORKDIR /app
 
 FROM base AS source

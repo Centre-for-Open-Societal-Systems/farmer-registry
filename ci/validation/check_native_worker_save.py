@@ -329,7 +329,7 @@ def run():
         network_id = command("docker", "network", "create", "--internal", "--label", f"{owner}={suffix}", network_name)
         database = "worker-save-db-" + suffix
         db = create("--memory=256m", "--name", database, "--network", network_name,
-            "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "-e", "POSTGRES_DB=native_worker_save", "postgres:15-alpine")
+            "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "-e", "POSTGRES_DB=native_worker_save", "postgres:15-alpine@sha256:9b8a3e9df409af98166c2faa940273f65a7a09fe4d5639c12027106aaaf3f8c1")
         command("docker", "start", db)
         for _ in range(120):
             # A real query over TCP, not only pg_isready: the first-boot server restarts before it accepts connections.
