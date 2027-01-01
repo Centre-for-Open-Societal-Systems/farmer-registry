@@ -1,6 +1,6 @@
 """The dedup service's Fayda result for an approved farmer: checks and routing, no platform code.
 
-nidp_ingest.py receives the signed message; this module says what it may hold
+ingest.py receives the signed message; this module says what it may hold
 and where each value goes:
 
 * profile values (names, gender, birth date, IDs, the photo) become change
@@ -8,9 +8,9 @@ and where each value goes:
   widget, so they go through approval like any edit;
 * the Fayda status fields (fayda_validated, fayda_response, *_status, ...) are
   read-only on every section and set only by a Fayda check, so they are written
-  on the farmer directly, as the arrival check (nidp_lookup.py) writes them.
+  on the farmer directly, as the arrival check (fayda_data_enrichment.py) writes them.
 
-The rules match nidp_lookup.py and the service's gen2/mapping.py.
+The rules match fayda_data_enrichment.py and the service's gen2/mapping.py.
 """
 import re
 from dataclasses import dataclass
@@ -37,18 +37,36 @@ DATES = frozenset({"birth_date", "foundational_id_expiry_date"})
 PHOTO_FIELD = "record_image_document_id"
 # Worked out from the old birth date; cleared with a new one where the section lets them be edited.
 CLEARED_WITH_BIRTH_DATE = ("birth_date_ec", "estimated_age")
+FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
+# The register's own sections, each with its first tab: what route() takes.
+SECTIONS_SQL = """
+    SELECT s.section_id, ts.tab_id, s.section_ui_schema
+      FROM g2p_register_sections s
+      LEFT JOIN LATERAL (SELECT tab_id FROM g2p_register_ui_tab_sections t
+                          WHERE t.section_id = s.section_id ORDER BY tab_id LIMIT 1) ts ON TRUE
+     WHERE s.register_id = :register AND s.section_register_id = :register
+     ORDER BY s.section_id
+"""
+# The columns a table has, so that a write names no other.
+COLUMNS_SQL = """
+    SELECT column_name FROM information_schema.columns
+     WHERE table_schema = current_schema() AND table_name = :table
+"""
 
 
 class InvalidNidpMessage(ValueError):
-    pass
+    """A message this module refuses; the text says why."""
 
 
 def compact(value: Any) -> str:
+    """The value as text without spaces."""
     return "".join(str(value or "").split())
 
 
 @dataclass(frozen=True)
 class FaydaResult:
+    """A checked message: the farmer, the ID that was checked, the verdict and what to write."""
+
     internal_record_id: str
     checked_id: str
     checked_id_column: str
@@ -59,6 +77,7 @@ class FaydaResult:
 
 
 def payload_of(envelope: Any) -> Any:
+    """The envelope's body.message.payload."""
     try:
         return envelope["body"]["message"]["payload"]
     except (KeyError, TypeError):
@@ -66,12 +85,14 @@ def payload_of(envelope: Any) -> Any:
 
 
 def _text(name: str, value: Any) -> str:
+    """The value, which must be text of at most MAX_TEXT characters."""
     if not isinstance(value, str) or len(value) > MAX_TEXT:
         raise InvalidNidpMessage(f"NIDP message: {name} must be text of at most {MAX_TEXT} characters")
     return value
 
 
 def _value(name: str, value: Any) -> Any:
+    """The value, which must be what the field takes: a boolean, a date, a gender, an ID or text."""
     if value is None:
         return None
     if name in BOOLEANS:
@@ -92,6 +113,7 @@ def _value(name: str, value: Any) -> Any:
 
 
 def parse_result(payload: Any) -> FaydaResult:
+    """The payload as a FaydaResult. InvalidNidpMessage for anything a result may not hold."""
     if not isinstance(payload, dict):
         raise InvalidNidpMessage("NIDP message: the payload must be an object")
     record = payload.get("internal_record_id")
@@ -125,7 +147,7 @@ def parse_result(payload: Any) -> FaydaResult:
         photo = {"name": _text("photo.name", photo.get("name") or "fayda_photo.jpg"),
                  "type": _text("photo.type", photo.get("type") or "image/jpeg"), "data": photo["data"]}
     status = {key: value for key, value in clean.items() if key in STATUS_FIELDS}
-    if column in ("fin", "rid"):  # the FIN's or RID's own result, as nidp_lookup.py writes it
+    if column in ("fin", "rid"):  # the FIN's or RID's own result, as fayda_data_enrichment.py writes it
         status.update({f"{column}_{key[6:]}": status[key] for key in ("fayda_validated", "fayda_response") if key in status})
     return FaydaResult(record, compact(checked), column, verdict, profile, status, photo)
 
@@ -153,6 +175,8 @@ def editable_fields(schema: Any, register_id: str) -> set[str]:
 
 @dataclass(frozen=True)
 class SectionChange:
+    """The values one section takes, and the tab it is on."""
+
     section_id: str
     tab_id: str
     values: dict[str, Any]
