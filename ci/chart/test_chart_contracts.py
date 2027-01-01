@@ -127,6 +127,21 @@ class ChartContracts(unittest.TestCase):
         self.assertNotEqual(env["MDS_CLIENT_SECRET"]["valueFrom"]["secretKeyRef"],
                             env["PGPASSWORD"]["valueFrom"]["secretKeyRef"])
 
+    def test_own_helper_containers_run_non_root(self):
+        docs = [d for tpl, extra in (("ecr-pull-secret.yaml", ["--set", "ecrPullSecret.enabled=true", "--set-string", "ecrPullSecret.registry=123456789012.dkr.ecr.ap-south-1.amazonaws.com"]),
+                                     ("sample-approver-password.yaml", []))
+                for d in self.documents(subprocess.run([HELM, "template", "oan-check", str(CHART), "--show-only", f"templates/{tpl}", *extra], capture_output=True, text=True, encoding="utf-8"))
+                if d["kind"] in ("Job", "CronJob")]
+        self.assertEqual(len(docs), 3)
+        for d in docs:
+            pod = d["spec"]["jobTemplate"]["spec"]["template"]["spec"] if d["kind"] == "CronJob" else d["spec"]["template"]["spec"]
+            self.assertIs(pod["securityContext"]["runAsNonRoot"], True, d["metadata"]["name"])
+            self.assertGreater(pod["securityContext"]["runAsUser"], 0, d["metadata"]["name"])
+            for c in (pod.get("initContainers") or []) + pod["containers"]:
+                self.assertIn("ALL", c["securityContext"]["capabilities"]["drop"], c["name"])
+                self.assertIs(c["securityContext"]["allowPrivilegeEscalation"], False, c["name"])
+                self.assertIs(c["securityContext"]["readOnlyRootFilesystem"], True, c["name"])
+
 
 if __name__ == "__main__":
     unittest.main()
