@@ -9,16 +9,45 @@ Part A (samples off):
     snapshots.
   - Verifies zero farmer, intake, household, land, crop, livestock, farm-input,
     or sample rows exist.
-  - Verifies no column or widget/column-key named ``farmer_reference`` exists,
-    and prints any remaining ``farmer_reference*`` metadata entries (for
+  - Verifies no column or live metadata of the removed field ``farmer_reference``
+    exists, and prints any remaining ``farmer_reference*`` metadata entries (for
     example the detached ODK section or the outgestion event model).
   - Verifies the registry-side approval policy bindings in
-    ``g2p_registry_awe_policy_configurations`` and records whether the AWE
-    policy tables live in this database or in the separate AWE database.
+    ``g2p_registry_awe_policy_configurations`` and records that the policy
+    definition tables live in the separate AWE database.
   - Verifies a synthetic farmer intake submission and farmer intake row can be
     created via the staff-api image's ORM models (rolled back).
 
+Parts B and C (samples on, through the real load_sample_data.py):
+  - Runs the unmodified ``/seed/load_sample_data.py`` inside the db-seed image
+    against the real PostgreSQL database and ``ci/validation/sample_loader_standin.py``.
+  - The stand-in replaces the external services absent from the GitHub Actions
+    ``staff-api`` job: Staff IAM/Keycloak, Master Data Service (serving the real
+    ``ETH-OAN`` pack from the db-seed image), Redis/MinIO, AWE approval tasks,
+    and post-approval ingestion into ``g2p_register_*`` with ``FR-`` + 10-digit IDs.
+    Every intake save and finalize is checked with ``form_integrity.required_problems``.
+  - Part B: loader finishes with ``SUMMARY: OK``, farmer count equals the pack's
+    expected farmer count, every Farmer ID matches ``^FR-[0-9]{10}$``, and there
+    are no duplicates.
+  - Part C1: second run on the same database skips every sample farmer, makes
+    zero mutating/upload/approval calls, and leaves every row checksum unchanged.
+  - Part C2: adding two non-sample farmer records and re-running leaves counts,
+    uniqueness, and every row checksum (sample + both extra rows) unchanged.
+  - Part C3: changing one sample farmer's ``foundational_id`` to its trailing
+    12 digits (simulating an older load) and re-running still skips every sample
+    farmer and leaves every row checksum unchanged.
+
+Not proven by Parts B and C (stand-in used):
+  - Real Keycloak login/JWT verification, Redis sessions, CSRF, or MinIO storage
+    inside the staff-api service.
+  - Real Master Data Service API authentication, catalogue versioning, or
+    staff-api Master Data code-value validation.
+  - Real AWE policy evaluation, role checks, or webhook callback delivery.
+  - Real Celery ingestion worker or ID Generator service.
+  - Full Helm chart hook ordering across all services, and non-Farmer registries.
+
 Does not connect to any existing environment, cluster, or database.
+Never prints sample personal data to logs.
 """
 from __future__ import annotations
 
@@ -27,6 +56,7 @@ import importlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -36,6 +66,13 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 DATABASE = "clean_install"
 OWNER_LABEL = "oan.farmer.clean-install.owner"
+FARMER_ID_RE = re.compile(r"^FR-[0-9]{10}$")
+SUMMARY_RE = re.compile(
+    r"^\[load-sample-data\] SUMMARY: (?P<status>OK|INCOMPLETE|SKIPPED|FAILED), "
+    r"(?P<in_reg>\d+) of (?P<total>\d+) sample farmers in the register "
+    r"\((?P<registered>\d+) registered now, (?P<resumed>\d+) waiting intakes approved, "
+    r"(?P<skipped>\d+) already farmers\); failed (?P<failed>\d+)"
+)
 
 DOMAIN_TABLES = (
     "g2p_register_farmers",
@@ -86,6 +123,14 @@ EXPECTED_POLICY_BINDINGS = {
         (),
     ),
 }
+
+NOT_PROVEN = (
+    "real Keycloak sign-in, JWT verification, Redis sessions, CSRF and MinIO storage in staff-api",
+    "real Master Data Service auth, catalogue versioning and staff-api code-value validation",
+    "real AWE policy evaluation, role checks and webhook callback delivery",
+    "real Celery ingestion worker and ID Generator service",
+    "full Helm chart hook ordering across services and non-Farmer registries",
+)
 
 
 def _command(*args: str, data: bytes | None = None, timeout: int = 300) -> str:
@@ -470,6 +515,389 @@ def _check_part_a(psql, api_image: str, seed_image: str, network: str, database:
     return {"part_a": "PASS", "sql_files": len(sql_files), "tables": len(second)}
 
 
+def _row_checksums(psql) -> dict[str, dict[str, str]]:
+    """Return {table: {pk: md5(to_jsonb(row)::text)}} for every register/intake table."""
+    tables = psql(
+        "SELECT table_name FROM information_schema.tables "
+        "WHERE table_schema = 'public' AND table_type = 'BASE TABLE' "
+        "AND (table_name LIKE 'g2p_register_%' OR table_name LIKE 'g2p_intake_form_%') "
+        "ORDER BY table_name"
+    ).split()
+    checksums: dict[str, dict[str, str]] = {}
+    for table in tables:
+        pk_cols = psql(
+            "SELECT a.attname FROM pg_index i "
+            "JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) "
+            f"WHERE i.indrelid = 'public.\"{table}\"'::regclass AND i.indisprimary "
+            "ORDER BY a.attnum"
+        ).split()
+        if not pk_cols:
+            continue
+        empty = "''"
+        pk_expr = " || '|' || ".join(f'COALESCE(t."{col}"::text, {empty})' for col in pk_cols)
+        raw = psql(
+            f"SELECT json_object_agg(pk, digest)::text FROM ("
+            f"SELECT ({pk_expr}) AS pk, md5(to_jsonb(t)::text) AS digest "
+            f'FROM "public"."{table}" t'
+            ") rows"
+        ).strip()
+        checksums[table] = json.loads(raw) if raw else {}
+    return checksums
+
+
+def _diff_checksums(before: dict[str, dict[str, str]], after: dict[str, dict[str, str]]) -> dict[str, dict[str, int]]:
+    diffs: dict[str, dict[str, int]] = {}
+    for table in sorted(set(before) | set(after)):
+        old_rows = before.get(table, {})
+        new_rows = after.get(table, {})
+        added = len(set(new_rows) - set(old_rows))
+        removed = len(set(old_rows) - set(new_rows))
+        modified = sum(1 for pk in set(old_rows) & set(new_rows) if old_rows[pk] != new_rows[pk])
+        if added or removed or modified:
+            diffs[table] = {"added": added, "removed": removed, "modified": modified}
+    return diffs
+
+
+def _parse_summary(output: str) -> dict[str, str | int]:
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    summary_line = next((line for line in reversed(lines) if "[load-sample-data] SUMMARY:" in line), "")
+    match = SUMMARY_RE.match(summary_line)
+    if not match:
+        raise RuntimeError(f"Loader did not emit expected SUMMARY line; last line was: {summary_line[:240]}")
+    result: dict[str, str | int] = {"line": summary_line}
+    for key, value in match.groupdict().items():
+        result[key] = value if key == "status" else int(value)
+    return result
+
+
+def _check_parts_b_and_c(psql, seed_image: str, network: str, database: str, suffix: str, owned: list[str]) -> dict:
+    """Run the unmodified load_sample_data.py for Parts B, C1, C2, and C3."""
+    standin_name = f"clean-install-standin-{suffix}"
+    standin_url = f"http://{standin_name}:8080"
+    password = "standin-test-password"
+
+    _command(
+        "docker",
+        "run",
+        "--detach",
+        "--memory=512m",
+        "--name",
+        standin_name,
+        "--network",
+        network,
+        "--label",
+        f"{OWNER_LABEL}={suffix}",
+        "-v",
+        f"{ROOT.as_posix()}:/repo:ro",
+        "-e",
+        f"PGHOST={database}",
+        "-e",
+        "PGPORT=5432",
+        "-e",
+        f"PGDATABASE={DATABASE}",
+        "-e",
+        "PGUSER=postgres",
+        "-e",
+        "PGPASSWORD=unused",
+        "-e",
+        f"INTAKE_SEED_PASSWORD={password}",
+        "--entrypoint",
+        "python3",
+        seed_image,
+        "/repo/ci/validation/sample_loader_standin.py",
+        "--port",
+        "8080",
+        "--base-url",
+        standin_url,
+        "--services-dir",
+        "/repo/farmer-extension/src/openg2p_registry_farmer_extension/register_domain/services",
+    )
+    owned.append(standin_name)
+
+    def standin_request(path: str, method: str = "GET") -> dict:
+        code = (
+            "import json, urllib.request; "
+            f"req = urllib.request.Request('{standin_url}{path}', method='{method}'); "
+            "print(urllib.request.urlopen(req, timeout=10).read().decode())"
+        )
+        return json.loads(_command("docker", "exec", standin_name, "python3", "-c", code, timeout=30))
+
+    for _ in range(60):
+        try:
+            if standin_request("/__health__").get("ok"):
+                break
+        except RuntimeError:
+            time.sleep(0.25)
+    else:
+        logs = _command("docker", "logs", standin_name)
+        raise RuntimeError(f"Stand-in service did not become ready: {logs[-2000:]}")
+
+    pack_counts = json.loads(
+        _command(
+            "docker",
+            "exec",
+            standin_name,
+            "python3",
+            "-c",
+            (
+                "import json; from pathlib import Path; "
+                "p = Path('/openg2p-data/packs/ETH-OAN/samples'); "
+                "people = json.loads((p / 'individuals.json').read_text(encoding='utf-8')); "
+                "households = json.loads((p / 'households.json').read_text(encoding='utf-8')); "
+                "farms = {f['individual_id']: f for f in json.loads((p / 'farms.json').read_text(encoding='utf-8'))}; "
+                "heads = {h['head_individual_id'] for h in households}; "
+                "expected = 0; non_empty_hh = 0\n"
+                "for h in households:\n"
+                "  members = [m for m in people if m.get('household_id') == h['household_id']]\n"
+                "  if not members: continue\n"
+                "  non_empty_hh += 1\n"
+                "  for m in members:\n"
+                "    farmer = (farms.get(m['individual_id']) or {}).get('farmer') or {}\n"
+                "    if farmer.get('is_farmer') is False and m['individual_id'] not in heads: continue\n"
+                "    expected += 1\n"
+                "print(json.dumps({'individuals': len(people), 'households': non_empty_hh, "
+                "'expected_farmers': expected}))"
+            ),
+            timeout=30,
+        )
+    )
+    expected_farmers = int(pack_counts["expected_farmers"])
+    expected_households = int(pack_counts["households"])
+
+    def run_loader() -> dict[str, str | int]:
+        # Capture output without printing per-person lines (public repo log hygiene).
+        output = _command(
+            "docker",
+            "run",
+            "--rm",
+            "--memory=512m",
+            "--network",
+            network,
+            "-e",
+            f"PGHOST={database}",
+            "-e",
+            "PGPORT=5432",
+            "-e",
+            f"PGDATABASE={DATABASE}",
+            "-e",
+            "PGUSER=postgres",
+            "-e",
+            "PGPASSWORD=unused",
+            "-e",
+            f"MDS_API_URL={standin_url}",
+            "-e",
+            f"MDS_TOKEN_URL={standin_url}/token",
+            "-e",
+            "MDS_CLIENT_ID=standin-client",
+            "-e",
+            "MDS_CLIENT_SECRET=standin-secret",
+            "-e",
+            f"STAFF_IAM_URL={standin_url}",
+            "-e",
+            f"STAFF_API_URL={standin_url}",
+            "-e",
+            f"INTAKE_SEED_PASSWORD={password}",
+            "-e",
+            "INTAKE_SEED_APPROVE_TIMEOUT=30",
+            "-e",
+            "INTAKE_SEED_INGEST_TIMEOUT=30",
+            "-e",
+            "INTAKE_SEED_TOTAL_TIMEOUT=120",
+            "--entrypoint",
+            "python3",
+            seed_image,
+            "/seed/load_sample_data.py",
+            timeout=180,
+        )
+        return _parse_summary(output)
+
+    def assert_farmer_ids_and_uniqueness(expected_total: int) -> dict[str, int | bool]:
+        total = int(psql("SELECT count(*) FROM public.g2p_register_farmers").strip())
+        assert total == expected_total, f"Expected {expected_total} farmers, found {total}"
+        ids = psql("SELECT functional_record_id FROM public.g2p_register_farmers ORDER BY functional_record_id").split()
+        bad_ids = [fid for fid in ids if not FARMER_ID_RE.match(fid)]
+        assert not bad_ids, f"Farmer IDs not matching ^FR-[0-9]{{10}}$: {bad_ids}"
+        dup_fids = int(
+            psql(
+                "SELECT count(*) FROM ("
+                "SELECT functional_record_id FROM public.g2p_register_farmers "
+                "GROUP BY functional_record_id HAVING count(*) > 1) d"
+            ).strip()
+        )
+        dup_fans = int(
+            psql(
+                "SELECT count(*) FROM ("
+                "SELECT foundational_id FROM public.g2p_register_farmers "
+                "WHERE foundational_id IS NOT NULL "
+                "GROUP BY foundational_id HAVING count(*) > 1) d"
+            ).strip()
+        )
+        assert dup_fids == 0, f"Duplicate functional_record_id count: {dup_fids}"
+        assert dup_fans == 0, f"Duplicate foundational_id count: {dup_fans}"
+        return {
+            "total_farmers": total,
+            "all_ids_10_digits": True,
+            "duplicate_farmer_ids": dup_fids,
+            "duplicate_foundational_ids": dup_fans,
+        }
+
+    # --- Part B: clean load with samples on ---
+    standin_request("/__reset_stats__", method="POST")
+    part_b_summary = run_loader()
+    part_b_stats = standin_request("/__stats__")
+    assert part_b_summary["status"] == "OK", part_b_summary
+    assert part_b_summary["registered"] == expected_farmers, part_b_summary
+    assert part_b_summary["resumed"] == 0 and part_b_summary["skipped"] == 0, part_b_summary
+    assert part_b_summary["failed"] == 0, part_b_summary
+    part_b_ids = assert_farmer_ids_and_uniqueness(expected_farmers)
+    household_count = int(psql("SELECT count(*) FROM public.g2p_register_households").strip())
+    assert household_count == expected_households, (
+        f"Expected {expected_households} households, found {household_count}"
+    )
+    print(
+        json.dumps(
+            {
+                "part_b_samples_on": "PASS",
+                "pack_counts": pack_counts,
+                "summary": part_b_summary["line"],
+                "farmers": part_b_ids,
+                "households": household_count,
+                "standin_stats": part_b_stats,
+                "standin_used": True,
+                "not_proven": list(NOT_PROVEN),
+            }
+        ),
+        flush=True,
+    )
+
+    # --- Part C1: second run on the exact same database ---
+    checksums_before_c1 = _row_checksums(psql)
+    standin_request("/__reset_stats__", method="POST")
+    c1_summary = run_loader()
+    c1_stats = standin_request("/__stats__")
+    checksums_after_c1 = _row_checksums(psql)
+    c1_diffs = _diff_checksums(checksums_before_c1, checksums_after_c1)
+    assert c1_summary["status"] == "OK", c1_summary
+    assert c1_summary["registered"] == 0 and c1_summary["resumed"] == 0, c1_summary
+    assert c1_summary["skipped"] == expected_farmers and c1_summary["failed"] == 0, c1_summary
+    assert c1_stats["save_calls"] == 0 and c1_stats["finalize_calls"] == 0, c1_stats
+    assert c1_stats["upload_calls"] == 0 and c1_stats["decision_calls"] == 0, c1_stats
+    assert not c1_diffs, f"Second load modified database rows: {c1_diffs}"
+    assert_farmer_ids_and_uniqueness(expected_farmers)
+    print(
+        json.dumps(
+            {
+                "part_c1_second_load": "PASS",
+                "summary": c1_summary["line"],
+                "tables_checksummed": len(checksums_before_c1),
+                "rows_checksummed": sum(len(v) for v in checksums_before_c1.values()),
+                "row_diffs": c1_diffs,
+                "mutating_calls": {
+                    k: c1_stats[k] for k in ("save_calls", "finalize_calls", "upload_calls", "decision_calls")
+                },
+            }
+        ),
+        flush=True,
+    )
+
+    # --- Part C2: samples + two unrelated non-sample records ---
+    psql(
+        """
+        INSERT INTO public.g2p_register_farmers
+        SELECT (jsonb_populate_record(NULL::public.g2p_register_farmers, to_jsonb(f) ||
+          jsonb_build_object(
+            'internal_record_id', extra.id,
+            'functional_record_id', extra.fid,
+            'foundational_id', extra.fan,
+            'first_name', extra.fname,
+            'middle_name', 'Existing',
+            'last_name', 'Record',
+            'record_status', 'ACTIVE',
+            'search_text', extra.fid
+          ))).*
+        FROM (SELECT * FROM public.g2p_register_farmers ORDER BY functional_record_id LIMIT 1) f
+        CROSS JOIN (VALUES
+          ('00000000-0000-4000-8000-990000000001', 'FR-9000000001', '9999000000000001', 'UnrelatedOne'),
+          ('00000000-0000-4000-8000-990000000002', 'FR-9000000002', '9999000000000002', 'UnrelatedTwo')
+        ) AS extra(id, fid, fan, fname);
+        """
+    )
+    checksums_before_c2 = _row_checksums(psql)
+    standin_request("/__reset_stats__", method="POST")
+    c2_summary = run_loader()
+    c2_stats = standin_request("/__stats__")
+    checksums_after_c2 = _row_checksums(psql)
+    c2_diffs = _diff_checksums(checksums_before_c2, checksums_after_c2)
+    assert c2_summary["status"] == "OK", c2_summary
+    assert c2_summary["registered"] == 0 and c2_summary["resumed"] == 0, c2_summary
+    assert c2_summary["skipped"] == expected_farmers and c2_summary["failed"] == 0, c2_summary
+    assert c2_stats["save_calls"] == 0 and c2_stats["finalize_calls"] == 0, c2_stats
+    assert c2_stats["upload_calls"] == 0 and c2_stats["decision_calls"] == 0, c2_stats
+    assert not c2_diffs, f"Reload with extra records modified database rows: {c2_diffs}"
+    c2_ids = assert_farmer_ids_and_uniqueness(expected_farmers + 2)
+    print(
+        json.dumps(
+            {
+                "part_c2_samples_plus_two_existing": "PASS",
+                "summary": c2_summary["line"],
+                "farmers": c2_ids,
+                "tables_checksummed": len(checksums_before_c2),
+                "rows_checksummed": sum(len(v) for v in checksums_before_c2.values()),
+                "row_diffs": c2_diffs,
+                "mutating_calls": {
+                    k: c2_stats[k] for k in ("save_calls", "finalize_calls", "upload_calls", "decision_calls")
+                },
+            }
+        ),
+        flush=True,
+    )
+
+    # --- Part C3: legacy 12-digit Fayda ID in DB + two unrelated records ---
+    updated = psql(
+        "WITH target AS ("
+        "  SELECT internal_record_id FROM public.g2p_register_farmers "
+        "  WHERE length(foundational_id) = 16 AND functional_record_id < 'FR-9000000000' "
+        "  ORDER BY functional_record_id LIMIT 1"
+        ") "
+        "UPDATE public.g2p_register_farmers f "
+        "SET foundational_id = right(f.foundational_id, 12) "
+        "FROM target WHERE f.internal_record_id = target.internal_record_id "
+        "RETURNING f.internal_record_id"
+    ).strip()
+    assert updated, "Expected at least one 16-digit sample farmer row for legacy 12-digit check"
+    checksums_before_c3 = _row_checksums(psql)
+    standin_request("/__reset_stats__", method="POST")
+    c3_summary = run_loader()
+    c3_stats = standin_request("/__stats__")
+    checksums_after_c3 = _row_checksums(psql)
+    c3_diffs = _diff_checksums(checksums_before_c3, checksums_after_c3)
+    assert c3_summary["status"] == "OK", c3_summary
+    assert c3_summary["registered"] == 0 and c3_summary["resumed"] == 0, c3_summary
+    assert c3_summary["skipped"] == expected_farmers and c3_summary["failed"] == 0, c3_summary
+    assert c3_stats["save_calls"] == 0 and c3_stats["finalize_calls"] == 0, c3_stats
+    assert c3_stats["upload_calls"] == 0 and c3_stats["decision_calls"] == 0, c3_stats
+    assert not c3_diffs, f"Reload with legacy 12-digit FAN modified database rows: {c3_diffs}"
+    c3_ids = assert_farmer_ids_and_uniqueness(expected_farmers + 2)
+    print(
+        json.dumps(
+            {
+                "part_c3_legacy_12_digit_id": "PASS",
+                "summary": c3_summary["line"],
+                "farmers": c3_ids,
+                "tables_checksummed": len(checksums_before_c3),
+                "rows_checksummed": sum(len(v) for v in checksums_before_c3.values()),
+                "row_diffs": c3_diffs,
+                "mutating_calls": {
+                    k: c3_stats[k] for k in ("save_calls", "finalize_calls", "upload_calls", "decision_calls")
+                },
+            }
+        ),
+        flush=True,
+    )
+
+    return {"part_b": "PASS", "part_c": "PASS", "expected_farmers": expected_farmers}
+
+
 def run(api_image: str | None = None) -> dict:
     api_image = api_image or os.environ.get("OAN_METADATA_TEST_IMAGE", "registry/staff-api:ci")
     suffix = uuid.uuid4().hex[:10]
@@ -545,7 +973,9 @@ def run(api_image: str | None = None) -> dict:
         else:
             raise RuntimeError("Disposable PostgreSQL startup timed out")
 
-        return _check_part_a(psql, api_image, seed_image, network, database, suffix, owned)
+        result_a = _check_part_a(psql, api_image, seed_image, network, database, suffix, owned)
+        result_bc = _check_parts_b_and_c(psql, seed_image, network, database, suffix, owned)
+        return {**result_a, **result_bc}
     finally:
         for container in reversed(owned):
             actual = subprocess.run(
