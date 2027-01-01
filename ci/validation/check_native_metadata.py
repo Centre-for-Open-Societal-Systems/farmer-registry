@@ -200,7 +200,7 @@ def run():
         command('docker','network','create','--label',owner,network)
         created_network = True
         command('docker','run','--detach','--memory=256m','--name',database,'--network',network,'--label',owner,
-            '-e','POSTGRES_HOST_AUTH_METHOD=trust','-e','POSTGRES_DB=metadata_check','postgres:15-alpine')
+            '-e','POSTGRES_HOST_AUTH_METHOD=trust','-e','POSTGRES_DB=metadata_check','postgres:15-alpine@sha256:9b8a3e9df409af98166c2faa940273f65a7a09fe4d5639c12027106aaaf3f8c1')
         created_database = True
         for _ in range(120):
             # A real query over TCP, not only pg_isready: the first-boot server restarts before it accepts connections.
