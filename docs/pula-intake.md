@@ -3,7 +3,7 @@
 This is what the Farmer Registry accepts from the Pula integration
 (`oan_pula_integration_gen2`) for a **new farmer**, and what it does with it.
 An update to a farmer (one section per message, with `section` and `sections`) goes to the
-same endpoint and is done at once (`pula_ingest.py`). A farmer still on a draft or pending form
+same endpoint and is done at once (`pula/ingest.py`). A farmer still on a draft or pending form
 (named by `pula_id` or a national ID) is updated on the form. A registered farmer (named by
 `functional_record_id`) gets one change request of the section's rows, created by Pula
 Integration and approved as the section's approval policy says. Its id is the answer's
@@ -16,7 +16,7 @@ changed, and any other is added.
 | Sender | `pula-partner`, an active partner in Partner Management with an RS256 key |
 | One message | One farmer |
 | Seed | the `pula_to_farmer_intake*` rows in `farmer-extension/.../meta_data/`: `data-models/data_models.sql`, `registry-inbound-message-rules/incoming_model_key_paths.sql`, `incoming_model_semantic_patterns.sql`, `incoming_templates.sql`, `register-metadata/g2p_registry_documents.sql` |
-| Registry code | `farmer-extension/src/openg2p_registry_farmer_extension/ingestion_pipeline/` |
+| Registry code | `external_integrations/pula/` and `ingestion_pipeline/` of `farmer-extension/src/openg2p_registry_farmer_extension/` |
 
 ## 1. The envelope
 
@@ -130,8 +130,7 @@ section-level document attachments are not part of this contract.
 
 ## 3. One farmer, sent once
 
-A new farmer is refused when the registry already has its `pula_id` (`ingestion_pipeline/enricher_services/
-g2p_farmer_enricher_services.py`, `known_farmer`):
+A new farmer is refused when the registry already has its `pula_id` (`pula/known_farmer.py`):
 
 | The `pula_id` is on | Refused as |
 |---|---|
@@ -161,7 +160,7 @@ The integration reads this by partner and message id.
 1. The worker classifies the message onto the Farmer register and the Farmer Ingestion Intake form.
 2. `G2PDciFarmerCreateEnricherService` applies §2 and §3, then:
    * looks the lands up in NRLAIS when `OAN_LAND_LOOKUP_ENABLED` is on (`nrlais/land_data_enrichment.py`), and
-   * checks the Fayda ID with NIDP when `OAN_NIDP_LOOKUP_ENABLED` is on (`nidp_lookup.py`),
+   * checks the Fayda ID with NIDP when `OAN_NIDP_LOOKUP_ENABLED` is on (`nidp/fayda_data_enrichment.py`),
    * and stores the files.
 3. `pula_to_farmer_intake.j2` hands the sections to the worker, which saves the intake with "Pula Integration"
    as its creator (`ingestion_pipeline/actor.py`).
@@ -172,7 +171,26 @@ The integration reads this by partner and message id.
    `service-account-pula-approver` when `import_source` is `PULA`. Once the intake is approved, the farmer is
    written to the register.
 
-## 6. Running it
+## 6. Updates
+
+The Partner API saves an update as it receives it, so the answer itself says when one is refused, and why.
+
+* **Which farmer:** the one that `functional_record_id` names, or the one form that `pula_id`, `foundational_id`
+  (the FAN), `fin` or `rid` names. Each id is matched with its own field; spaces in the national IDs, and dashes, are
+  ignored. Ids that name two farmers are refused, and so is a `pula_id` other than the one the farmer has. A farmer
+  on a form without a `pula_id` gets the one sent.
+* **On a draft or pending form:** the values are written on the form's own rows, with no change request, as the form's
+  approval covers them. The answer's correlation id is `intake-form:` and the form's submission id. A phone or
+  land the form does not have is refused: add it on the form, or send it once the farmer is approved.
+* **Fields:** the fields §2 removes from a new farmer's rows are removed here too. An update that sets another field
+  the registry keeps (`pula_id`, `import_source`, `functional_record_id`, `record_status` and the like) is refused. A
+  field the form has no column for is dropped, with a warning in the log.
+* **Coded values** are checked against Master Data. When it cannot be read, the update fails with an error the sender
+  can retry.
+* **A changed FAN, FIN or RID** resets the Fayda status, and the worker asks NIDP again once the form is submitted
+  (`nidp/recheck.py`).
+
+## 7. Running it
 
 * **Partner Management:** `pula-partner` is active, with the public key and `kid` the integration signs with.
 * **Worker:** `REGISTRY_CELERY_WORKERS_AWE_{ENABLED,TOKEN_URL,CLIENT_ID,CLIENT_SECRET}` must be set, or

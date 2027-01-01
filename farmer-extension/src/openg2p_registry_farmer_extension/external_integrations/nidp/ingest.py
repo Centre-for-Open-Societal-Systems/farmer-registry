@@ -3,7 +3,7 @@
 One signed message, once per message id, in the way nrlais/ingest.py takes NRLAIS lands:
 the farmer must still have the ID that was checked and the FAN must not be another
 farmer's. The Fayda status fields are written on the farmer; the profile values become
-one change request per section (nidp_message.route), which AWE approves at once and keeps in
+one change request per section (message.route), which AWE approves at once and keeps in
 its history (awe_change_source.py, 61_partner_auto_approve.sql). The answer's
 correlation id is the change request ids, comma separated ("" when nothing needed approval).
 
@@ -26,15 +26,19 @@ from openg2p_registry_core.services.g2p_register_change_request_service import (
 )
 from sqlalchemy import func, select, text
 
-from ..awe_change_source import marked
-from ..common.helper import INTAKE_FORM_PREFIX, check_size, invalid_request
-from ..common.records import refuse_pending, store_document
-from ..common.service_token import service_token
-from ..external_integrations.nrlais.ingest import NrlaisIngestService
-from . import NIDP_DATA_MODEL
-from .nidp_message import (
+from ...awe_change_source import marked
+from ...common.helper import INTAKE_FORM_PREFIX, check_size, invalid_request
+from ...common.records import refuse_pending, store_document
+from ...common.service_token import service_token
+from ...ingestion_pipeline import NIDP_DATA_MODEL
+from ..nrlais.ingest import NrlaisIngestService
+from .fayda_data_enrichment import HOLDER_SQL
+from .message import (
     CLEARED_WITH_BIRTH_DATE,
+    COLUMNS_SQL,
+    FARMER_REGISTER_ID,
     PHOTO_FIELD,
+    SECTIONS_SQL,
     InvalidNidpMessage,
     compact,
     parse_result,
@@ -43,28 +47,12 @@ from .nidp_message import (
 )
 
 NIDP_ACTOR = "National ID Dedup Service"
-FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 _logger = logging.getLogger("g2p-partner-service")
 
 FARMER_SQL = """
     SELECT * FROM g2p_register_farmers
      WHERE internal_record_id = :record AND COALESCE(record_status, '') <> 'ARCHIVED'
      FOR UPDATE
-"""
-# As form_integrity.check_fayda_id_unique: another registered or pending farmer with this FAN.
-HOLDER_SQL = """
-    SELECT 'registered:' || f.internal_record_id::text
-      FROM g2p_register_farmers f
-     WHERE REPLACE(f.foundational_id, ' ', '') = :value AND f.internal_record_id <> :record
-       AND COALESCE(f.record_status, '') <> 'ARCHIVED'
-    UNION ALL
-    SELECT 'pending:' || s.submission_id::text
-      FROM g2p_intake_form_farmers f
-      JOIN g2p_intake_form_submissions s ON s.submission_id::text = f.submission_id::text
-     WHERE REPLACE(f.foundational_id, ' ', '') = :value
-       AND s.draft_status = 'FINAL' AND s.approval_status = 'PENDING'
-       AND s.submission_id::text <> :submission
-     LIMIT 1
 """
 # The farmer on a form, the one still waiting first; locked with its form until the commit.
 FORM_FARMER_SQL = """
@@ -76,27 +64,19 @@ FORM_FARMER_SQL = """
      LIMIT 1
        FOR UPDATE OF f, s
 """
-SECTIONS_SQL = """
-    SELECT s.section_id, ts.tab_id, s.section_ui_schema
-      FROM g2p_register_sections s
-      LEFT JOIN LATERAL (SELECT tab_id FROM g2p_register_ui_tab_sections t
-                          WHERE t.section_id = s.section_id ORDER BY tab_id LIMIT 1) ts ON TRUE
-     WHERE s.register_id = :register AND s.section_register_id = :register
-     ORDER BY s.section_id
-"""
-COLUMNS_SQL = """
-    SELECT column_name FROM information_schema.columns
-     WHERE table_schema = current_schema() AND table_name = :table
-"""
 
 
 def _date_safe(values: dict) -> dict:
+    """The values with each date given as text made a date, for a Date column."""
     return {key: date.fromisoformat(value) if key.endswith(("_date", "birth_date")) and isinstance(value, str)
             else value for key, value in values.items()}
 
 
 class NidpIngestService(NrlaisIngestService):
+    """Takes NIDP_FAYDA_UPDATE messages and leaves every other data model to NRLAIS's service (and so ODK's)."""
+
     async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
+        """Check, apply and record a message once per message id; returns its correlation id."""
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
             if data_model.data_model_id != NIDP_DATA_MODEL:
@@ -120,7 +100,7 @@ class NidpIngestService(NrlaisIngestService):
                 if first is not None:
                     _logger.info("NIDP message %s from %s already ingested", message_id, partner.partner_id)
                     return first.ingest_correlation_id, None
-                correlation = await apply_result(result, partner.partner_id, session)
+                correlation = await update_fayda_information(result, partner.partner_id, session)
                 ingest_id = str(uuid.uuid4())
                 session.add(IncomingRawData(
                     ingest_id=ingest_id, partner_id=partner.partner_id,
@@ -135,7 +115,8 @@ class NidpIngestService(NrlaisIngestService):
             finally:
                 await session.execute(select(func.pg_advisory_unlock(*lock)))
 
-async def apply_result(result, partner_id: str | None, session) -> str:
+
+async def update_fayda_information(result, partner_id: str | None, session) -> str:
     """Write a FaydaResult on a farmer: on an approved farmer, the status at once and profile
     values as change requests; on a draft or pending form, everything on the form (save_on_form).
 
@@ -172,6 +153,7 @@ async def apply_result(result, partner_id: str | None, session) -> str:
     await _write_status(result, session)
     return ",".join(ids)
 
+
 async def _check_ids(result, farmer, submission_id: str, session) -> None:
     """Refuse a result for an ID the farmer no longer has, or with a FAN another farmer holds."""
     if compact(farmer.get(result.checked_id_column)) != result.checked_id:
@@ -186,7 +168,7 @@ async def _check_ids(result, farmer, submission_id: str, session) -> None:
 
 async def save_on_form(result, session) -> str:
     """Write a FaydaResult on the draft or pending form the farmer is on, as a Fayda check on
-    arrival would have (nidp_lookup.py); returns INTAKE_FORM_PREFIX + its submission id.
+    arrival would have (fayda_data_enrichment.py); returns INTAKE_FORM_PREFIX + its submission id.
     Values and status go in one update, so 67_fayda_id_changed.sql leaves the status as written."""
     farmer = (await session.execute(text(FORM_FARMER_SQL), {"record": result.internal_record_id})).mappings().first()
     if farmer is None:
@@ -209,7 +191,7 @@ async def save_on_form(result, session) -> str:
     if "birth_date" in values:
         # Worked out from the typed birth date; Fayda's replaces it.
         sets += [f"{key} = NULL" for key in CLEARED_WITH_BIRTH_DATE if key in columns]
-    # Column names come from nidp_message's fields and the table itself, never from input.
+    # Column names come from message.py's fields and the table itself, never from input.
     await session.execute(
         text(f"UPDATE g2p_intake_form_farmers SET {', '.join(sets)} "
              "WHERE internal_record_id::text = :record AND submission_id::text = :submission"),
@@ -219,6 +201,7 @@ async def save_on_form(result, session) -> str:
 
 
 async def _write_status(result, session) -> None:
+    """Write the result's Fayda status on the approved farmer."""
     columns = set((await session.execute(text(COLUMNS_SQL), {"table": "g2p_register_farmers"})).scalars().all())
     values = {key: value for key, value in _date_safe(result.status).items() if key in columns}
     missing = set(result.status) - columns
@@ -226,7 +209,7 @@ async def _write_status(result, session) -> None:
         _logger.warning("NIDP message: g2p_register_farmers has no column %s", ", ".join(sorted(missing)))
     if not values:
         return
-    # Column names come from nidp_message.STATUS_FIELDS and the table itself, never from input.
+    # Column names come from message.STATUS_FIELDS and the table itself, never from input.
     sets = ", ".join(f"{key} = :v_{key}" for key in sorted(values))
     await session.execute(text(f"UPDATE g2p_register_farmers SET {sets} WHERE internal_record_id = :record"),
                           {"record": result.internal_record_id, **{f"v_{k}": v for k, v in values.items()}})

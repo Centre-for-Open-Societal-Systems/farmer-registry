@@ -1,4 +1,4 @@
-"""Tests for nidp_lookup.enrich_fayda against a stub NIDP getDataById."""
+"""Tests for fayda_data_enrichment.enrich_fayda against a stub NIDP getDataById."""
 import copy
 import importlib.util
 import json
@@ -6,15 +6,16 @@ import logging
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
-    'nidp_lookup',
-    ROOT / 'src/openg2p_registry_farmer_extension/nidp_lookup.py')
-nidp_lookup = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(nidp_lookup)
+    'fayda_data_enrichment',
+    ROOT / 'src/openg2p_registry_farmer_extension/external_integrations/nidp/fayda_data_enrichment.py')
+fayda_data_enrichment = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(fayda_data_enrichment)
 
 FIN, FAN, RID = '123456789012', '1234567890123456', '1' * 29
 URL = 'http://nidp.test/getDataById'
@@ -76,7 +77,7 @@ class NidpLookupTest(unittest.TestCase):
         def keep(photo):
             self.stored.append(photo)
             return store(photo)
-        return nidp_lookup.enrich_fayda(
+        return fayda_data_enrichment.enrich_fayda(
             sections() if value is None else value, store=keep, held_by=held_by, env=env,
             transport=httpx.MockTransport(self.stub), sleep=self.slept.append, today=TODAY)
 
@@ -267,6 +268,14 @@ class NidpLookupTest(unittest.TestCase):
         self.assertEqual(json.loads(self.stub.requests[0].content)['request'], [{'id': FAN}])
         self.assertEqual((identity['foundational_id_status'], identity['foundational_id_description']),
                          ('invalid', 'nope'))
+
+    def test_the_holder_of_a_fan_is_asked_for_with_no_farmer_left_out(self):
+        session = MagicMock()
+        session.execute.return_value.scalar.return_value = 'registered:R1'
+        self.assertEqual(fayda_data_enrichment.fayda_id_holder(session)(FAN), 'registered:R1')
+        statement, values = session.execute.call_args.args
+        self.assertEqual(statement.text, fayda_data_enrichment.HOLDER_SQL)
+        self.assertEqual(values, {'value': FAN, 'record': '', 'submission': ''})
 
 
 if __name__ == '__main__':
