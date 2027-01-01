@@ -247,7 +247,7 @@ class StandinState:
             return "{}"
         if dtype == "uuid":
             return str(uuid.uuid4())
-        val = f"standin_{col}"
+        val = f"s_{uuid.uuid4().hex[:12]}"
         if meta["max_len"] is not None:
             val = val[: meta["max_len"]]
         return val
