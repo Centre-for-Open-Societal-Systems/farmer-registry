@@ -36,6 +36,12 @@ Parts B and C (samples on, through the real load_sample_data.py):
   - Part C3: changing one sample farmer's ``foundational_id`` to its trailing
     12 digits (simulating an older load) and re-running still skips every sample
     farmer and leaves every row checksum unchanged.
+  - Part C4: replacing every sample person's phone number returned by the Master
+    Data stand-in with a different invented number and re-running skips every
+    sample farmer, makes zero mutating calls, keeps farmer counts and stored
+    phone rows unchanged, and leaves every row checksum unchanged.
+  - Checksum sensitivity check: mutating one field of one unrelated record must
+    produce exactly one modified row diff, then restoring it returns zero diffs.
 
 Not proven by Parts B and C (stand-in used):
   - Real Keycloak login/JWT verification, Redis sessions, CSRF, or MinIO storage
@@ -515,8 +521,35 @@ def _check_part_a(psql, api_image: str, seed_image: str, network: str, database:
     return {"part_a": "PASS", "sql_files": len(sql_files), "tables": len(second)}
 
 
-def _row_checksums(psql) -> dict[str, dict[str, str]]:
-    """Return {table: {pk: md5(to_jsonb(row)::text)}} for every register/intake table."""
+WRITABLE_TABLES = frozenset(
+    {
+        "g2p_intake_form_submissions",
+        "g2p_intake_form_households",
+        "g2p_register_households",
+        "g2p_intake_form_household_members",
+        "g2p_register_household_members",
+        "g2p_intake_form_farmers",
+        "g2p_register_farmers",
+        "g2p_intake_form_farmer_phones",
+        "g2p_register_farmer_phones",
+        "g2p_intake_form_lands",
+        "g2p_register_lands",
+        "g2p_intake_form_crops",
+        "g2p_register_crops",
+        "g2p_intake_form_livestocks",
+        "g2p_register_livestocks",
+        "g2p_intake_form_membership_details",
+        "g2p_register_membership_details",
+    }
+)
+
+
+def _row_checksums(psql) -> tuple[dict[str, dict[str, str]], list[str]]:
+    """Return ({table: {pk: md5(to_jsonb(row)::text)}}, tables_without_pk).
+
+    Tables without a primary key are compared by whole-table content hash and
+    must never be among WRITABLE_TABLES.
+    """
     tables = psql(
         "SELECT table_name FROM information_schema.tables "
         "WHERE table_schema = 'public' AND table_type = 'BASE TABLE' "
@@ -524,6 +557,7 @@ def _row_checksums(psql) -> dict[str, dict[str, str]]:
         "ORDER BY table_name"
     ).split()
     checksums: dict[str, dict[str, str]] = {}
+    no_pk_tables: list[str] = []
     for table in tables:
         pk_cols = psql(
             "SELECT a.attname FROM pg_index i "
@@ -532,6 +566,12 @@ def _row_checksums(psql) -> dict[str, dict[str, str]]:
             "ORDER BY a.attnum"
         ).split()
         if not pk_cols:
+            no_pk_tables.append(table)
+            whole_hash = psql(
+                "SELECT md5(coalesce(string_agg(row, chr(10) ORDER BY row), '')) FROM "
+                f'(SELECT to_jsonb(t)::text AS row FROM "public"."{table}" t) rows'
+            ).strip()
+            checksums[table] = {"__whole_table__": whole_hash}
             continue
         empty = "''"
         pk_expr = " || '|' || ".join(f'COALESCE(t."{col}"::text, {empty})' for col in pk_cols)
@@ -542,7 +582,9 @@ def _row_checksums(psql) -> dict[str, dict[str, str]]:
             ") rows"
         ).strip()
         checksums[table] = json.loads(raw) if raw else {}
-    return checksums
+    writable_without_pk = sorted(set(no_pk_tables) & WRITABLE_TABLES)
+    assert not writable_without_pk, f"Writable tables lack a primary key: {writable_without_pk}"
+    return checksums, no_pk_tables
 
 
 def _diff_checksums(before: dict[str, dict[str, str]], after: dict[str, dict[str, str]]) -> dict[str, dict[str, int]]:
@@ -749,6 +791,9 @@ def _check_parts_b_and_c(psql, seed_image: str, network: str, database: str, suf
     assert part_b_summary["registered"] == expected_farmers, part_b_summary
     assert part_b_summary["resumed"] == 0 and part_b_summary["skipped"] == 0, part_b_summary
     assert part_b_summary["failed"] == 0, part_b_summary
+    assert part_b_stats["form_integrity_checks"] > 0, (
+        f"Expected form_integrity checks to run in part B, got {part_b_stats}"
+    )
     part_b_ids = assert_farmer_ids_and_uniqueness(expected_farmers)
     household_count = int(psql("SELECT count(*) FROM public.g2p_register_households").strip())
     assert household_count == expected_households, (
@@ -771,11 +816,11 @@ def _check_parts_b_and_c(psql, seed_image: str, network: str, database: str, suf
     )
 
     # --- Part C1: second run on the exact same database ---
-    checksums_before_c1 = _row_checksums(psql)
+    checksums_before_c1, no_pk_c1 = _row_checksums(psql)
     standin_request("/__reset_stats__", method="POST")
     c1_summary = run_loader()
     c1_stats = standin_request("/__stats__")
-    checksums_after_c1 = _row_checksums(psql)
+    checksums_after_c1, _ = _row_checksums(psql)
     c1_diffs = _diff_checksums(checksums_before_c1, checksums_after_c1)
     assert c1_summary["status"] == "OK", c1_summary
     assert c1_summary["registered"] == 0 and c1_summary["resumed"] == 0, c1_summary
@@ -791,6 +836,7 @@ def _check_parts_b_and_c(psql, seed_image: str, network: str, database: str, suf
                 "summary": c1_summary["line"],
                 "tables_checksummed": len(checksums_before_c1),
                 "rows_checksummed": sum(len(v) for v in checksums_before_c1.values()),
+                "tables_without_pk": no_pk_c1,
                 "row_diffs": c1_diffs,
                 "mutating_calls": {
                     k: c1_stats[k] for k in ("save_calls", "finalize_calls", "upload_calls", "decision_calls")
@@ -822,11 +868,11 @@ def _check_parts_b_and_c(psql, seed_image: str, network: str, database: str, suf
         ) AS extra(id, fid, fan, fname);
         """
     )
-    checksums_before_c2 = _row_checksums(psql)
+    checksums_before_c2, no_pk_c2 = _row_checksums(psql)
     standin_request("/__reset_stats__", method="POST")
     c2_summary = run_loader()
     c2_stats = standin_request("/__stats__")
-    checksums_after_c2 = _row_checksums(psql)
+    checksums_after_c2, _ = _row_checksums(psql)
     c2_diffs = _diff_checksums(checksums_before_c2, checksums_after_c2)
     assert c2_summary["status"] == "OK", c2_summary
     assert c2_summary["registered"] == 0 and c2_summary["resumed"] == 0, c2_summary
@@ -843,6 +889,7 @@ def _check_parts_b_and_c(psql, seed_image: str, network: str, database: str, suf
                 "farmers": c2_ids,
                 "tables_checksummed": len(checksums_before_c2),
                 "rows_checksummed": sum(len(v) for v in checksums_before_c2.values()),
+                "tables_without_pk": no_pk_c2,
                 "row_diffs": c2_diffs,
                 "mutating_calls": {
                     k: c2_stats[k] for k in ("save_calls", "finalize_calls", "upload_calls", "decision_calls")
@@ -865,11 +912,11 @@ def _check_parts_b_and_c(psql, seed_image: str, network: str, database: str, suf
         "RETURNING f.internal_record_id"
     ).strip()
     assert updated, "Expected at least one 16-digit sample farmer row for legacy 12-digit check"
-    checksums_before_c3 = _row_checksums(psql)
+    checksums_before_c3, no_pk_c3 = _row_checksums(psql)
     standin_request("/__reset_stats__", method="POST")
     c3_summary = run_loader()
     c3_stats = standin_request("/__stats__")
-    checksums_after_c3 = _row_checksums(psql)
+    checksums_after_c3, _ = _row_checksums(psql)
     c3_diffs = _diff_checksums(checksums_before_c3, checksums_after_c3)
     assert c3_summary["status"] == "OK", c3_summary
     assert c3_summary["registered"] == 0 and c3_summary["resumed"] == 0, c3_summary
@@ -886,10 +933,91 @@ def _check_parts_b_and_c(psql, seed_image: str, network: str, database: str, suf
                 "farmers": c3_ids,
                 "tables_checksummed": len(checksums_before_c3),
                 "rows_checksummed": sum(len(v) for v in checksums_before_c3.values()),
+                "tables_without_pk": no_pk_c3,
                 "row_diffs": c3_diffs,
                 "mutating_calls": {
                     k: c3_stats[k] for k in ("save_calls", "finalize_calls", "upload_calls", "decision_calls")
                 },
+            }
+        ),
+        flush=True,
+    )
+
+    # --- Part C4: old samples stored, Master Data serves new sample phone numbers ---
+    def phones_digest() -> dict[str, int | str]:
+        count = int(psql("SELECT count(*) FROM public.g2p_register_farmer_phones").strip())
+        digest = psql(
+            "SELECT md5(coalesce(string_agg(row, chr(10) ORDER BY row), '')) FROM "
+            "(SELECT to_jsonb(t)::text AS row FROM public.g2p_register_farmer_phones t) rows"
+        ).strip()
+        return {"count": count, "md5": digest}
+
+    phones_before_c4 = phones_digest()
+    assert phones_before_c4["count"] > 0, "Expected stored sample phone rows before part C4"
+    phone_change = standin_request("/__use_new_sample_phones__", method="POST")
+    assert phone_change["phones_changed"] == pack_counts["individuals"], phone_change
+    assert phone_change["phones_changed"] > 0, phone_change
+
+    checksums_before_c4, no_pk_c4 = _row_checksums(psql)
+    standin_request("/__reset_stats__", method="POST")
+    c4_summary = run_loader()
+    c4_stats = standin_request("/__stats__")
+    checksums_after_c4, _ = _row_checksums(psql)
+    c4_diffs = _diff_checksums(checksums_before_c4, checksums_after_c4)
+    phones_after_c4 = phones_digest()
+    assert c4_summary["status"] == "OK", c4_summary
+    assert c4_summary["registered"] == 0 and c4_summary["resumed"] == 0, c4_summary
+    assert c4_summary["skipped"] == expected_farmers and c4_summary["failed"] == 0, c4_summary
+    assert c4_stats["save_calls"] == 0 and c4_stats["finalize_calls"] == 0, c4_stats
+    assert c4_stats["upload_calls"] == 0 and c4_stats["decision_calls"] == 0, c4_stats
+    assert not c4_diffs, f"Reload with changed sample phone numbers modified database rows: {c4_diffs}"
+    assert phones_after_c4 == phones_before_c4, "Stored phone rows changed after reload with new sample phones"
+    c4_ids = assert_farmer_ids_and_uniqueness(expected_farmers + 2)
+    print(
+        json.dumps(
+            {
+                "part_c4_new_sample_phones": "PASS",
+                "summary": c4_summary["line"],
+                "phones_changed_at_source": phone_change["phones_changed"],
+                "stored_phone_rows_unchanged": phones_after_c4["count"],
+                "farmers": c4_ids,
+                "tables_checksummed": len(checksums_before_c4),
+                "rows_checksummed": sum(len(v) for v in checksums_before_c4.values()),
+                "tables_without_pk": no_pk_c4,
+                "row_diffs": c4_diffs,
+                "mutating_calls": {
+                    k: c4_stats[k] for k in ("save_calls", "finalize_calls", "upload_calls", "decision_calls")
+                },
+            }
+        ),
+        flush=True,
+    )
+
+    # --- Checksum comparison self-test: one field changed must show exactly one modified row ---
+    psql(
+        "UPDATE public.g2p_register_farmers "
+        "SET first_name = 'UnrelatedOneChanged' "
+        "WHERE internal_record_id = '00000000-0000-4000-8000-990000000001'"
+    )
+    checksums_mutated, _ = _row_checksums(psql)
+    detected_diffs = _diff_checksums(checksums_after_c4, checksums_mutated)
+    assert detected_diffs == {"g2p_register_farmers": {"added": 0, "removed": 0, "modified": 1}}, (
+        f"Expected exactly 1 modified row in g2p_register_farmers, got {detected_diffs}"
+    )
+    psql(
+        "UPDATE public.g2p_register_farmers "
+        "SET first_name = 'UnrelatedOne' "
+        "WHERE internal_record_id = '00000000-0000-4000-8000-990000000001'"
+    )
+    checksums_restored, _ = _row_checksums(psql)
+    restored_diffs = _diff_checksums(checksums_after_c4, checksums_restored)
+    assert not restored_diffs, f"Restoring extra record left unexpected diffs: {restored_diffs}"
+    print(
+        json.dumps(
+            {
+                "part_c_checksum_sensitivity": "PASS",
+                "detected_diffs": detected_diffs,
+                "restored_diffs": restored_diffs,
             }
         ),
         flush=True,

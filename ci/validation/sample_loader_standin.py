@@ -127,11 +127,11 @@ class StandinState:
             if v.get("pcode"):
                 self.geo_by_id.setdefault(v["pcode"], v)
 
-        self.integrity = (
-            _load_form_integrity(services_dir)
-            if services_dir and (services_dir / "form_integrity.py").is_file()
-            else None
-        )
+        if not services_dir or not (services_dir / "form_integrity.py").is_file():
+            raise RuntimeError(
+                f"form_integrity.py is required for sample-loader validation; not found under {services_dir!s}"
+            )
+        self.integrity = _load_form_integrity(services_dir)
         self._table_columns: dict[str, dict[str, dict]] = {}
         self._table_pks: dict[str, list[str]] = {}
         self._form_sections_cache: dict[str, list[dict]] = {}
@@ -150,12 +150,29 @@ class StandinState:
             "upload_calls": 0,
             "save_calls": 0,
             "finalize_calls": 0,
+            "form_integrity_checks": 0,
             "list_tasks_calls": 0,
             "claim_calls": 0,
             "decision_calls": 0,
             "farmers_ingested": 0,
             "households_ingested": 0,
         }
+
+    def use_new_sample_phones(self) -> dict[str, int]:
+        """Replace every served sample person's phone with a different invented number."""
+        with self.lock:
+            updated = []
+            changed = 0
+            for index, person in enumerate(self.individuals, start=1):
+                old_phone = person.get("phone")
+                new_phone = f"+25191{index:07d}"
+                if new_phone == old_phone:
+                    new_phone = f"+25192{index:07d}"
+                assert new_phone != old_phone
+                updated.append({**person, "phone": new_phone})
+                changed += 1
+            self.individuals = updated
+            return {"individuals": len(updated), "phones_changed": changed}
 
     def reset_stats(self) -> None:
         with self.lock:
@@ -410,28 +427,29 @@ class StandinState:
                 )
                 form_sections = self._form_sections(conn, form_id)
                 sec_meta = next((s for s in form_sections if s["section_id"] == section_id), None)
-                if sec_meta:
-                    sec_reg = sec_meta["register_id"]
-                    if is_list:
-                        sub_state["rows"][sec_reg] = list(rows)
-                    else:
-                        prev = (sub_state["rows"].get(sec_reg) or [{}])[0]
-                        sub_state["rows"][sec_reg] = [{**prev, **rows[0]}] if rows else [prev]
-                    if docs:
-                        sub_state["docs"].setdefault(section_id, set()).update(
-                            d.get("label") for d in docs if d.get("label")
-                        )
-                    if self.integrity is not None:
-                        hh_regs = {s["register_id"] for s in form_sections if s["section_id"] in HOUSEHOLD_SECTIONS}
-                        problems = self.integrity.required_problems(
-                            [sec_meta],
-                            sub_state["rows"],
-                            sub_state["docs"],
-                            saving=True,
-                            optional_registers=hh_regs,
-                        )
-                        if problems:
-                            raise ValueError("; ".join(problems))
+                if not sec_meta:
+                    raise RuntimeError(f"Section {section_id} not found in seeded form metadata for {form_id}")
+                sec_reg = sec_meta["register_id"]
+                if is_list:
+                    sub_state["rows"][sec_reg] = list(rows)
+                else:
+                    prev = (sub_state["rows"].get(sec_reg) or [{}])[0]
+                    sub_state["rows"][sec_reg] = [{**prev, **rows[0]}] if rows else [prev]
+                if docs:
+                    sub_state["docs"].setdefault(section_id, set()).update(
+                        d.get("label") for d in docs if d.get("label")
+                    )
+                hh_regs = {s["register_id"] for s in form_sections if s["section_id"] in HOUSEHOLD_SECTIONS}
+                self.stats["form_integrity_checks"] += 1
+                problems = self.integrity.required_problems(
+                    [sec_meta],
+                    sub_state["rows"],
+                    sub_state["docs"],
+                    saving=True,
+                    optional_registers=hh_regs,
+                )
+                if problems:
+                    raise ValueError("; ".join(problems))
 
                 conn.commit()
             except Exception:
@@ -445,19 +463,21 @@ class StandinState:
             conn.autocommit = False
             try:
                 sub_state = self.submissions.get(submission_id)
-                if sub_state and self.integrity is not None:
-                    form_sections = self._form_sections(conn, sub_state["form_id"])
-                    hh_regs = {s["register_id"] for s in form_sections if s["section_id"] in HOUSEHOLD_SECTIONS}
-                    all_regs = {s["register_id"] for s in form_sections}
-                    data = {reg: sub_state["rows"].get(reg, []) for reg in all_regs}
-                    problems = self.integrity.required_problems(
-                        form_sections,
-                        data,
-                        sub_state["docs"],
-                        optional_registers=hh_regs,
-                    )
-                    if problems:
-                        raise ValueError("; ".join(problems))
+                if not sub_state:
+                    raise RuntimeError(f"Submission {submission_id} was not saved through the stand-in")
+                form_sections = self._form_sections(conn, sub_state["form_id"])
+                hh_regs = {s["register_id"] for s in form_sections if s["section_id"] in HOUSEHOLD_SECTIONS}
+                all_regs = {s["register_id"] for s in form_sections}
+                data = {reg: sub_state["rows"].get(reg, []) for reg in all_regs}
+                self.stats["form_integrity_checks"] += 1
+                problems = self.integrity.required_problems(
+                    form_sections,
+                    data,
+                    sub_state["docs"],
+                    optional_registers=hh_regs,
+                )
+                if problems:
+                    raise ValueError("; ".join(problems))
 
                 with conn.cursor() as cur:
                     cur.execute(
@@ -671,6 +691,10 @@ def make_handler(state: StandinState):
             if path == "/__reset_stats__":
                 state.reset_stats()
                 self._send_json(200, {"ok": True})
+                return
+
+            if path == "/__use_new_sample_phones__":
+                self._send_json(200, state.use_new_sample_phones())
                 return
 
             if path == "/token":
