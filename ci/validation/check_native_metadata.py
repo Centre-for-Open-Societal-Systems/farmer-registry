@@ -415,6 +415,10 @@ def run():
             '-v','ON_ERROR_STOP=1',data=b"DO $$ BEGIN IF EXISTS (SELECT 1 FROM fr_rpt_farmer WHERE income_sources::text <> '[\"other\"]' OR profile_fields_present IS NULL) THEN RAISE EXCEPTION 'A string multi-select was not read as a list'; END IF; END $$; REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_farmer;")
         print(json.dumps({'registry':'farmer','metadata_passes':3,'sql_files_per_pass':len(files),
             'metadata_identical':True,'reporting_replays':2,'reader_grants_preserved':True,'concurrent_refresh':True,'existing_environment_modified':False}),flush=True)
+        # Clean-install check (empty database, staff-api migrate, db-seed meta_data replay).
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import check_clean_install_samples
+        check_clean_install_samples.run(api_image=image)
     finally:
         # Names are random, and cleanup additionally verifies our exact owner label.
         if created_database:
