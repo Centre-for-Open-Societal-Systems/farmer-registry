@@ -133,6 +133,7 @@ class StandinState:
             else None
         )
         self._table_columns: dict[str, dict[str, dict]] = {}
+        self._table_pks: dict[str, list[str]] = {}
         self._form_sections_cache: dict[str, list[dict]] = {}
 
         self.tokens: dict[str, str] = {}
@@ -251,6 +252,19 @@ class StandinState:
             val = val[: meta["max_len"]]
         return val
 
+    def _primary_keys_of(self, conn, table: str) -> list[str]:
+        if table not in self._table_pks:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT a.attname FROM pg_index i "
+                    "JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) "
+                    "WHERE i.indrelid = %s::regclass AND i.indisprimary "
+                    "ORDER BY a.attnum",
+                    (f'public."{table}"',),
+                )
+                self._table_pks[table] = [row[0] for row in cur.fetchall()]
+        return self._table_pks[table]
+
     def _upsert_row(self, conn, table: str, values: dict, now: datetime) -> None:
         cols_meta = self._columns_of(conn, table)
         if not cols_meta:
@@ -264,23 +278,40 @@ class StandinState:
                 row[col] = self._default_for_required(col, meta, now)
         if "internal_record_id" not in row:
             raise RuntimeError(f"Missing internal_record_id for {table}")
-        columns = list(row.keys())
-        placeholders = ", ".join(["%s"] * len(columns))
-        col_sql = ", ".join(f'"{c}"' for c in columns)
-        update_cols = [c for c in values if c in cols_meta and c != "internal_record_id"]
-        if update_cols:
-            set_sql = ", ".join(f'"{c}" = EXCLUDED."{c}"' for c in update_cols)
-            sql = (
-                f'INSERT INTO "public"."{table}" ({col_sql}) VALUES ({placeholders}) '
-                f'ON CONFLICT ("internal_record_id") DO UPDATE SET {set_sql}'
-            )
+
+        # Match by real PK columns when all are present, otherwise by
+        # (submission_id, internal_record_id) on intake tables or internal_record_id.
+        pk_cols = self._primary_keys_of(conn, table)
+        if pk_cols and all(c in values for c in pk_cols):
+            match_cols = pk_cols
+        elif "submission_id" in cols_meta and "submission_id" in values:
+            match_cols = ["submission_id", "internal_record_id"]
         else:
-            sql = (
-                f'INSERT INTO "public"."{table}" ({col_sql}) VALUES ({placeholders}) '
-                'ON CONFLICT ("internal_record_id") DO NOTHING'
-            )
+            match_cols = ["internal_record_id"]
+
+        update_cols = [c for c in values if c in cols_meta and c not in match_cols]
+        where_sql = " AND ".join(f'"{c}" = %s' for c in match_cols)
+        where_params = [row[c] for c in match_cols]
         with conn.cursor() as cur:
-            cur.execute(sql, [row[c] for c in columns])
+            if update_cols:
+                set_sql = ", ".join(f'"{c}" = %s' for c in update_cols)
+                cur.execute(
+                    f'UPDATE "public"."{table}" SET {set_sql} WHERE {where_sql}',
+                    [row[c] for c in update_cols] + where_params,
+                )
+                if cur.rowcount > 0:
+                    return
+            else:
+                cur.execute(f'SELECT 1 FROM "public"."{table}" WHERE {where_sql}', where_params)
+                if cur.fetchone() is not None:
+                    return
+            columns = list(row.keys())
+            placeholders = ", ".join(["%s"] * len(columns))
+            col_sql = ", ".join(f'"{c}"' for c in columns)
+            cur.execute(
+                f'INSERT INTO "public"."{table}" ({col_sql}) VALUES ({placeholders})',
+                [row[c] for c in columns],
+            )
 
     def _allocate_functional_id(self, conn, table: str, prefix: str) -> str:
         while True:
